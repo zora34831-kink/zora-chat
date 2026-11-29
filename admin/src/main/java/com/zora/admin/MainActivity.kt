@@ -7,6 +7,9 @@ import androidx.activity.compose.setContent
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.background
+import androidx.compose.animation.core.FastOutSlowInEasing
+import androidx.compose.animation.core.animateDpAsState
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -196,19 +199,46 @@ private fun AdminApp(activity: ComponentActivity) {
                             message = "Sesi admin berakhir."
                         }) { Text("Keluar") }
                     }
-                    Row(
-                        Modifier.fillMaxWidth().background(Panel, RoundedCornerShape(15.dp)).padding(4.dp),
-                        horizontalArrangement = Arrangement.spacedBy(4.dp)
+                    val adminTabs = listOf(
+                        "users" to "PENGGUNA",
+                        "moderation" to "MODERASI",
+                        "info" to "INFORMASI"
+                    )
+                    BoxWithConstraints(
+                        Modifier.fillMaxWidth()
+                            .background(Panel, RoundedCornerShape(17.dp))
+                            .border(1.dp, Color.White.copy(alpha = .10f), RoundedCornerShape(17.dp))
+                            .padding(4.dp)
                     ) {
-                        listOf("users" to "PENGGUNA", "moderation" to "MODERASI", "info" to "INFORMASI").forEach { (key, label) ->
-                            TextButton(
-                                onClick = { page = key },
-                                modifier = Modifier.weight(1f),
-                                colors = ButtonDefaults.textButtonColors(
-                                    containerColor = if (page == key) Color(0xFF244451) else Color.Transparent,
-                                    contentColor = if (page == key) Mint else Soft
+                        val tabWidth = maxWidth / adminTabs.size
+                        val selectedIndex = adminTabs.indexOfFirst { it.first == page }.coerceAtLeast(0)
+                        val slideOffset by animateDpAsState(
+                            targetValue = tabWidth * selectedIndex,
+                            animationSpec = tween(400, easing = FastOutSlowInEasing),
+                            label = "admin-navigation-indicator"
+                        )
+                        Box(
+                            Modifier.offset(x = slideOffset).width(tabWidth).height(42.dp)
+                                .padding(horizontal = 2.dp)
+                                .clip(RoundedCornerShape(13.dp))
+                                .background(
+                                    Brush.linearGradient(
+                                        listOf(Color(0xFF315C68), Color(0xFF244451))
+                                    )
                                 )
-                            ) { Text(label, fontWeight = FontWeight.Bold, fontSize = 11.sp) }
+                        )
+                        Row(Modifier.fillMaxWidth().height(42.dp), verticalAlignment = Alignment.CenterVertically) {
+                            adminTabs.forEach { (key, label) ->
+                                TextButton(
+                                    onClick = { page = key },
+                                    modifier = Modifier.weight(1f).fillMaxHeight(),
+                                    colors = ButtonDefaults.textButtonColors(
+                                        contentColor = if (page == key) Mint else Soft
+                                    )
+                                ) {
+                                    Text(label, fontWeight = FontWeight.Bold, fontSize = 11.sp)
+                                }
+                            }
                         }
                     }
 
