@@ -32,8 +32,8 @@ jobs:
           ZORA_KEYSTORE_BASE64: ${{ secrets.ZORA_KEYSTORE_BASE64 }}
         run: |
           test -n "$ZORA_KEYSTORE_BASE64" || { echo "Missing GitHub Secret: ZORA_KEYSTORE_BASE64"; exit 1; }
-          printf '%s' "$ZORA_KEYSTORE_BASE64" | base64 --decode > zora-upload.jks
-          test -s zora-upload.jks
+          printf '%s' "$ZORA_KEYSTORE_BASE64" | base64 --decode > zora-chat-release.jks
+          test -s zora-chat-release.jks
 
       - name: Build signed release APKs
         env:
