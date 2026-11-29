@@ -1,0 +1,111 @@
+package com.zora.chat
+
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.*
+import androidx.compose.runtime.*
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import com.google.firebase.firestore.FieldValue
+import com.google.firebase.firestore.FirebaseFirestore
+
+@Composable
+internal fun GroupMembersDialog(
+    chatId: String,
+    memberIds: List<String>,
+    admins: List<String>,
+    currentUid: String,
+    onClose: () -> Unit
+) {
+    var members by remember { mutableStateOf<List<ZoraUser>>(emptyList()) }
+    var liveIds by remember(chatId) { mutableStateOf(memberIds) }
+    var creatorUid by remember { mutableStateOf("") }
+    var search by remember { mutableStateOf("") }
+    var message by remember { mutableStateOf("") }
+    var working by remember { mutableStateOf(false) }
+    val isAdmin = currentUid in admins
+
+    DisposableEffect(chatId) {
+        val reg = FirebaseFirestore.getInstance().collection("chats").document(chatId)
+            .addSnapshotListener { doc, _ ->
+                if (doc != null && doc.exists()) {
+                    liveIds = (doc.get("memberIds") as? List<*>)?.filterIsInstance<String>().orEmpty()
+                    creatorUid = doc.getString("createdBy").orEmpty()
+                }
+            }
+        onDispose { reg.remove() }
+    }
+
+    LaunchedEffect(liveIds) {
+        val tasks = liveIds.map { FirebaseFirestore.getInstance().collection("users").document(it).get() }
+        com.google.android.gms.tasks.Tasks.whenAllSuccess<com.google.firebase.firestore.DocumentSnapshot>(tasks)
+            .addOnSuccessListener { docs ->
+                members = docs.filter { it.exists() }.map { d ->
+                    val privacy = d.get("privacySettings") as? Map<*, *>
+                    ZoraUser(
+                        uid = d.id, username = d.getString("username").orEmpty(),
+                        displayName = d.getString("displayName").orEmpty(), photoUrl = d.getString("photoUrl").orEmpty(),
+                        verified = d.getBoolean("verified") == true,
+                        online = d.getBoolean("online") == true && (privacy?.get("showOnline") as? Boolean ?: true),
+                        lastSeen = if (privacy?.get("showLastSeen") as? Boolean ?: true) d.getTimestamp("lastSeen") else null
+                    )
+                }
+            }
+    }
+
+    AlertDialog(
+        onDismissRequest = onClose,
+        title = { Text("Anggota grup (${liveIds.size})") },
+        text = {
+            Column(Modifier.fillMaxWidth().heightIn(max = 520.dp), verticalArrangement = Arrangement.spacedBy(9.dp)) {
+                if (isAdmin) {
+                    OutlinedTextField(search, { search = it.lowercase().removePrefix("@").take(20) },
+                        modifier = Modifier.fillMaxWidth(), label = { Text("Username untuk ditambahkan") }, singleLine = true)
+                    Button(onClick = {
+                        if (search.length < 3) message = "Username minimal 3 karakter."
+                        else {
+                            working = true
+                            FirebaseFirestore.getInstance().collection("usernames").document(search).get()
+                                .addOnSuccessListener { doc ->
+                                    val uid = doc.getString("uid")
+                                    if (uid.isNullOrBlank()) { working = false; message = "Username tidak ditemukan." }
+                                    else if (uid in liveIds) { working = false; message = "Pengguna sudah menjadi anggota." }
+                                    else FirebaseFirestore.getInstance().collection("chats").document(chatId)
+                                        .update("memberIds", FieldValue.arrayUnion(uid))
+                                        .addOnSuccessListener { working = false; search = ""; message = "Anggota berhasil ditambahkan." }
+                                        .addOnFailureListener { working = false; message = it.localizedMessage ?: "Gagal menambahkan anggota." }
+                                }.addOnFailureListener { working = false; message = it.localizedMessage ?: "Pencarian gagal." }
+                        }
+                    }, enabled = !working, modifier = Modifier.fillMaxWidth()) { Text(if (working) "MEMPROSES..." else "TAMBAH ANGGOTA") }
+                }
+                members.forEach { user ->
+                    Row(Modifier.fillMaxWidth().background(Color(0xFF102630), RoundedCornerShape(13.dp)).padding(10.dp), verticalAlignment = Alignment.CenterVertically) {
+                        Box(Modifier.size(38.dp).background(Color(0xFF24434A), CircleShape), contentAlignment = Alignment.Center) {
+                            Text(user.displayName.take(1).uppercase().ifBlank { "Z" }, color = Color(0xFF7CE6D2), fontWeight = FontWeight.Bold)
+                        }
+                        Column(Modifier.weight(1f).padding(start = 9.dp)) {
+                            Text(user.displayName.ifBlank { user.username }, color = Color.White, fontWeight = FontWeight.SemiBold, fontSize = 13.sp)
+                            Text("@${user.username}${if (user.uid in admins) " • Admin" else ""}", color = Color(0xFFB3C8CA), fontSize = 10.sp)
+                        }
+                        if (isAdmin && user.uid != creatorUid && user.uid != currentUid) {
+                            TextButton(onClick = {
+                                FirebaseFirestore.getInstance().collection("chats").document(chatId)
+                                    .update("memberIds", FieldValue.arrayRemove(user.uid))
+                                    .addOnSuccessListener { message = "Anggota dikeluarkan dari grup." }
+                                    .addOnFailureListener { message = it.localizedMessage ?: "Gagal mengeluarkan anggota." }
+                            }) { Text("Keluarkan", color = Color(0xFFFFA5A5), fontSize = 10.sp) }
+                        }
+                    }
+                }
+                if (message.isNotBlank()) Text(message, color = Color(0xFF7CE6D2), fontSize = 11.sp)
+            }
+        },
+        confirmButton = { TextButton(onClick = onClose) { Text("SELESAI") } }
+    )
+}
