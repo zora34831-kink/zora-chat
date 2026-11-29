@@ -9,6 +9,8 @@ import android.os.Handler
 import android.os.Looper
 import android.view.Gravity
 import android.view.View
+import android.graphics.drawable.GradientDrawable
+import android.content.res.ColorStateList
 import android.widget.Button
 import android.widget.LinearLayout
 import android.widget.TextView
@@ -96,6 +98,15 @@ class WebRtcCallActivity : Activity() {
             textSize = 18f
             setTextColor(if (isDark) android.graphics.Color.WHITE else android.graphics.Color.rgb(20, 40, 59))
             gravity = Gravity.CENTER
+            background = GradientDrawable(
+                GradientDrawable.Orientation.LEFT_RIGHT,
+                if (isDark) intArrayOf(0xDD23414B.toInt(), 0xCC142938.toInt())
+                else intArrayOf(0xF7FFFFFF.toInt(), 0xDDEAF5F7.toInt())
+            ).apply {
+                cornerRadius = 42f
+                setStroke(1, if (isDark) 0x6657D7C3 else 0x889BCBD1.toInt())
+            }
+            setPadding(18, 8, 18, 8)
         }
         root.addView(status, LinearLayout.LayoutParams(-1, 56))
         if (videoCall) {
@@ -107,8 +118,20 @@ class WebRtcCallActivity : Activity() {
         controls = LinearLayout(this).apply {
             gravity = Gravity.CENTER
             orientation = LinearLayout.HORIZONTAL
+            background = GradientDrawable(
+                GradientDrawable.Orientation.LEFT_RIGHT,
+                if (isDark) intArrayOf(0xDD23414B.toInt(), 0xCC142938.toInt())
+                else intArrayOf(0xF7FFFFFF.toInt(), 0xDDEAF5F7.toInt())
+            ).apply {
+                cornerRadius = 52f
+                setStroke(1, if (isDark) 0x6657D7C3 else 0x889BCBD1.toInt())
+            }
+            setPadding(6, 5, 6, 5)
         }
-        root.addView(controls, LinearLayout.LayoutParams(-1, 74))
+        val controlParams = LinearLayout.LayoutParams(-1, 82).apply {
+            topMargin = 18
+        }
+        root.addView(controls, controlParams)
         setContentView(root)
         addControl("Mute") {
             muted = !muted
@@ -139,8 +162,25 @@ class WebRtcCallActivity : Activity() {
     }
 
     private fun addControl(label: String, action: (View) -> Unit) {
-        val button = Button(this).apply { text = label; setOnClickListener(action) }
-        controls.addView(button, LinearLayout.LayoutParams(0, 58, 1f))
+        val button = Button(this).apply {
+            text = label
+            isAllCaps = false
+            textSize = 10f
+            setTextColor(if (isDark) android.graphics.Color.WHITE else android.graphics.Color.rgb(20, 40, 59))
+            backgroundTintList = null
+            background = GradientDrawable().apply {
+                setColor(if (isDark) 0xCC315866.toInt() else 0xE4D8EDF1.toInt())
+                cornerRadius = 30f
+                setStroke(1, if (isDark) 0x6657D7C3 else 0x889BCBD1.toInt())
+            }
+            elevation = 5f
+            setOnClickListener(action)
+        }
+        val params = LinearLayout.LayoutParams(0, 58, 1f).apply {
+            marginStart = 3
+            marginEnd = 3
+        }
+        controls.addView(button, params)
     }
 
     override fun onRequestPermissionsResult(requestCode: Int, permissions: Array<out String>, grantResults: IntArray) {
