@@ -92,7 +92,10 @@ data class ZoraUser(
     val accountStatus: String = "active",
     val suspensionReason: String = "",
     val suspendedUntil: Timestamp? = null,
-    val restoredNotice: Boolean = false
+    val restoredNotice: Boolean = false,
+    val showOnline: Boolean = true,
+    val showLastSeen: Boolean = true,
+    val notificationEnabled: Boolean = true
 )
 
 data class ChatPreview(
@@ -137,7 +140,10 @@ private fun parseZoraUser(doc: DocumentSnapshot): ZoraUser {
         ) "active" else (doc.getString("accountStatus") ?: "active"),
         suspensionReason = doc.getString("suspensionReason").orEmpty(),
         suspendedUntil = doc.getTimestamp("suspendedUntil"),
-        restoredNotice = doc.getBoolean("restoredNotice") == true
+        restoredNotice = doc.getBoolean("restoredNotice") == true,
+        showOnline = showOnline,
+        showLastSeen = showLastSeen,
+        notificationEnabled = doc.getBoolean("notificationEnabled") != false
     )
 }
 
@@ -669,9 +675,16 @@ private fun HomeScreen(
     var showFeedbackDialog by remember { mutableStateOf(false) }
     var feedbackText by remember { mutableStateOf("") }
     var feedbackSending by remember { mutableStateOf(false) }
-    var notificationsEnabled by remember { mutableStateOf(true) }
-    var showLastSeen by remember { mutableStateOf(true) }
-    var showOnline by remember { mutableStateOf(true) }
+    var notificationsEnabled by remember(me.uid, me.notificationEnabled) { mutableStateOf(me.notificationEnabled) }
+    var showLastSeen by remember(me.uid, me.showLastSeen) { mutableStateOf(me.showLastSeen) }
+    var showOnline by remember(me.uid, me.showOnline) { mutableStateOf(me.showOnline) }
+    val notificationPermissionLauncher = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
+        if (!granted) {
+            notificationsEnabled = false
+            db.collection("users").document(me.uid).update("notificationEnabled", false)
+            profileMessage = "Izin notifikasi Android belum diberikan. Aktifkan melalui Pengaturan aplikasi."
+        }
+    }
     val profilePhotoPicker = rememberLauncherForActivityResult(ActivityResultContracts.GetContent()) { uri ->
         if (uri != null) {
             photoUploading = true
@@ -1191,10 +1204,14 @@ private fun HomeScreen(
                     Text("Izinkan notifikasi dari ZORA CHAT.", color = muted, fontSize = 11.sp)
                 }
                 Switch(checked = notificationsEnabled, onCheckedChange = { value ->
-                    val previous = notificationsEnabled
-                    notificationsEnabled = value
-                    db.collection("users").document(me.uid).update("notificationEnabled", value)
-                        .addOnFailureListener { notificationsEnabled = previous; profileMessage = zoraErrorMessage(it, "Gagal menyimpan pengaturan notifikasi.") }
+                    if (value && Build.VERSION.SDK_INT >= 33 && ContextCompat.checkSelfPermission(context, Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED) {
+                        notificationPermissionLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)
+                    } else {
+                        val previous = notificationsEnabled
+                        notificationsEnabled = value
+                        db.collection("users").document(me.uid).update("notificationEnabled", value)
+                            .addOnFailureListener { notificationsEnabled = previous; profileMessage = zoraErrorMessage(it, "Gagal menyimpan pengaturan notifikasi.") }
+                    }
                 })
             }
         },
