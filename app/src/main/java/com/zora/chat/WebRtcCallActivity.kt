@@ -41,6 +41,7 @@ class WebRtcCallActivity : Activity() {
     private var localVideo: VideoTrack? = null
     private var callListener: com.google.firebase.firestore.ListenerRegistration? = null
     private var descriptionListener: com.google.firebase.firestore.ListenerRegistration? = null
+    private var answerListener: com.google.firebase.firestore.ListenerRegistration? = null
     private var candidateListener: com.google.firebase.firestore.ListenerRegistration? = null
     private val pendingRemoteCandidates = ConcurrentLinkedQueue<IceCandidate>()
     private var remoteDescriptionReady = false
@@ -296,7 +297,7 @@ class WebRtcCallActivity : Activity() {
     }
 
     private fun listenForAnswer() {
-        signalListener = callRef.addSnapshotListener { snap, error ->
+        answerListener = callRef.addSnapshotListener { snap, error ->
             val answer = snap?.get("answerSdp") as? Map<*, *> ?: return@addSnapshotListener
             if (error != null || peer?.remoteDescription != null) return@addSnapshotListener
             val desc = SessionDescription(SessionDescription.Type.fromCanonicalForm(answer["type"] as? String ?: "answer"),
@@ -343,6 +344,7 @@ class WebRtcCallActivity : Activity() {
     override fun onDestroy() {
         callListener?.remove()
         descriptionListener?.remove()
+        answerListener?.remove()
         candidateListener?.remove()
         try { cameraCapturer?.stopCapture() } catch (_: Exception) {}
         cameraCapturer?.dispose()
