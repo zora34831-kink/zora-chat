@@ -59,6 +59,17 @@ service cloud.firestore {
         && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['accountStatus', 'suspensionReason', 'suspendedUntil'])
       );
       allow delete: if isAdmin();
+
+      match /private/{privateDocId} {
+        allow read: if signedIn() && (request.auth.uid == uid || isAdmin());
+        allow create, update: if signedIn()
+          && request.auth.uid == uid
+          && privateDocId == 'device'
+          && request.resource.data.keys().hasOnly(['fcmToken', 'updatedAt'])
+          && request.resource.data.fcmToken is string
+          && request.resource.data.fcmToken.size() <= 4096;
+        allow delete: if signedIn() && (request.auth.uid == uid || isAdmin());
+      }
     }
 
     match /usernames/{username} {
