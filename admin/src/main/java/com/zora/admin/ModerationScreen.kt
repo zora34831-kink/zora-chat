@@ -196,6 +196,17 @@ internal fun ModerationScreen(adminUid: String, onMessage: (String) -> Unit) {
                     TextButton(onClick = { item.reference.delete() }) { Text("Hapus") }
                 }
             }
+        Column(Modifier.fillMaxWidth().background(ModPanel, RoundedCornerShape(20.dp)).padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            Text("RIWAYAT TINDAKAN ADMIN", color = ModMint, fontWeight = FontWeight.Bold, fontSize = 11.sp, letterSpacing = 1.sp)
+            if (logItems.isEmpty()) Text("Belum ada riwayat tindakan.", color = ModSoft, fontSize = 12.sp)
+            logItems.forEach { log ->
+                Column(Modifier.fillMaxWidth().background(ModBg, RoundedCornerShape(12.dp)).padding(10.dp), verticalArrangement = Arrangement.spacedBy(3.dp)) {
+                    Text(log.getString("action").orEmpty().uppercase(), color = Color.White, fontWeight = FontWeight.SemiBold, fontSize = 12.sp)
+                    Text("UID: ${log.getString("uid").orEmpty()}", color = ModSoft, fontSize = 10.sp)
+                    if (!log.getString("reason").isNullOrBlank()) Text(log.getString("reason").orEmpty(), color = ModSoft, fontSize = 11.sp)
+                }
+            }
+        }
         }
     }
 }
