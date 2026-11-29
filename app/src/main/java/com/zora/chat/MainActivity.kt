@@ -80,6 +80,7 @@ data class ZoraUser(
     val uid: String = "",
     val username: String = "",
     val displayName: String = "",
+    val bio: String = "",
     val photoUrl: String = "",
     val verified: Boolean = false,
     val online: Boolean = false,
@@ -121,6 +122,7 @@ private fun parseZoraUser(doc: DocumentSnapshot): ZoraUser {
         uid = doc.id,
         username = doc.getString("username").orEmpty(),
         displayName = doc.getString("displayName").orEmpty(),
+        bio = doc.getString("bio").orEmpty(),
         photoUrl = doc.getString("photoUrl").orEmpty(),
         verified = doc.getBoolean("verified") == true,
         online = doc.getBoolean("online") == true && showOnline,
@@ -640,7 +642,7 @@ private fun HomeScreen(
     var searchMessage by remember { mutableStateOf("") }
     var editName by remember(me.uid, me.displayName) { mutableStateOf(me.displayName) }
     var editUsername by remember(me.uid, me.username) { mutableStateOf(me.username) }
-    var editBio by remember { mutableStateOf("") }
+    var editBio by remember(me.uid, me.bio) { mutableStateOf(me.bio) }
     var showLogout by remember { mutableStateOf(false) }
     var showFriendStatus by remember { mutableStateOf(false) }
     var profileMessage by remember { mutableStateOf("") }
@@ -819,6 +821,7 @@ private fun HomeScreen(
                             Spacer(Modifier.height(10.dp))
                             Text(me.displayName, color = main, fontSize = 20.sp, fontWeight = FontWeight.Bold)
                             Text("@${me.username}", color = muted, fontSize = 13.sp)
+                            if (me.bio.isNotBlank()) Text(me.bio, color = muted, fontSize = 12.sp)
                             if (me.verified) VerifiedBadge()
                         }
                     }
