@@ -158,12 +158,20 @@ internal fun ModerationScreen(adminUid: String, onMessage: (String) -> Unit) {
                     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         Button(onClick = {
                             val uid = appeal.getString("uid").orEmpty()
-                            modDb.collection("users").document(uid).update(mapOf("accountStatus" to "active", "suspensionReason" to "", "suspendedUntil" to null, "restoredNotice" to true))
-                                .addOnSuccessListener {
-                                    appeal.reference.update(mapOf("status" to "approved", "reviewedBy" to adminUid, "reviewedAt" to FieldValue.serverTimestamp()))
-                                    modDb.collection("moderation_logs").add(mapOf("uid" to uid, "action" to "appeal_approved", "adminUid" to adminUid, "createdAt" to FieldValue.serverTimestamp()))
-                                    onMessage("Banding disetujui dan akun dipulihkan.")
-                                }.addOnFailureListener { onMessage(zoraErrorMessage(it, "Gagal menyetujui banding.")) }
+                            modDb.collection("users").document(uid).get()
+                                .addOnSuccessListener { user ->
+                                    if (!user.exists() || user.getString("accountStatus") != "suspended") {
+                                        appeal.reference.update(mapOf("status" to "closed", "reviewedBy" to adminUid, "reviewedAt" to FieldValue.serverTimestamp()))
+                                        onMessage("Banding ditutup. Akun tidak lagi berstatus ditangguhkan; pemblokiran permanen tidak dapat dipulihkan melalui banding.")
+                                    } else {
+                                        modDb.collection("users").document(uid).update(mapOf("accountStatus" to "active", "suspensionReason" to "", "suspendedUntil" to null, "restoredNotice" to true))
+                                            .addOnSuccessListener {
+                                                appeal.reference.update(mapOf("status" to "approved", "reviewedBy" to adminUid, "reviewedAt" to FieldValue.serverTimestamp()))
+                                                modDb.collection("moderation_logs").add(mapOf("uid" to uid, "action" to "appeal_approved", "adminUid" to adminUid, "createdAt" to FieldValue.serverTimestamp()))
+                                                onMessage("Banding disetujui dan akun dipulihkan.")
+                                            }.addOnFailureListener { onMessage(zoraErrorMessage(it, "Gagal memulihkan akun dari banding.")) }
+                                    }
+                                }.addOnFailureListener { onMessage(zoraErrorMessage(it, "Gagal memeriksa status akun.")) }
                         }) { Text("SETUJUI") }
                         OutlinedButton(onClick = {
                             appeal.reference.update(mapOf("status" to "rejected", "reviewedBy" to adminUid, "reviewedAt" to FieldValue.serverTimestamp()))
