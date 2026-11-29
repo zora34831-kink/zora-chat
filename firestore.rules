@@ -327,13 +327,27 @@ service cloud.firestore {
 
     match /appeals/{appealId} {
       allow create: if signedIn()
+        && appealId == request.auth.uid
         && request.resource.data.uid == request.auth.uid
         && request.resource.data.status == 'pending'
         && request.resource.data.message is string
         && request.resource.data.message.size() >= 10
         && request.resource.data.message.size() <= 1200;
       allow read: if isAdmin() || (signedIn() && resource.data.uid == request.auth.uid);
-      allow update: if isAdmin();
+      allow update: if isAdmin() || (
+        signedIn()
+        && appealId == request.auth.uid
+        && resource.data.uid == request.auth.uid
+        && resource.data.status != 'pending'
+        && request.resource.data.uid == request.auth.uid
+        && request.resource.data.status == 'pending'
+        && request.resource.data.message is string
+        && request.resource.data.message.size() >= 10
+        && request.resource.data.message.size() <= 1200
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly([
+          'username', 'message', 'status', 'createdAt'
+        ])
+      );
       allow delete: if isAdmin();
     }
 
