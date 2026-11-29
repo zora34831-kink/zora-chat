@@ -119,6 +119,19 @@ service cloud.firestore {
       allow delete: if isAdmin();
     }
 
+    match /statuses/{statusId} {
+      allow read: if signedIn();
+      allow create: if signedIn()
+        && request.resource.data.ownerUid == request.auth.uid
+        && request.resource.data.mediaUrl is string
+        && request.resource.data.mediaType in ['image', 'video']
+        && request.resource.data.expiresAt is timestamp;
+      allow update: if signedIn()
+        && resource.data.ownerUid == request.auth.uid
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['viewedBy']);
+      allow delete: if isAdmin() || (signedIn() && resource.data.ownerUid == request.auth.uid);
+    }
+
     match /appeals/{appealId} {
       allow create: if signedIn()
         && request.resource.data.uid == request.auth.uid
