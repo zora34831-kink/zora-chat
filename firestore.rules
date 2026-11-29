@@ -113,6 +113,11 @@ service cloud.firestore {
             && request.resource.data.readBy.hasAll(resource.data.readBy)
             && request.auth.uid in request.resource.data.readBy
           ) || (
+            request.resource.data.diff(resource.data).affectedKeys().hasOnly(['deliveredTo'])
+            && request.resource.data.deliveredTo is list
+            && request.resource.data.deliveredTo.hasAll(resource.data.get('deliveredTo', []))
+            && request.auth.uid in request.resource.data.deliveredTo
+          ) || (
             request.resource.data.diff(resource.data).affectedKeys().hasOnly(['deletedFor'])
             && request.resource.data.deletedFor is list
             && request.resource.data.deletedFor.hasAll(resource.data.get('deletedFor', []))
