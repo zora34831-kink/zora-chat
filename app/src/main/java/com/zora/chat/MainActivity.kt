@@ -495,6 +495,22 @@ private fun HomeScreen(
     var statusViewerStart by remember { mutableStateOf<Int?>(null) }
     var statusUploading by remember { mutableStateOf(false) }
     var statusMessage by remember { mutableStateOf("") }
+    var photoUploading by remember { mutableStateOf(false) }
+    var photoMessage by remember { mutableStateOf("") }
+    val profilePhotoPicker = rememberLauncherForActivityResult(ActivityResultContracts.GetContent()) { uri ->
+        if (uri != null) {
+            photoUploading = true
+            val ref = FirebaseStorage.getInstance().reference.child("profiles/${me.uid}/avatar")
+            ref.putFile(uri).continueWithTask { task ->
+                if (!task.isSuccessful) throw task.exception ?: IllegalStateException("Upload foto gagal.")
+                ref.downloadUrl
+            }.addOnSuccessListener { download ->
+                db.collection("users").document(me.uid).update("photoUrl", download.toString())
+                    .addOnSuccessListener { photoUploading = false; photoMessage = "Foto profil diperbarui." }
+                    .addOnFailureListener { photoUploading = false; photoMessage = it.localizedMessage ?: "Gagal menyimpan foto profil." }
+            }.addOnFailureListener { photoUploading = false; photoMessage = it.localizedMessage ?: "Upload foto gagal." }
+        }
+    }
     val context = LocalContext.current
     val statusPicker = rememberLauncherForActivityResult(ActivityResultContracts.GetContent()) { uri ->
         if (uri != null) {
@@ -618,8 +634,13 @@ private fun HomeScreen(
                     item {
                         Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(25.dp)).background(card).padding(20.dp), horizontalAlignment = Alignment.CenterHorizontally) {
                             Box(Modifier.size(82.dp).clip(CircleShape).background(if (isDark) Panel2 else Color(0xFFDCEBF1)), contentAlignment = Alignment.Center) {
-                                Text(me.displayName.take(1).uppercase().ifBlank { "Z" }, color = accent, fontSize = 32.sp, fontWeight = FontWeight.Bold)
+                                if (me.photoUrl.isNotBlank()) coil.compose.AsyncImage(model = me.photoUrl, contentDescription = "Foto profil", modifier = Modifier.fillMaxSize().clip(CircleShape))
+                                else Text(me.displayName.take(1).uppercase().ifBlank { "Z" }, color = accent, fontSize = 32.sp, fontWeight = FontWeight.Bold)
                             }
+                            OutlinedButton(onClick = { profilePhotoPicker.launch("image/*") }, enabled = !photoUploading, shape = RoundedCornerShape(13.dp)) {
+                                Text(if (photoUploading) "MENGUNGGAH FOTO..." else "GANTI FOTO PROFIL")
+                            }
+                            if (photoMessage.isNotBlank()) Text(photoMessage, color = accent, fontSize = 11.sp)
                             Spacer(Modifier.height(10.dp))
                             Text(me.displayName, color = main, fontSize = 20.sp, fontWeight = FontWeight.Bold)
                             Text("@${me.username}", color = muted, fontSize = 13.sp)
@@ -923,7 +944,7 @@ private fun VerifiedBadge() {
 @Composable
 private fun UserRow(user: ZoraUser, onClick: () -> Unit) {
     Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(18.dp)).background(Panel).clickable { onClick() }.padding(14.dp), verticalAlignment = Alignment.CenterVertically) {
-        Avatar(user.displayName, user.online)
+        Avatar(user.displayName, user.online, user.photoUrl)
         Column(Modifier.weight(1f).padding(start = 12.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Text(user.displayName.ifBlank { user.username }, color = White, fontWeight = FontWeight.SemiBold)
@@ -954,10 +975,11 @@ private fun ChatRow(chat: ChatPreview, myUid: String, onClick: () -> Unit) {
 }
 
 @Composable
-private fun Avatar(name: String, online: Boolean) {
+private fun Avatar(name: String, online: Boolean, photoUrl: String = "") {
     Box {
         Box(Modifier.size(48.dp).clip(CircleShape).background(Brush.linearGradient(listOf(Color(0xFF28534F), Color(0xFF1B3444)))), contentAlignment = Alignment.Center) {
-            Text(name.take(1).uppercase().ifBlank { "Z" }, color = Mint, fontWeight = FontWeight.Bold, fontSize = 18.sp)
+            if (photoUrl.isNotBlank()) coil.compose.AsyncImage(model = photoUrl, contentDescription = "Foto profil", modifier = Modifier.fillMaxSize().clip(CircleShape))
+            else Text(name.take(1).uppercase().ifBlank { "Z" }, color = Mint, fontWeight = FontWeight.Bold, fontSize = 18.sp)
         }
         if (online) Box(Modifier.align(Alignment.BottomEnd).size(11.dp).clip(CircleShape).background(Mint))
     }
@@ -1020,7 +1042,7 @@ private fun ChatScreen(me: ZoraUser, chat: ChatPreview, onBack: () -> Unit, onOp
     Column(Modifier.fillMaxSize().background(Brush.verticalGradient(listOf(Color(0xFF102B31), Ink)))) {
         Row(Modifier.fillMaxWidth().padding(horizontal = 10.dp, vertical = 12.dp), verticalAlignment = Alignment.CenterVertically) {
             Text("‹", color = Mint, fontSize = 32.sp, modifier = Modifier.clickable { onBack() }.padding(horizontal = 7.dp))
-            Avatar(if (chat.isGroup) chat.title else other?.displayName.orEmpty(), other?.online == true)
+            Avatar(if (chat.isGroup) chat.title else other?.displayName.orEmpty(), other?.online == true, other?.photoUrl.orEmpty())
             Column(Modifier.weight(1f).padding(start = 10.dp)) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Text(if (chat.isGroup) chat.title.ifBlank { "Grup ZORA" } else other?.displayName?.ifBlank { other?.username ?: "Percakapan" } ?: "Percakapan", color = White, fontWeight = FontWeight.Bold, maxLines = 1)
