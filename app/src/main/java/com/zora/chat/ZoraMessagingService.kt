@@ -9,13 +9,16 @@ import android.os.Build
 import androidx.core.app.NotificationCompat
 import com.google.firebase.auth.FirebaseAuth
 import com.google.firebase.firestore.FirebaseFirestore
+import com.google.firebase.firestore.FieldValue
 import com.google.firebase.messaging.FirebaseMessagingService
 import com.google.firebase.messaging.RemoteMessage
 
 class ZoraMessagingService : FirebaseMessagingService() {
     override fun onNewToken(token: String) {
         FirebaseAuth.getInstance().currentUser?.uid?.let { uid ->
-            FirebaseFirestore.getInstance().collection("users").document(uid).update("fcmToken", token)
+            FirebaseFirestore.getInstance().collection("users").document(uid)
+                .collection("private").document("device")
+                .set(mapOf("fcmToken" to token, "updatedAt" to FieldValue.serverTimestamp()))
         }
     }
 
