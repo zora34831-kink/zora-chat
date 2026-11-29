@@ -95,7 +95,7 @@ internal fun GroupMembersDialog(
                     Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(16.dp))
                             .background(Brush.linearGradient(if (isDark) listOf(Color(0xE923414B), Color(0xD9142938)) else listOf(Color(0xF7FFFFFF), Color(0xDDEAF5F7))))
                             .border(1.dp, Color.White.copy(alpha = if (isDark) .18f else .70f), RoundedCornerShape(16.dp)).padding(10.dp), verticalAlignment = Alignment.CenterVertically) {
-                        Box(Modifier.size(38.dp).background(if (isDark) Color(0xFF24434A) else Color(0xFFDCEEF0), CircleShape), contentAlignment = Alignment.Center) {
+                        Box(Modifier.size(38.dp).clip(CircleShape).background(Brush.linearGradient(if (isDark) listOf(Color(0xDD315965), Color(0xBB1A3542)) else listOf(Color(0xF7FFFFFF), Color(0xDDE4F2F4)))).border(1.dp, Color.White.copy(alpha = .25f), CircleShape), contentAlignment = Alignment.Center) {
                             Text(user.displayName.take(1).uppercase().ifBlank { "Z" }, color = if (isDark) Color(0xFF7CE6D2) else Color(0xFF167F91), fontWeight = FontWeight.Bold)
                         }
                         Column(Modifier.weight(1f).padding(start = 9.dp)) {
