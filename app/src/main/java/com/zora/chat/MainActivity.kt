@@ -653,6 +653,7 @@ private fun HomeScreen(
     var editName by remember(me.uid, me.displayName) { mutableStateOf(me.displayName) }
     var editUsername by remember(me.uid, me.username) { mutableStateOf(me.username) }
     var editBio by remember(me.uid, me.bio) { mutableStateOf(me.bio) }
+    var profileSaving by remember { mutableStateOf(false) }
     var showLogout by remember { mutableStateOf(false) }
     var showFriendStatus by remember { mutableStateOf(false) }
     var profileMessage by remember { mutableStateOf("") }
@@ -855,26 +856,41 @@ private fun HomeScreen(
                             OutlinedTextField(editName, { editName = it.take(32) }, modifier = Modifier.fillMaxWidth(), label = { Text("Nama tampilan") }, singleLine = true)
                             OutlinedTextField(editUsername, { editUsername = it.lowercase().filter { c -> c.isLetterOrDigit() || c == '_' }.take(20) }, modifier = Modifier.fillMaxWidth(), label = { Text("Username") }, leadingIcon = { Text("@") }, singleLine = true)
                             OutlinedTextField(editBio, { editBio = it.take(120) }, modifier = Modifier.fillMaxWidth(), label = { Text("Bio (opsional)") }, maxLines = 2)
-                            Button(onClick = {
-                                val clean = editUsername.trim()
-                                if (clean.length < 3) profileMessage = "Username minimal 3 karakter."
-                                else {
-                                    val userRef = db.collection("users").document(me.uid)
-                                    val oldRef = db.collection("usernames").document(me.username)
-                                    val newRef = db.collection("usernames").document(clean)
-                                    if (clean == me.username) userRef.update(mapOf("displayName" to editName.trim(), "bio" to editBio))
-                                        .addOnSuccessListener { profileMessage = "Profil berhasil diperbarui." }
-                                        .addOnFailureListener { profileMessage = zoraErrorMessage(it, "Gagal menyimpan profil.") }
-                                    else db.runTransaction { tx ->
-                                        val exists = tx.get(newRef)
-                                        if (exists.exists()) throw IllegalStateException("Username sudah digunakan.")
-                                        tx.set(newRef, mapOf("uid" to me.uid, "username" to clean))
-                                        tx.delete(oldRef)
-                                        tx.update(userRef, mapOf("username" to clean, "displayName" to editName.trim(), "bio" to editBio))
-                                    }.addOnSuccessListener { profileMessage = "Profil berhasil diperbarui." }
-                                        .addOnFailureListener { profileMessage = zoraErrorMessage(it, "Gagal menyimpan profil.") }
-                                }
-                            }, modifier = Modifier.fillMaxWidth(), shape = RoundedCornerShape(15.dp)) { Text("SIMPAN PROFIL") }
+                            Button(
+                                onClick = {
+                                    val clean = editUsername.trim()
+                                    val cleanName = editName.trim()
+                                    if (cleanName.isBlank()) profileMessage = "Nama tampilan wajib diisi."
+                                    else if (!clean.matches(Regex("[a-z0-9_]{3,20}"))) profileMessage = "Username harus 3–20 karakter: huruf kecil, angka, atau garis bawah."
+                                    else {
+                                        profileSaving = true
+                                        val userRef = db.collection("users").document(me.uid)
+                                        val oldRef = db.collection("usernames").document(me.username)
+                                        val newRef = db.collection("usernames").document(clean)
+                                        val saveTask = if (clean == me.username) {
+                                            userRef.update(mapOf("displayName" to cleanName, "bio" to editBio.trim()))
+                                        } else {
+                                            db.runTransaction { tx ->
+                                                val exists = tx.get(newRef)
+                                                if (exists.exists()) throw IllegalStateException("USERNAME_TAKEN")
+                                                tx.set(newRef, mapOf("uid" to me.uid, "username" to clean))
+                                                tx.delete(oldRef)
+                                                tx.update(userRef, mapOf("username" to clean, "displayName" to cleanName, "bio" to editBio.trim()))
+                                            }
+                                        }
+                                        saveTask.addOnSuccessListener {
+                                            profileSaving = false
+                                            profileMessage = "Profil berhasil diperbarui."
+                                        }.addOnFailureListener { error ->
+                                            profileSaving = false
+                                            profileMessage = if (error.message?.contains("USERNAME_TAKEN") == true) "Username sudah digunakan orang lain." else zoraErrorMessage(error, "Gagal menyimpan profil.")
+                                        }
+                                    }
+                                },
+                                enabled = !profileSaving,
+                                modifier = Modifier.fillMaxWidth(),
+                                shape = RoundedCornerShape(15.dp)
+                            ) { Text(if (profileSaving) "MENYIMPAN..." else "SIMPAN PROFIL") }
                             if (profileMessage.isNotBlank()) Text(profileMessage, color = accent, fontSize = 12.sp)
                         }
                     }
