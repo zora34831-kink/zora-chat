@@ -230,12 +230,47 @@ service cloud.firestore {
           'status', 'acceptedBy', 'acceptedAt', 'offerSdp', 'answerSdp', 'mediaStartedAt', 'endedAt'
         ])
         && (
-          !request.resource.data.diff(resource.data).affectedKeys().hasAny(['offerSdp'])
+          !request.resource.data.diff(resource.data).affectedKeys().hasAny(['status'])
+          || (
+            (
+              resource.data.status == 'ringing'
+              && (
+                (
+                  request.auth.uid == resource.data.receiverId
+                  && request.resource.data.status in ['accepted', 'rejected', 'missed', 'permission_denied']
+                )
+                || (
+                  request.auth.uid == resource.data.callerId
+                  && request.resource.data.status in ['ended', 'failed', 'missed']
+                )
+              )
+            )
+            || (
+              resource.data.status == 'accepted'
+              && request.resource.data.status in ['ended', 'failed']
+            )
+          )
+        )
+        && (
+          !request.resource.data.diff(resource.data).affectedKeys().hasAny(['acceptedBy', 'acceptedAt'])
+          || (
+            request.auth.uid == resource.data.receiverId
+            && request.resource.data.get('acceptedBy', resource.data.get('acceptedBy', '')) == resource.data.receiverId
+          )
+        )
+        && (
+          !request.resource.data.diff(resource.data).affectedKeys().hasAny(['offerSdp', 'mediaStartedAt'])
           || request.auth.uid == resource.data.callerId
         )
         && (
           !request.resource.data.diff(resource.data).affectedKeys().hasAny(['answerSdp'])
           || request.auth.uid == resource.data.receiverId
+        )
+        && (
+          !request.resource.data.diff(resource.data).affectedKeys().hasAny(['endedAt'])
+          || request.resource.data.get('status', resource.data.status) in [
+            'ended', 'failed', 'rejected', 'missed', 'permission_denied'
+          ]
         );
       allow delete: if isAdmin();
 
