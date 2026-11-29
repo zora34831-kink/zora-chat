@@ -85,9 +85,7 @@ internal fun StatusViewerDialog(
                 Text("@${current.username}", color = Color.LightGray, fontSize = 10.sp)
             }
             Text("×", color = Color.White, fontSize = 30.sp, modifier = Modifier.align(Alignment.TopEnd).padding(18.dp))
-            Box(Modifier.fillMaxHeight().padding(top = 70.dp, bottom = 25.dp).align(Alignment.CenterEnd).width(72.dp).clickable { next() }) {
-                androidx.compose.foundation.clickable(onClick = { next() })
-            }
+            Box(Modifier.fillMaxHeight().padding(top = 70.dp, bottom = 25.dp).align(Alignment.CenterEnd).width(72.dp).clickable { next() })
         }
     }
 }
