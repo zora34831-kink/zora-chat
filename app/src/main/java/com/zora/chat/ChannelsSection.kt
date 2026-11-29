@@ -77,7 +77,7 @@ internal fun ChannelsSection(me: ZoraUser, isDark: Boolean, main: Color, muted: 
                 val channelId = channel.id
                 val isFollowing = followed.contains(channelId)
                 Row(Modifier.fillMaxWidth().channelGlass(isDark).clickable { selected = channel }.padding(14.dp), verticalAlignment = Alignment.CenterVertically) {
-                    Box(Modifier.size(42.dp).background(if (isDark) Color(0xFF24434A) else Color(0xFFDCEEF0), RoundedCornerShape(14.dp)), contentAlignment = Alignment.Center) {
+                    Box(Modifier.size(42.dp).clip(RoundedCornerShape(14.dp)).background(Brush.linearGradient(if (isDark) listOf(Color(0xDD315965), Color(0xBB1A3542)) else listOf(Color(0xF7FFFFFF), Color(0xDDE4F2F4)))).border(1.dp, Color.White.copy(alpha = .25f), RoundedCornerShape(14.dp)), contentAlignment = Alignment.Center) {
                         Text(channel.getString("title").orEmpty().take(1).uppercase(), color = ChannelMint, fontWeight = FontWeight.Bold)
                     }
                     Column(Modifier.weight(1f).padding(start = 11.dp)) {
