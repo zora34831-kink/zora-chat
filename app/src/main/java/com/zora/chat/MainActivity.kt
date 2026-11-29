@@ -54,6 +54,7 @@ import com.google.firebase.auth.FirebaseAuth
 import com.google.firebase.auth.GoogleAuthProvider
 import com.google.firebase.firestore.DocumentSnapshot
 import com.google.firebase.firestore.FieldValue
+import com.google.firebase.firestore.FieldPath
 import com.google.firebase.firestore.FirebaseFirestore
 import com.google.firebase.firestore.ListenerRegistration
 import com.google.firebase.firestore.Query
@@ -95,7 +96,8 @@ data class ChatPreview(
     val other: ZoraUser?,
     val title: String = "",
     val isGroup: Boolean = false,
-    val admins: List<String> = emptyList()
+    val admins: List<String> = emptyList(),
+    val unreadCount: Long = 0L
 )
 
 data class ChatMessage(
@@ -104,7 +106,8 @@ data class ChatMessage(
     val senderId: String,
     val createdAt: Timestamp?,
     val readBy: List<String>,
-    val deletedFor: List<String> = emptyList()
+    val deletedFor: List<String> = emptyList(),
+    val deliveredTo: List<String> = emptyList()
 )
 
 private fun parseZoraUser(doc: DocumentSnapshot): ZoraUser {
@@ -731,7 +734,8 @@ private fun HomeScreen(
                                     val u = map[otherId]
                                     ChatPreview(d.id, members, d.getString("lastMessage").orEmpty(), d.getString("lastSenderId").orEmpty(),
                                         d.getTimestamp("updatedAt"), if (u != null && u.exists()) parseZoraUser(u) else null,
-                                        d.getString("title").orEmpty(), d.getBoolean("isGroup") == true, (d.get("admins") as? List<*>)?.filterIsInstance<String>().orEmpty())
+                                        d.getString("title").orEmpty(), d.getBoolean("isGroup") == true, (d.get("admins") as? List<*>)?.filterIsInstance<String>().orEmpty(),
+                                        (d.get("unreadCounts") as? Map<*, *>)?.get(me.uid)?.let { (it as? Number)?.toLong() } ?: 0L)
                                 }
                                 loading = false
                             }.addOnFailureListener { loading = false }
@@ -1149,7 +1153,8 @@ private fun ChatRow(chat: ChatPreview, myUid: String, onClick: () -> Unit) {
             }
             Text(if (chat.lastMessage.isBlank()) if (chat.isGroup) "${chat.memberIds.size} anggota" else "Mulai percakapan" else chat.lastMessage, color = Soft, fontSize = 12.sp, maxLines = 1)
         }
-        if (chat.lastSenderId == myUid && chat.lastMessage.isNotBlank()) Text("✓", color = Mint, fontSize = 12.sp)
+        if (chat.unreadCount > 0) Box(Modifier.padding(start = 8.dp).sizeIn(minWidth = 22.dp, minHeight = 22.dp).clip(CircleShape).background(Color(0xFF2589F5)), contentAlignment = Alignment.Center) { Text(if (chat.unreadCount > 99) "99+" else chat.unreadCount.toString(), color = Color.White, fontSize = 10.sp, fontWeight = FontWeight.Bold, modifier = Modifier.padding(horizontal = 5.dp, vertical = 3.dp)) }
+        else if (chat.lastSenderId == myUid && chat.lastMessage.isNotBlank()) Text("✓", color = Mint, fontSize = 12.sp)
     }
 }
 
@@ -1208,8 +1213,10 @@ private fun ChatScreen(me: ZoraUser, chat: ChatPreview, onBack: () -> Unit, onOp
                     messages = snap?.documents.orEmpty().map { d ->
                         ChatMessage(d.id, d.getString("text").orEmpty(), d.getString("senderId").orEmpty(),
                             d.getTimestamp("createdAt"), (d.get("readBy") as? List<*>)?.filterIsInstance<String>().orEmpty(),
-                            (d.get("deletedFor") as? List<*>)?.filterIsInstance<String>().orEmpty())
+                            (d.get("deletedFor") as? List<*>)?.filterIsInstance<String>().orEmpty(),
+                            (d.get("deliveredTo") as? List<*>)?.filterIsInstance<String>().orEmpty())
                     }.filterNot { me.uid in it.deletedFor }
+                    if (messages.isNotEmpty()) db.collection("chats").document(chat.id).update(FieldPath.of("unreadCounts", me.uid), 0L)
                     if (messages.isNotEmpty()) db.collection("chats").document(chat.id).collection("messages")
                         .whereNotEqualTo("senderId", me.uid).get().addOnSuccessListener { unseen ->
                             unseen.documents.forEach { d ->
@@ -1276,7 +1283,12 @@ private fun ChatScreen(me: ZoraUser, chat: ChatPreview, onBack: () -> Unit, onOp
                 Row(Modifier.fillMaxWidth(), horizontalArrangement = if (mine) Arrangement.End else Arrangement.Start) {
                     Column(Modifier.widthIn(max = 300.dp).clip(RoundedCornerShape(18.dp)).background(if (mine) Color(0xFF24564F) else Panel).pointerInput(msg.id) { detectTapGestures(onLongPress = { selectedMessage = msg; showDeleteDialog = true }) }.padding(horizontal = 14.dp, vertical = 10.dp)) {
                         Text(msg.text, color = White, fontSize = 14.sp)
-                        if (mine) Text(if (msg.readBy.any { it != me.uid }) "✓✓" else "✓", color = if (msg.readBy.any { it != me.uid }) Mint else Soft, fontSize = 10.sp, modifier = Modifier.align(Alignment.End).padding(top = 4.dp))
+                        if (mine) {
+                            val peerIds = currentMemberIds.filter { it != me.uid }
+                            val isRead = peerIds.isNotEmpty() && peerIds.all { it in msg.readBy }
+                            val isDelivered = peerIds.isNotEmpty() && peerIds.all { it in msg.deliveredTo || it in msg.readBy }
+                            Text(when { isRead -> "✓✓"; isDelivered -> "✓✓"; else -> "✓" }, color = if (isRead) Color(0xFF2589F5) else Soft, fontSize = 10.sp, modifier = Modifier.align(Alignment.End).padding(top = 4.dp))
+                        }
                     }
                 }
             }
@@ -1299,7 +1311,7 @@ private fun ChatScreen(me: ZoraUser, chat: ChatPreview, onBack: () -> Unit, onOp
                         sending = true
                         val chatRef = db.collection("chats").document(chat.id)
                         val messageRef = chatRef.collection("messages").document()
-                        val payload = mapOf("text" to text, "senderId" to me.uid, "createdAt" to FieldValue.serverTimestamp(), "readBy" to listOf(me.uid))
+                        val payload = mapOf("text" to text, "senderId" to me.uid, "createdAt" to FieldValue.serverTimestamp(), "readBy" to listOf(me.uid), "deliveredTo" to listOf(me.uid))
                         db.runBatch { batch ->
                             batch.set(messageRef, payload)
                             batch.set(chatRef, mapOf(
@@ -1308,6 +1320,9 @@ private fun ChatScreen(me: ZoraUser, chat: ChatPreview, onBack: () -> Unit, onOp
                                 "lastSenderId" to me.uid,
                                 "updatedAt" to FieldValue.serverTimestamp()
                             ), com.google.firebase.firestore.SetOptions.merge())
+                            currentMemberIds.filter { it != me.uid }.forEach { recipientUid ->
+                                batch.update(chatRef, FieldPath.of("unreadCounts", recipientUid), FieldValue.increment(1))
+                            }
                         }.addOnSuccessListener { draft = ""; sending = false }
                             .addOnFailureListener { error = it.localizedMessage ?: "Pesan gagal dikirim."; sending = false }
                     }
