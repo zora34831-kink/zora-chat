@@ -1,0 +1,201 @@
+package com.zora.adminchat
+
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.material3.*
+import androidx.compose.runtime.*
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import com.google.firebase.Timestamp
+import com.google.firebase.firestore.DocumentSnapshot
+import com.google.firebase.firestore.FieldValue
+import com.google.firebase.firestore.FirebaseFirestore
+import com.google.firebase.firestore.Query
+import java.util.Date
+
+private val ModBg = Color(0xFF07131B)
+private val ModPanel = Color(0xFF132A35)
+private val ModMint = Color(0xFF7CE6D2)
+private val ModSoft = Color(0xFFB3C8CA)
+private val modDb get() = FirebaseFirestore.getInstance()
+
+@Composable
+internal fun ModerationScreen(adminUid: String, onMessage: (String) -> Unit) {
+    var username by remember { mutableStateOf("") }
+    var reason by remember { mutableStateOf("") }
+    var duration by remember { mutableStateOf("24") }
+    var working by remember { mutableStateOf(false) }
+    var selectedUid by remember { mutableStateOf("") }
+    var selectedName by remember { mutableStateOf("") }
+    var accountStatus by remember { mutableStateOf("active") }
+    var appeals by remember { mutableStateOf<List<DocumentSnapshot>>(emptyList()) }
+    var violations by remember { mutableStateOf<List<DocumentSnapshot>>(emptyList()) }
+    var violationName by remember { mutableStateOf("") }
+    var severity by remember { mutableStateOf("ringan") }
+    var action by remember { mutableStateOf("peringatan") }
+    var violationDuration by remember { mutableStateOf("24") }
+
+    DisposableEffect(Unit) {
+        val a = modDb.collection("appeals").whereEqualTo("status", "pending").limit(50)
+            .addSnapshotListener { snap, error ->
+                if (error != null) onMessage("Banding: ${error.localizedMessage}")
+                else appeals = snap?.documents.orEmpty()
+            }
+        val v = modDb.collection("violations").orderBy("createdAt", Query.Direction.DESCENDING).limit(100)
+            .addSnapshotListener { snap, error ->
+                if (error != null) onMessage("Aturan: ${error.localizedMessage}")
+                else violations = snap?.documents.orEmpty()
+            }
+        onDispose { a.remove(); v.remove() }
+    }
+
+    Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+        Column(Modifier.fillMaxWidth().background(ModPanel, RoundedCornerShape(20.dp)).padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+            Text("PENCARIAN & TINDAKAN AKUN", color = ModMint, fontWeight = FontWeight.Bold, fontSize = 11.sp, letterSpacing = 1.sp)
+            OutlinedTextField(username, { username = it.lowercase().filter { c -> c.isLetterOrDigit() || c == '_' }.take(20) },
+                modifier = Modifier.fillMaxWidth(), singleLine = true, label = { Text("Username pengguna") }, leadingIcon = { Text("@") })
+            Button(onClick = {
+                if (username.length < 3) onMessage("Username minimal 3 karakter.")
+                else {
+                    working = true
+                    modDb.collection("usernames").document(username).get().addOnSuccessListener { nameDoc ->
+                        val uid = nameDoc.getString("uid")
+                        if (uid.isNullOrBlank()) { working = false; onMessage("Username tidak ditemukan."); selectedUid = "" }
+                        else modDb.collection("users").document(uid).get().addOnSuccessListener { user ->
+                            working = false
+                            if (!user.exists()) { selectedUid = ""; onMessage("Profil tidak ditemukan.") }
+                            else {
+                                selectedUid = uid
+                                selectedName = user.getString("displayName").orEmpty().ifBlank { username }
+                                accountStatus = user.getString("accountStatus") ?: "active"
+                                reason = user.getString("suspensionReason").orEmpty()
+                                onMessage("Akun ditemukan.")
+                            }
+                        }.addOnFailureListener { working = false; onMessage(it.localizedMessage ?: "Gagal memuat profil.") }
+                    }.addOnFailureListener { working = false; onMessage(it.localizedMessage ?: "Pencarian gagal.") }
+                }
+            }, enabled = !working, modifier = Modifier.fillMaxWidth()) { Text(if (working) "MENCARI..." else "CARI PENGGUNA") }
+
+            if (selectedUid.isNotBlank()) {
+                Text("$selectedName  •  @$username", fontWeight = FontWeight.Bold)
+                Text("Status akun: ${accountStatus.uppercase()}", color = ModMint, fontSize = 12.sp)
+                OutlinedTextField(reason, { reason = it.take(300) }, modifier = Modifier.fillMaxWidth(), label = { Text("Alasan tindakan") }, minLines = 2)
+                OutlinedTextField(duration, { duration = it.filter(Char::isDigit).take(5) }, modifier = Modifier.fillMaxWidth(),
+                    label = { Text("Durasi penangguhan (jam)") }, keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number), singleLine = true)
+                Button(onClick = {
+                    val hours = duration.toLongOrNull()
+                    if (reason.isBlank() || hours == null || hours !in 1..8760) onMessage("Isi alasan dan durasi 1–8760 jam.")
+                    else {
+                        working = true
+                        val until = Timestamp(Date(System.currentTimeMillis() + hours * 3_600_000L))
+                        modDb.collection("users").document(selectedUid).update(mapOf(
+                            "accountStatus" to "suspended", "suspensionReason" to reason.trim(), "suspendedUntil" to until,
+                            "moderatedAt" to FieldValue.serverTimestamp(), "moderatedBy" to adminUid
+                        )).addOnSuccessListener {
+                            modDb.collection("moderation_logs").add(mapOf("uid" to selectedUid, "action" to "suspend", "reason" to reason.trim(),
+                                "durationHours" to hours, "adminUid" to adminUid, "createdAt" to FieldValue.serverTimestamp()))
+                            working = false; accountStatus = "suspended"; onMessage("Akun ditangguhkan selama $hours jam.")
+                        }.addOnFailureListener { working = false; onMessage(it.localizedMessage ?: "Gagal menangguhkan akun.") }
+                    }
+                }, enabled = !working, modifier = Modifier.fillMaxWidth()) { Text("TANGGUHKAN SEMENTARA") }
+                Button(onClick = {
+                    if (reason.isBlank()) onMessage("Isi alasan pemblokiran.")
+                    else {
+                        working = true
+                        modDb.collection("users").document(selectedUid).update(mapOf(
+                            "accountStatus" to "blocked", "suspensionReason" to reason.trim(), "suspendedUntil" to null,
+                            "moderatedAt" to FieldValue.serverTimestamp(), "moderatedBy" to adminUid
+                        )).addOnSuccessListener {
+                            modDb.collection("moderation_logs").add(mapOf("uid" to selectedUid, "action" to "block", "reason" to reason.trim(),
+                                "adminUid" to adminUid, "createdAt" to FieldValue.serverTimestamp()))
+                            working = false; accountStatus = "blocked"; onMessage("Akun diblokir permanen.")
+                        }.addOnFailureListener { working = false; onMessage(it.localizedMessage ?: "Gagal memblokir akun.") }
+                    }
+                }, enabled = !working, modifier = Modifier.fillMaxWidth(), colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF8B353B))) { Text("BLOKIR PERMANEN") }
+                OutlinedButton(onClick = {
+                    working = true
+                    modDb.collection("users").document(selectedUid).update(mapOf(
+                        "accountStatus" to "active", "suspensionReason" to "", "suspendedUntil" to null,
+                        "moderatedAt" to FieldValue.serverTimestamp(), "moderatedBy" to adminUid
+                    )).addOnSuccessListener {
+                        modDb.collection("moderation_logs").add(mapOf("uid" to selectedUid, "action" to "restore", "adminUid" to adminUid,
+                            "createdAt" to FieldValue.serverTimestamp()))
+                        working = false; accountStatus = "active"; onMessage("Akun berhasil dipulihkan.")
+                    }.addOnFailureListener { working = false; onMessage(it.localizedMessage ?: "Gagal memulihkan akun.") }
+                }, enabled = !working, modifier = Modifier.fillMaxWidth()) { Text("PULIHKAN AKUN") }
+            }
+        }
+
+        Column(Modifier.fillMaxWidth().background(ModPanel, RoundedCornerShape(20.dp)).padding(16.dp), verticalArrangement = Arrangement.spacedBy(9.dp)) {
+            Text("PENGAJUAN BANDING", color = ModMint, fontWeight = FontWeight.Bold, fontSize = 11.sp, letterSpacing = 1.sp)
+            if (appeals.isEmpty()) Text("Tidak ada banding yang menunggu.", color = ModSoft, fontSize = 12.sp)
+            appeals.forEach { appeal ->
+                Column(Modifier.fillMaxWidth().background(ModBg, RoundedCornerShape(14.dp)).padding(12.dp), verticalArrangement = Arrangement.spacedBy(7.dp)) {
+                    Text("@${appeal.getString("username").orEmpty()}", fontWeight = FontWeight.Bold)
+                    Text(appeal.getString("message").orEmpty(), color = ModSoft, fontSize = 12.sp)
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        Button(onClick = {
+                            val uid = appeal.getString("uid").orEmpty()
+                            modDb.collection("users").document(uid).update(mapOf("accountStatus" to "active", "suspensionReason" to "", "suspendedUntil" to null))
+                                .addOnSuccessListener {
+                                    appeal.reference.update(mapOf("status" to "approved", "reviewedBy" to adminUid, "reviewedAt" to FieldValue.serverTimestamp()))
+                                    modDb.collection("moderation_logs").add(mapOf("uid" to uid, "action" to "appeal_approved", "adminUid" to adminUid, "createdAt" to FieldValue.serverTimestamp()))
+                                    onMessage("Banding disetujui dan akun dipulihkan.")
+                                }.addOnFailureListener { onMessage(it.localizedMessage ?: "Gagal menyetujui banding.") }
+                        }) { Text("SETUJUI") }
+                        OutlinedButton(onClick = {
+                            appeal.reference.update(mapOf("status" to "rejected", "reviewedBy" to adminUid, "reviewedAt" to FieldValue.serverTimestamp()))
+                                .addOnSuccessListener { onMessage("Banding ditolak.") }
+                                .addOnFailureListener { onMessage(it.localizedMessage ?: "Gagal menolak banding.") }
+                        }) { Text("TOLAK") }
+                    }
+                }
+            }
+        }
+
+        Column(Modifier.fillMaxWidth().background(ModPanel, RoundedCornerShape(20.dp)).padding(16.dp), verticalArrangement = Arrangement.spacedBy(9.dp)) {
+            Text("PENGELOLA JENIS PELANGGARAN", color = ModMint, fontWeight = FontWeight.Bold, fontSize = 11.sp, letterSpacing = 1.sp)
+            OutlinedTextField(violationName, { violationName = it.take(80) }, modifier = Modifier.fillMaxWidth(), label = { Text("Nama pelanggaran") }, singleLine = true)
+            Text("Tingkat", color = ModSoft, fontSize = 12.sp)
+            Row(horizontalArrangement = Arrangement.spacedBy(5.dp)) {
+                listOf("ringan", "sedang", "berat").forEach { level ->
+                    FilterChip(selected = severity == level, onClick = { severity = level }, label = { Text(level.uppercase()) })
+                }
+            }
+            Text("Tindakan", color = ModSoft, fontSize = 12.sp)
+            Row(horizontalArrangement = Arrangement.spacedBy(5.dp)) {
+                listOf("peringatan", "suspend", "block").forEach { value ->
+                    FilterChip(selected = action == value, onClick = { action = value }, label = { Text(value.uppercase()) })
+                }
+            }
+            OutlinedTextField(violationDuration, { violationDuration = it.filter(Char::isDigit).take(5) }, modifier = Modifier.fillMaxWidth(),
+                label = { Text("Durasi jam untuk penangguhan") }, keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number), singleLine = true)
+            Button(onClick = {
+                val hours = violationDuration.toLongOrNull() ?: 24L
+                if (violationName.isBlank() || hours !in 1..8760) onMessage("Nama dan durasi aturan harus valid.")
+                else {
+                    modDb.collection("violations").add(mapOf("name" to violationName.trim(), "severity" to severity, "action" to action,
+                        "durationHours" to hours, "enabled" to true, "createdAt" to FieldValue.serverTimestamp(), "createdBy" to adminUid))
+                        .addOnSuccessListener { violationName = ""; onMessage("Aturan pelanggaran ditambahkan.") }
+                        .addOnFailureListener { onMessage(it.localizedMessage ?: "Gagal menambah aturan.") }
+                }
+            }, modifier = Modifier.fillMaxWidth()) { Text("TAMBAH ATURAN") }
+            violations.forEach { item ->
+                Row(Modifier.fillMaxWidth().background(ModBg, RoundedCornerShape(12.dp)).padding(10.dp), verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
+                    Column(Modifier.weight(1f)) {
+                        Text(item.getString("name").orEmpty(), fontWeight = FontWeight.SemiBold)
+                        Text("${item.getString("severity").orEmpty()} • ${item.getString("action").orEmpty()}", color = ModSoft, fontSize = 11.sp)
+                    }
+                    Switch(checked = item.getBoolean("enabled") != false, onCheckedChange = { item.reference.update("enabled", it) })
+                    TextButton(onClick = { item.reference.delete() }) { Text("Hapus") }
+                }
+            }
+        }
+    }
+}
