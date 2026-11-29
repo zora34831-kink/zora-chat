@@ -424,8 +424,7 @@ private fun ZoraChatApp(activity: ComponentActivity) {
             if (incomingCallId != null) {
                 AlertDialog(
                     onDismissRequest = {
-                        val id = incomingCallId
-                        if (id != null) db.collection("calls").document(id).update("status", "rejected")
+                        incomingCallId?.let { db.collection("calls").document(it).update("status", "rejected") }
                         incomingCallId = null
                     },
                     title = { Text(if (incomingCallType == "video") "Video call masuk" else "Panggilan suara masuk") },
@@ -433,18 +432,20 @@ private fun ZoraChatApp(activity: ComponentActivity) {
                     confirmButton = {
                         TextButton(onClick = {
                             val id = incomingCallId
+                            val type = incomingCallType
                             if (id != null) db.collection("calls").document(id).update(mapOf(
                                 "status" to "accepted", "acceptedBy" to signedUser?.uid, "acceptedAt" to FieldValue.serverTimestamp()
-                            )).addOnSuccessListener { notice = "Panggilan diterima. Koneksi audio/video belum tersedia pada build ini." }
-                                .addOnFailureListener { notice = it.localizedMessage ?: "Gagal menerima panggilan." }
+                            )).addOnSuccessListener {
+                                activity.startActivity(Intent(activity, WebRtcCallActivity::class.java).apply {
+                                    putExtra("callId", id); putExtra("caller", false); putExtra("type", type); putExtra("remoteUid", incomingCallerUid)
+                                })
+                            }.addOnFailureListener { notice = it.localizedMessage ?: "Gagal menerima panggilan." }
                             incomingCallId = null
                         }) { Text("TERIMA") }
                     },
                     dismissButton = {
                         TextButton(onClick = {
-                            val id = incomingCallId
-                            if (id != null) db.collection("calls").document(id).update("status", "rejected")
-                                .addOnSuccessListener { notice = "Panggilan ditolak." }
+                            incomingCallId?.let { db.collection("calls").document(it).update("status", "rejected") }
                             incomingCallId = null
                         }) { Text("TOLAK") }
                     }
@@ -1171,6 +1172,7 @@ private fun Avatar(name: String, online: Boolean, photoUrl: String = "") {
 
 @Composable
 private fun ChatScreen(me: ZoraUser, chat: ChatPreview, onBack: () -> Unit, onOpenChat: (ChatPreview) -> Unit) {
+    val callContext = LocalContext.current
     var other by remember { mutableStateOf(chat.other) }
     var currentMemberIds by remember(chat.id) { mutableStateOf(chat.memberIds) }
     var messages by remember { mutableStateOf<List<ChatMessage>>(emptyList()) }
@@ -1246,14 +1248,24 @@ private fun ChatScreen(me: ZoraUser, chat: ChatPreview, onBack: () -> Unit, onOp
             if (!chat.isGroup) Text("☎", color = Mint, fontSize = 23.sp, modifier = Modifier.clickable {
                 val peer = other
                 if (peer != null) db.collection("calls").add(mapOf("chatId" to chat.id, "callerId" to me.uid, "receiverId" to peer.uid, "participants" to listOf(me.uid, peer.uid), "type" to "audio", "status" to "ringing", "createdAt" to FieldValue.serverTimestamp()))
-                    .addOnSuccessListener { callNotice = "Permintaan panggilan suara dikirim." }
+                    .addOnSuccessListener { call ->
+                        callContext.startActivity(Intent(callContext, WebRtcCallActivity::class.java).apply {
+                            putExtra("callId", call.id); putExtra("caller", true); putExtra("type", "audio"); putExtra("remoteUid", peer.uid)
+                        })
+                        callNotice = "Memanggil ${peer.displayName.ifBlank { peer.username }}..."
+                    }
                     .addOnFailureListener { callNotice = it.localizedMessage ?: "Panggilan gagal dibuat." }
                 else callNotice = "Data kontak belum tersedia."
             }.padding(horizontal = 7.dp))
             if (!chat.isGroup) Text("▣", color = Mint, fontSize = 21.sp, modifier = Modifier.clickable {
                 val peer = other
                 if (peer != null) db.collection("calls").add(mapOf("chatId" to chat.id, "callerId" to me.uid, "receiverId" to peer.uid, "participants" to listOf(me.uid, peer.uid), "type" to "video", "status" to "ringing", "createdAt" to FieldValue.serverTimestamp()))
-                    .addOnSuccessListener { callNotice = "Permintaan video call dikirim." }
+                    .addOnSuccessListener { call ->
+                        callContext.startActivity(Intent(callContext, WebRtcCallActivity::class.java).apply {
+                            putExtra("callId", call.id); putExtra("caller", true); putExtra("type", "video"); putExtra("remoteUid", peer.uid)
+                        })
+                        callNotice = "Memulai video call dengan ${peer.displayName.ifBlank { peer.username }}..."
+                    }
                     .addOnFailureListener { callNotice = it.localizedMessage ?: "Video call gagal dibuat." }
                 else callNotice = "Data kontak belum tersedia."
             }.padding(horizontal = 7.dp))
