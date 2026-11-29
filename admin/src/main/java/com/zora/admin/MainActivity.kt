@@ -64,8 +64,8 @@ private fun AdminApp(activity: ComponentActivity) {
     var infoTitle by remember { mutableStateOf("") }
     var updateInfo by remember { mutableStateOf("") }
     var updateLink by remember { mutableStateOf("") }
-    var minimumVersionName by remember { mutableStateOf("1.0.0") }
-    var minimumVersionCode by remember { mutableStateOf("1") }
+    var minimumVersionName by remember { mutableStateOf("1.1.0") }
+    var minimumVersionCode by remember { mutableStateOf("2") }
     var popupEnabled by remember { mutableStateOf(true) }
     var chatLockEnabled by remember { mutableStateOf(true) }
     var configLoading by remember { mutableStateOf(false) }
@@ -85,8 +85,8 @@ private fun AdminApp(activity: ComponentActivity) {
                     infoTitle = doc.getString("keterangan").orEmpty()
                     updateInfo = doc.getString("updateInfo").orEmpty()
                     updateLink = doc.getString("updateLink").orEmpty()
-                    minimumVersionName = doc.getString("minimumVersionName") ?: "1.0.0"
-                    minimumVersionCode = (doc.getLong("minimumVersionCode") ?: 1L).toString()
+                    minimumVersionName = doc.getString("minimumVersionName") ?: "1.1.0"
+                    minimumVersionCode = (doc.getLong("minimumVersionCode") ?: 2L).toString()
                     popupEnabled = doc.getBoolean("popupEnabled") ?: true
                     chatLockEnabled = doc.getBoolean("chatLockEnabled") ?: true
                 }
