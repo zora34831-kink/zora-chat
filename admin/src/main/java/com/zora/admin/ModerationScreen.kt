@@ -83,8 +83,8 @@ internal fun ModerationScreen(adminUid: String, onMessage: (String) -> Unit) {
                                 reason = user.getString("suspensionReason").orEmpty()
                                 onMessage("Akun ditemukan.")
                             }
-                        }.addOnFailureListener { working = false; onMessage(it.localizedMessage ?: "Gagal memuat profil.") }
-                    }.addOnFailureListener { working = false; onMessage(it.localizedMessage ?: "Pencarian gagal.") }
+                        }.addOnFailureListener { working = false; onMessage(zoraErrorMessage(it, "Gagal memuat profil.")) }
+                    }.addOnFailureListener { working = false; onMessage(zoraErrorMessage(it, "Pencarian gagal.")) }
                 }
             }, enabled = !working, modifier = Modifier.fillMaxWidth()) { Text(if (working) "MENCARI..." else "CARI PENGGUNA") }
 
@@ -107,7 +107,7 @@ internal fun ModerationScreen(adminUid: String, onMessage: (String) -> Unit) {
                             modDb.collection("moderation_logs").add(mapOf("uid" to selectedUid, "action" to "suspend", "reason" to reason.trim(),
                                 "durationHours" to hours, "adminUid" to adminUid, "createdAt" to FieldValue.serverTimestamp()))
                             working = false; accountStatus = "suspended"; onMessage("Akun ditangguhkan selama $hours jam.")
-                        }.addOnFailureListener { working = false; onMessage(it.localizedMessage ?: "Gagal menangguhkan akun.") }
+                        }.addOnFailureListener { working = false; onMessage(zoraErrorMessage(it, "Gagal menangguhkan akun.")) }
                     }
                 }, enabled = !working, modifier = Modifier.fillMaxWidth()) { Text("TANGGUHKAN SEMENTARA") }
                 Button(onClick = {
@@ -121,7 +121,7 @@ internal fun ModerationScreen(adminUid: String, onMessage: (String) -> Unit) {
                             modDb.collection("moderation_logs").add(mapOf("uid" to selectedUid, "action" to "block", "reason" to reason.trim(),
                                 "adminUid" to adminUid, "createdAt" to FieldValue.serverTimestamp()))
                             working = false; accountStatus = "blocked"; onMessage("Akun diblokir permanen.")
-                        }.addOnFailureListener { working = false; onMessage(it.localizedMessage ?: "Gagal memblokir akun.") }
+                        }.addOnFailureListener { working = false; onMessage(zoraErrorMessage(it, "Gagal memblokir akun.")) }
                     }
                 }, enabled = !working, modifier = Modifier.fillMaxWidth(), colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF8B353B))) { Text("BLOKIR PERMANEN") }
                 OutlinedButton(onClick = {
@@ -133,7 +133,7 @@ internal fun ModerationScreen(adminUid: String, onMessage: (String) -> Unit) {
                         modDb.collection("moderation_logs").add(mapOf("uid" to selectedUid, "action" to "restore", "adminUid" to adminUid,
                             "createdAt" to FieldValue.serverTimestamp()))
                         working = false; accountStatus = "active"; onMessage("Akun berhasil dipulihkan.")
-                    }.addOnFailureListener { working = false; onMessage(it.localizedMessage ?: "Gagal memulihkan akun.") }
+                    }.addOnFailureListener { working = false; onMessage(zoraErrorMessage(it, "Gagal memulihkan akun.")) }
                 }, enabled = !working, modifier = Modifier.fillMaxWidth()) { Text("PULIHKAN AKUN") }
             }
         }
@@ -153,12 +153,12 @@ internal fun ModerationScreen(adminUid: String, onMessage: (String) -> Unit) {
                                     appeal.reference.update(mapOf("status" to "approved", "reviewedBy" to adminUid, "reviewedAt" to FieldValue.serverTimestamp()))
                                     modDb.collection("moderation_logs").add(mapOf("uid" to uid, "action" to "appeal_approved", "adminUid" to adminUid, "createdAt" to FieldValue.serverTimestamp()))
                                     onMessage("Banding disetujui dan akun dipulihkan.")
-                                }.addOnFailureListener { onMessage(it.localizedMessage ?: "Gagal menyetujui banding.") }
+                                }.addOnFailureListener { onMessage(zoraErrorMessage(it, "Gagal menyetujui banding.")) }
                         }) { Text("SETUJUI") }
                         OutlinedButton(onClick = {
                             appeal.reference.update(mapOf("status" to "rejected", "reviewedBy" to adminUid, "reviewedAt" to FieldValue.serverTimestamp()))
                                 .addOnSuccessListener { onMessage("Banding ditolak.") }
-                                .addOnFailureListener { onMessage(it.localizedMessage ?: "Gagal menolak banding.") }
+                                .addOnFailureListener { onMessage(zoraErrorMessage(it, "Gagal menolak banding.")) }
                         }) { Text("TOLAK") }
                     }
                 }
@@ -189,7 +189,7 @@ internal fun ModerationScreen(adminUid: String, onMessage: (String) -> Unit) {
                     modDb.collection("violations").add(mapOf("name" to violationName.trim(), "severity" to severity, "action" to action,
                         "durationHours" to hours, "enabled" to true, "createdAt" to FieldValue.serverTimestamp(), "createdBy" to adminUid))
                         .addOnSuccessListener { violationName = ""; onMessage("Aturan pelanggaran ditambahkan.") }
-                        .addOnFailureListener { onMessage(it.localizedMessage ?: "Gagal menambah aturan.") }
+                        .addOnFailureListener { onMessage(zoraErrorMessage(it, "Gagal menambah aturan.")) }
                 }
             }, modifier = Modifier.fillMaxWidth()) { Text("TAMBAH ATURAN") }
             violations.forEach { item ->
@@ -219,7 +219,7 @@ internal fun ModerationScreen(adminUid: String, onMessage: (String) -> Unit) {
                                 modDb.collection("moderation_logs").add(mapOf("uid" to selectedUid, "action" to "violation_$selectedAction",
                                     "reason" to ruleName, "adminUid" to adminUid, "createdAt" to FieldValue.serverTimestamp()))
                                 onMessage("Aturan '$ruleName' diterapkan ke akun.")
-                            }.addOnFailureListener { onMessage(it.localizedMessage ?: "Gagal menerapkan aturan.") }
+                            }.addOnFailureListener { onMessage(zoraErrorMessage(it, "Gagal menerapkan aturan.")) }
                         }
                     }) { Text("TERAPKAN", color = ModMint) }
                     TextButton(onClick = { item.reference.delete() }) { Text("Hapus") }
