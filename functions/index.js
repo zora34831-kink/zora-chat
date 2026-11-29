@@ -1,4 +1,6 @@
 const { onDocumentCreated } = require("firebase-functions/v2/firestore");
+const { onSchedule } = require("firebase-functions/v2/scheduler");
+const { Timestamp } = require("firebase-admin/firestore");
 const { initializeApp } = require("firebase-admin/app");
 const { getFirestore } = require("firebase-admin/firestore");
 const { getMessaging } = require("firebase-admin/messaging");
@@ -78,4 +80,29 @@ exports.notifyIncomingCall = onDocumentCreated("calls/{callId}", async (event) =
       body: "Ada panggilan masuk di ZORA CHAT."
     }
   });
+});
+
+
+// Expired suspensions are restored by trusted server code, never by the user's app.
+exports.restoreExpiredSuspensions = onSchedule("every 15 minutes", async () => {
+  const now = Timestamp.now();
+  const snapshot = await db.collection("users")
+    .where("accountStatus", "==", "suspended")
+    .get();
+  const expired = snapshot.docs.filter((doc) => {
+    const until = doc.get("suspendedUntil");
+    return until && typeof until.toMillis === "function" && until.toMillis() <= now.toMillis();
+  });
+  for (let offset = 0; offset < expired.length; offset += 400) {
+    const batch = db.batch();
+    expired.slice(offset, offset + 400).forEach((doc) => {
+      batch.update(doc.ref, {
+        accountStatus: "active",
+        suspensionReason: "",
+        suspendedUntil: null,
+        restoredNotice: true
+      });
+    });
+    await batch.commit();
+  }
 });
