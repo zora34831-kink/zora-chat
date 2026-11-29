@@ -323,6 +323,9 @@ private fun AdminApp(activity: ComponentActivity) {
                             Divider(color = Color(0xFF34505B))
                             SettingToggle("POPUP INFORMASI UPDATE", "Tampilkan popup pada pengguna versi lama.", popupEnabled) { popupEnabled = it }
                             SettingToggle("KUNCI CHAT VERSI LAMA", "Pengguna di bawah versi minimum tidak bisa membuka chat.", chatLockEnabled) { chatLockEnabled = it }
+                            OutlinedButton(onClick = { showPreviewPopup = true }, modifier = Modifier.fillMaxWidth(), shape = RoundedCornerShape(14.dp)) {
+                                Text("PRATINJAU POPUP INFORMASI")
+                            }
                             Button(
                                 onClick = {
                                     val code = minimumVersionCode.toLongOrNull()
