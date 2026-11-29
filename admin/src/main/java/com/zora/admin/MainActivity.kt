@@ -70,6 +70,7 @@ private fun AdminApp(activity: ComponentActivity) {
     var minimumVersionCode by remember { mutableStateOf("2") }
     var popupEnabled by remember { mutableStateOf(true) }
     var chatLockEnabled by remember { mutableStateOf(true) }
+    var showPreviewPopup by remember { mutableStateOf(false) }
     var configLoading by remember { mutableStateOf(false) }
     val adminUid = FirebaseAuth.getInstance().currentUser?.uid.orEmpty()
     val webClientIdRes = remember { activity.resources.getIdentifier("default_web_client_id", "string", activity.packageName) }
