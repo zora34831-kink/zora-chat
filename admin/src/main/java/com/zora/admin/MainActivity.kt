@@ -259,6 +259,18 @@ private fun AdminApp(activity: ComponentActivity) {
                                 shape = RoundedCornerShape(14.dp)
                             ) { Text(if (working) "Memproses..." else "Cari pengguna") }
                         }
+                        AllUsersPanel(onSelect = { uid ->
+                            working = true
+                            db.collection("users").document(uid).get().addOnSuccessListener { doc ->
+                                working = false
+                                if (doc.exists()) {
+                                    managedUser = ManagedUser(uid, doc.getString("username").orEmpty(),
+                                        doc.getString("displayName").orEmpty(), doc.getBoolean("verified") == true)
+                                    usernameQuery = doc.getString("username").orEmpty()
+                                    message = "Pengguna dipilih dari daftar."
+                                }
+                            }.addOnFailureListener { working = false; message = it.localizedMessage ?: "Gagal memuat pengguna." }
+                        })
                         managedUser?.let { user ->
                             Column(Modifier.fillMaxWidth().background(Panel, RoundedCornerShape(20.dp)).padding(17.dp),
                                 verticalArrangement = Arrangement.spacedBy(10.dp)) {
