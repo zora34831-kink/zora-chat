@@ -67,7 +67,10 @@ data class ZoraUser(
     val photoUrl: String = "",
     val verified: Boolean = false,
     val online: Boolean = false,
-    val lastSeen: Timestamp? = null
+    val lastSeen: Timestamp? = null,
+    val accountStatus: String = "active",
+    val suspensionReason: String = "",
+    val suspendedUntil: Timestamp? = null
 )
 
 data class ChatPreview(
@@ -165,7 +168,10 @@ private fun ZoraChatApp(activity: ComponentActivity) {
                             photoUrl = snap.getString("photoUrl").orEmpty(),
                             verified = snap.getBoolean("verified") == true,
                             online = snap.getBoolean("online") == true,
-                            lastSeen = snap.getTimestamp("lastSeen")
+                            lastSeen = snap.getTimestamp("lastSeen"),
+                            accountStatus = snap.getString("accountStatus") ?: "active",
+                            suspensionReason = snap.getString("suspensionReason").orEmpty(),
+                            suspendedUntil = snap.getTimestamp("suspendedUntil")
                         )
                     } else null
                     profileChecked = true
@@ -246,6 +252,18 @@ private fun ZoraChatApp(activity: ComponentActivity) {
                     onUpdate = { openUpdateLink(activity, updateConfig?.updateLink.orEmpty()) }
                 )
                 !profileChecked -> LoadingScreen()
+                profile != null && (profile!!.accountStatus == "blocked" || profile!!.accountStatus == "suspended") -> AccountStatusScreen(
+                    me = profile!!,
+                    onAppeal = { appealText ->
+                        val uid = profile!!.uid
+                        db.collection("appeals").add(mapOf(
+                            "uid" to uid, "username" to profile!!.username, "message" to appealText.trim(),
+                            "status" to "pending", "createdAt" to FieldValue.serverTimestamp()
+                        )).addOnSuccessListener { notice = "Banding berhasil dikirim. Tunggu pemeriksaan admin." }
+                            .addOnFailureListener { notice = it.localizedMessage ?: "Banding gagal dikirim." }
+                    },
+                    notice = notice
+                )
                 profile == null || profile?.username.isNullOrBlank() -> UsernameScreen(
                     suggestedName = signedUser?.displayName.orEmpty(),
                     message = notice,
