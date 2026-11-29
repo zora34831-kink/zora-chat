@@ -59,6 +59,7 @@ dependencies {
     implementation("io.coil-kt:coil-compose:2.7.0")
 
     implementation("com.google.firebase:firebase-messaging")
+    implementation("io.github.webrtc-sdk:android:150.7871.09")
     implementation("com.google.android.gms:play-services-auth:21.3.0")
     debugImplementation("androidx.compose.ui:ui-tooling")
 }
