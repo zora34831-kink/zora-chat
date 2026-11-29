@@ -136,10 +136,15 @@ service cloud.firestore {
         && request.resource.data.receiverId is string
         && request.resource.data.receiverId != request.auth.uid
         && request.resource.data.participants is list
+        && request.resource.data.participants.size() == 2
         && request.resource.data.participants.hasAll([request.auth.uid, request.resource.data.receiverId])
         && request.resource.data.status == 'ringing'
         && request.resource.data.type in ['audio', 'video'];
-      allow read: if signedIn() && request.auth.uid in resource.data.participants;
+      allow read: if signedIn() && (
+        request.auth.uid in resource.data.participants
+        || resource.data.receiverId == request.auth.uid
+        || resource.data.callerId == request.auth.uid
+      );
       allow update: if signedIn()
         && request.auth.uid in resource.data.participants
         && request.resource.data.participants == resource.data.participants
