@@ -413,7 +413,8 @@ private fun ZoraChatApp(activity: ComponentActivity) {
                     chat = selectedChat!!,
                     isDark = isDark,
                     onBack = { selectedChat = null },
-                    onOpenChat = { selectedChat = it }
+                    onOpenChat = { selectedChat = it },
+                    onNavigate = { destination -> selectedChat = null; tab = destination }
                 )
                 else -> HomeScreen(
                     me = profile!!,
@@ -1222,7 +1223,7 @@ private fun Avatar(name: String, online: Boolean, photoUrl: String = "") {
 }
 
 @Composable
-private fun ChatScreen(me: ZoraUser, chat: ChatPreview, isDark: Boolean, onBack: () -> Unit, onOpenChat: (ChatPreview) -> Unit) {
+private fun ChatScreen(me: ZoraUser, chat: ChatPreview, isDark: Boolean, onBack: () -> Unit, onOpenChat: (ChatPreview) -> Unit, onNavigate: (String) -> Unit) {
     val callContext = LocalContext.current
     val chatText = if (isDark) White else Color(0xFF14283B)
     val chatMuted = if (isDark) Soft else Color(0xFF627789)
@@ -1414,6 +1415,33 @@ private fun ChatScreen(me: ZoraUser, chat: ChatPreview, isDark: Boolean, onBack:
                 },
                 enabled = draft.isNotBlank() && !sending, modifier = Modifier.height(52.dp), shape = RoundedCornerShape(18.dp)
             ) { Text(if (sending) "…" else "Kirim") }
+        }
+        Row(
+            Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 8.dp)
+                .clip(RoundedCornerShape(26.dp))
+                .background(Brush.linearGradient(if (isDark) listOf(Color(0xD923414B), Color(0xB9142938)) else listOf(Color(0xEFFFFFFF), Color(0xDCEAF3F6))))
+                .border(1.dp, Brush.linearGradient(listOf(Color.White.copy(alpha = .30f), Mint.copy(alpha = .20f))), RoundedCornerShape(26.dp))
+                .padding(horizontal = 4.dp, vertical = 5.dp),
+            horizontalArrangement = Arrangement.SpaceEvenly,
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            listOf("chat" to "💬" to "CHAT", "calls" to "📞" to "PANGGILAN", "status" to "🟣" to "STATUS", "profile" to "👤" to "PROFIL").forEach { item ->
+                val destination = item.first.first
+                val emoji = item.first.second
+                val label = item.second
+                val active = destination == "chat"
+                Column(
+                    Modifier.weight(1f).clip(RoundedCornerShape(20.dp))
+                        .background(if (active) Color(0x553D8790) else Color.Transparent)
+                        .clickable { onNavigate(destination) }
+                        .padding(vertical = 7.dp),
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                    verticalArrangement = Arrangement.spacedBy(2.dp)
+                ) {
+                    Text(emoji, fontSize = 18.sp)
+                    Text(label, color = if (active) Mint else chatMuted, fontSize = 8.sp, fontWeight = FontWeight.Bold)
+                }
+            }
         }
     }
     if (showGroupMembers) GroupMembersDialog(
