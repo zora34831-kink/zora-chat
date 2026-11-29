@@ -1,6 +1,6 @@
 const { onDocumentCreated } = require("firebase-functions/v2/firestore");
 const { onSchedule } = require("firebase-functions/v2/scheduler");
-const { Timestamp } = require("firebase-admin/firestore");
+const { Timestamp, FieldValue } = require("firebase-admin/firestore");
 const { initializeApp } = require("firebase-admin/app");
 const { getFirestore } = require("firebase-admin/firestore");
 const { getMessaging } = require("firebase-admin/messaging");
@@ -54,6 +54,13 @@ exports.notifyNewChatMessage = onDocumentCreated("chats/{chatId}/messages/{messa
   if (!chatSnap.exists) return;
   const members = chatSnap.get("memberIds") || [];
   const recipients = members.filter((uid) => uid !== message.senderId);
+  if (recipients.length) {
+    const unreadUpdates = {};
+    recipients.forEach((uid) => {
+      unreadUpdates[`unreadCounts.${uid}`] = FieldValue.increment(1);
+    });
+    await db.collection("chats").doc(event.params.chatId).update(unreadUpdates);
+  }
   const body = String(message.text || "Pesan baru").slice(0, 180);
   await sendToUsers(recipients, {
     // High-priority data delivery lets Android wake the messaging service promptly.
