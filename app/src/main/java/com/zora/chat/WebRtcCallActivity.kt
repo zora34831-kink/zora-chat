@@ -117,7 +117,7 @@ class WebRtcCallActivity : Activity() {
             (it as Button).text = if (cameraEnabled) "Kamera" else "Kamera mati"
         }
         if (videoCall) addControl("Balik kamera") {
-            cameraCapturer?.switchCamera(object : CameraSwitchHandler {
+            cameraCapturer?.switchCamera(object : CameraVideoCapturer.CameraSwitchHandler {
                 override fun onCameraSwitchDone(isFrontCamera: Boolean) {
                     runOnUiThread { status.text = if (isFrontCamera) "Kamera depan" else "Kamera belakang" }
                 }
@@ -256,8 +256,9 @@ class WebRtcCallActivity : Activity() {
         val f = factory ?: return
         val connection = peer ?: return
         val audioConstraints = MediaConstraints()
-        localAudioSource = f.createAudioSource(audioConstraints)
-        localAudio = f.createAudioTrack("zora_audio_$callId", localAudioSource)
+        val audioSource = f.createAudioSource(audioConstraints)
+        localAudioSource = audioSource
+        localAudio = f.createAudioTrack("zora_audio_$callId", audioSource)
         connection.addTrack(localAudio, listOf("zora_stream"))
         if (videoCall) {
             val enumerator = Camera2Enumerator(this)
@@ -266,9 +267,10 @@ class WebRtcCallActivity : Activity() {
             if (camera != null) {
                 cameraCapturer = enumerator.createCapturer(camera, null) as? CameraVideoCapturer
                 videoSource = f.createVideoSource(false)
-                surfaceTextureHelper = SurfaceTextureHelper.create("ZoraCamera", egl!!.eglBaseContext)
+                val textureHelper = SurfaceTextureHelper.create("ZoraCamera", egl!!.eglBaseContext)
+                surfaceTextureHelper = textureHelper
                 cameraCapturer?.initialize(
-                    surfaceTextureHelper,
+                    textureHelper,
                     this, videoSource!!.capturerObserver
                 )
                 cameraCapturer?.startCapture(640, 480, 24)
