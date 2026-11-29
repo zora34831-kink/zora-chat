@@ -193,6 +193,29 @@ internal fun ModerationScreen(adminUid: String, onMessage: (String) -> Unit) {
                         Text("${item.getString("severity").orEmpty()} • ${item.getString("action").orEmpty()}", color = ModSoft, fontSize = 11.sp)
                     }
                     Switch(checked = item.getBoolean("enabled") != false, onCheckedChange = { item.reference.update("enabled", it) })
+                    TextButton(onClick = {
+                        if (selectedUid.isBlank()) onMessage("Cari pengguna pada bagian Tindakan Akun terlebih dahulu.")
+                        else {
+                            val selectedAction = item.getString("action") ?: "peringatan"
+                            val ruleName = item.getString("name").orEmpty()
+                            val hours = item.getLong("durationHours") ?: 24L
+                            val userRef = db.collection("users").document(selectedUid)
+                            val payload = when (selectedAction) {
+                                "suspend" -> mapOf("accountStatus" to "suspended", "suspensionReason" to ruleName,
+                                    "suspendedUntil" to Timestamp(Date(System.currentTimeMillis() + hours * 3_600_000L)),
+                                    "moderatedAt" to FieldValue.serverTimestamp(), "moderatedBy" to adminUid)
+                                "block" -> mapOf("accountStatus" to "blocked", "suspensionReason" to ruleName,
+                                    "suspendedUntil" to null, "moderatedAt" to FieldValue.serverTimestamp(), "moderatedBy" to adminUid)
+                                else -> mapOf("lastWarning" to ruleName, "lastWarningAt" to FieldValue.serverTimestamp(),
+                                    "warningCount" to FieldValue.increment(1))
+                            }
+                            userRef.update(payload).addOnSuccessListener {
+                                db.collection("moderation_logs").add(mapOf("uid" to selectedUid, "action" to "violation_$selectedAction",
+                                    "reason" to ruleName, "adminUid" to adminUid, "createdAt" to FieldValue.serverTimestamp()))
+                                onMessage("Aturan '$ruleName' diterapkan ke akun.")
+                            }.addOnFailureListener { onMessage(it.localizedMessage ?: "Gagal menerapkan aturan.") }
+                        }
+                    }) { Text("TERAPKAN", color = ModMint) }
                     TextButton(onClick = { item.reference.delete() }) { Text("Hapus") }
                 }
             }
