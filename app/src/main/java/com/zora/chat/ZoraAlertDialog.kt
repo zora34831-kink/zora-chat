@@ -10,6 +10,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
@@ -31,8 +32,16 @@ internal fun ZoraAlertDialog(
         Column(
             Modifier.fillMaxWidth().padding(horizontal = 20.dp)
                 .clip(RoundedCornerShape(26.dp))
-                .background(containerColor)
-                .border(1.dp, accent.copy(alpha = 0.32f), RoundedCornerShape(26.dp))
+                .background(Brush.linearGradient(listOf(
+                    containerColor.copy(alpha = .97f),
+                    containerColor.copy(alpha = .88f),
+                    accent.copy(alpha = .10f)
+                )))
+                .border(1.dp, Brush.linearGradient(listOf(
+                    Color.White.copy(alpha = .34f),
+                    accent.copy(alpha = .28f),
+                    Color.White.copy(alpha = .08f)
+                )), RoundedCornerShape(26.dp))
                 .padding(20.dp)
                 .heightIn(max = 620.dp),
             verticalArrangement = Arrangement.spacedBy(13.dp)
