@@ -66,16 +66,29 @@ service cloud.firestore {
 
     match /chats/{chatId} {
       allow read: if signedIn() && request.auth.uid in resource.data.memberIds;
-      allow create: if signedIn()
+      allow create: if accountCanChat()
         && request.resource.data.memberIds is list
         && request.resource.data.memberIds.size() >= 2
         && request.resource.data.memberIds.size() <= 100
         && request.auth.uid in request.resource.data.memberIds
         && (request.resource.data.get('isGroup', false) == false
           || request.auth.uid in request.resource.data.get('admins', []));
-      allow update: if signedIn()
+      allow update: if accountCanChat()
         && request.auth.uid in resource.data.memberIds
-        && request.resource.data.memberIds == resource.data.memberIds;
+        && (
+          request.resource.data.memberIds == resource.data.memberIds
+          || (
+            resource.data.get('isGroup', false) == true
+            && request.auth.uid in resource.data.get('admins', [])
+            && request.resource.data.memberIds is list
+            && request.resource.data.memberIds.size() >= 2
+            && request.resource.data.memberIds.size() <= 100
+            && request.auth.uid in request.resource.data.memberIds
+            && resource.data.get('createdBy', '') in request.resource.data.memberIds
+            && request.resource.data.admins == resource.data.admins
+            && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['memberIds'])
+          )
+        );
       allow delete: if isAdmin();
 
       match /messages/{messageId} {
