@@ -54,6 +54,7 @@ class WebRtcCallActivity : Activity() {
     private var speakerEnabled = true
     private var started = false
     private var connected = false
+    private var ending = false
     private val mainHandler = Handler(Looper.getMainLooper())
     private val connectionTimeout = Runnable { if (!connected && !isFinishing) endCall("failed") }
     private var previousAudioMode = AudioManager.MODE_NORMAL
@@ -368,10 +369,17 @@ class WebRtcCallActivity : Activity() {
     }
 
     private fun endCall(state: String) {
-        if (isFinishing) return
+        if (isFinishing || ending) return
+        ending = true
+        mainHandler.removeCallbacks(connectionTimeout)
+        status.text = "Mengakhiri panggilan..."
         callRef.update(mapOf("status" to state, "endedAt" to FieldValue.serverTimestamp()))
             .addOnCompleteListener { finish() }
-        status.text = "Mengakhiri panggilan..."
+    }
+
+    @Deprecated("Deprecated in Android API")
+    override fun onBackPressed() {
+        endCall("ended")
     }
 
     override fun onDestroy() {
