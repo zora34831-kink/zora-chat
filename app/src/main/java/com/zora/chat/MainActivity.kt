@@ -12,6 +12,9 @@ import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.gestures.detectHorizontalDragGestures
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.animation.animateContentSize
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
@@ -492,7 +495,22 @@ private fun HomeScreen(
         onDispose { reg.remove() }
     }
 
-    Column(Modifier.fillMaxSize().background(Brush.verticalGradient(if (isDark) listOf(Color(0xFF102B31), bg) else listOf(Color(0xFFE7F0F5), bg)))) {
+    Column(Modifier.fillMaxSize()
+        .background(Brush.verticalGradient(if (isDark) listOf(Color(0xFF102B31), bg) else listOf(Color(0xFFE7F0F5), bg)))
+        .animateContentSize()
+        .pointerInput(selectedTab) {
+            var dragAmount = 0f
+            detectHorizontalDragGestures(
+                onHorizontalDrag = { change, amount -> dragAmount += amount },
+                onDragEnd = {
+                    val pages = listOf("chat", "calls", "status", "profile")
+                    val current = if (selectedTab == "search") 0 else pages.indexOf(selectedTab).coerceAtLeast(0)
+                    if (dragAmount < -75f && current < pages.lastIndex) onTab(pages[current + 1])
+                    if (dragAmount > 75f && current > 0) onTab(pages[current - 1])
+                    dragAmount = 0f
+                }
+            )
+        }) {
         Row(Modifier.fillMaxWidth().padding(start = 22.dp, end = 18.dp, top = 22.dp, bottom = 15.dp), verticalAlignment = Alignment.CenterVertically) {
             Column(Modifier.weight(1f)) {
                 Text("ZORA CHAT", color = accent, fontSize = 11.sp, fontWeight = FontWeight.Bold, letterSpacing = 2.5.sp)
