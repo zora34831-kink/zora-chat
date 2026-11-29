@@ -91,29 +91,19 @@ service cloud.firestore {
           (
             request.resource.data.memberIds == resource.data.memberIds
             && request.resource.data.diff(resource.data).affectedKeys().hasOnly([
-              'lastMessage', 'lastSenderId', 'updatedAt', 'unreadCounts'
+              'lastMessage', 'lastSenderId', 'updatedAt'
             ])
             && (
               !request.resource.data.diff(resource.data).affectedKeys().hasAny(['lastSenderId'])
               || request.resource.data.lastSenderId == request.auth.uid
             )
-            && (
-              !request.resource.data.diff(resource.data).affectedKeys().hasAny(['unreadCounts'])
-              || (
-                request.resource.data.unreadCounts is map
-                && (
-                  (
-                    request.resource.data.diff(resource.data).affectedKeys().hasAny(['updatedAt'])
-                    && request.resource.data.get('lastSenderId', '') == request.auth.uid
-                    && request.resource.data.unreadCounts.diff(resource.data.get('unreadCounts', {})).affectedKeys().hasOnly(resource.data.memberIds)
-                  )
-                  || (
-                    request.resource.data.unreadCounts.diff(resource.data.get('unreadCounts', {})).affectedKeys().hasOnly([request.auth.uid])
-                    && request.resource.data.unreadCounts.get(request.auth.uid, 0) == 0
-                  )
-                )
-              )
-            )
+          )
+          || (
+            request.resource.data.memberIds == resource.data.memberIds
+            && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['unreadCounts'])
+            && request.resource.data.unreadCounts is map
+            && request.resource.data.unreadCounts.diff(resource.data.get('unreadCounts', {})).affectedKeys().hasOnly([request.auth.uid])
+            && request.resource.data.unreadCounts.get(request.auth.uid, 0) == 0
           )
           || (
             resource.data.get('isGroup', false) == true
