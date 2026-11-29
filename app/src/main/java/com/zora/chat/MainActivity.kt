@@ -201,11 +201,22 @@ private fun ZoraChatApp(activity: ComponentActivity) {
         }
     }
 
-    MaterialTheme(colorScheme = darkColorScheme(
+    var themeMode by remember { mutableStateOf(activity.getSharedPreferences("zora_preferences", 0).getString("theme", "system") ?: "system") }
+    val systemDark = androidx.compose.foundation.isSystemInDarkTheme()
+    val isDark = when (themeMode) { "dark" -> true; "light" -> false; else -> systemDark }
+    val pageBg = if (isDark) Ink else Color(0xFFF3F7FA)
+    val panelBg = if (isDark) Panel else Color.White
+    val textMain = if (isDark) White else Color(0xFF14283B)
+    val textMuted = if (isDark) Soft else Color(0xFF627789)
+    MaterialTheme(colorScheme = if (isDark) darkColorScheme(
         primary = Mint, onPrimary = Ink, background = Ink, surface = Panel,
         onBackground = White, onSurface = White, secondary = Soft
+    ) else lightColorScheme(
+        primary = Color(0xFF167F91), onPrimary = Color.White, background = pageBg,
+        surface = panelBg, onBackground = textMain, onSurface = textMain,
+        secondary = Color(0xFF527080)
     )) {
-        Surface(Modifier.fillMaxSize(), color = Ink) {
+        Surface(Modifier.fillMaxSize(), color = pageBg) {
             Box(Modifier.fillMaxSize()) {
             val outdated = updateConfig != null && currentVersionCode < updateConfig!!.minimumVersionCode
             when {
@@ -261,6 +272,9 @@ private fun ZoraChatApp(activity: ComponentActivity) {
                 else -> HomeScreen(
                     me = profile!!,
                     selectedTab = tab,
+                    themeMode = themeMode,
+                    isDark = isDark,
+                    onTheme = { themeMode = it; activity.getSharedPreferences("zora_preferences", 0).edit().putString("theme", it).apply() },
                     onTab = { tab = it },
                     onOpenChat = { selectedChat = it },
                     onSignOut = {
@@ -349,23 +363,27 @@ private fun UpdateRequiredScreen(
 @Composable
 private fun SignInScreen(message: String, canStart: Boolean, onSignIn: () -> Unit) {
     Column(
-        Modifier.fillMaxSize().background(Brush.verticalGradient(listOf(Color(0xFF173A3B), Ink, Color(0xFF081017))))
-            .padding(horizontal = 26.dp, vertical = 34.dp),
+        Modifier.fillMaxSize().background(Brush.verticalGradient(listOf(Color(0xFF12343D), Color(0xFF07151C), Color(0xFF081017))))
+            .padding(horizontal = 25.dp, vertical = 34.dp),
         verticalArrangement = Arrangement.SpaceBetween
     ) {
-        Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            Text("ZORA", color = Mint, fontSize = 14.sp, fontWeight = FontWeight.Bold, letterSpacing = 6.sp)
+        Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+            Box(Modifier.size(58.dp).clip(RoundedCornerShape(20.dp)).background(Color(0xFF214B52)), contentAlignment = Alignment.Center) {
+                Text("Z", color = Mint, fontSize = 34.sp, fontWeight = FontWeight.ExtraBold)
+            }
+            Text("ZORA", color = Mint, fontSize = 13.sp, fontWeight = FontWeight.Bold, letterSpacing = 5.sp)
             Text("CHAT", color = White, fontSize = 48.sp, fontWeight = FontWeight.ExtraBold, letterSpacing = 1.sp)
-            Text("Percakapan yang terasa lebih personal.", color = Soft, fontSize = 15.sp)
+            Text("Terhubung lebih dekat.\nBerbagi cerita setiap hari.", color = Soft, fontSize = 16.sp, lineHeight = 23.sp)
         }
         Column(
-            Modifier.fillMaxWidth().clip(RoundedCornerShape(30.dp)).background(Panel.copy(alpha = .94f)).padding(22.dp),
-            verticalArrangement = Arrangement.spacedBy(16.dp)
+            Modifier.fillMaxWidth().clip(RoundedCornerShape(30.dp))
+                .background(Color(0xF0183039)).padding(22.dp),
+            verticalArrangement = Arrangement.spacedBy(15.dp)
         ) {
-            Text("Mulai dari sini", fontSize = 23.sp, fontWeight = FontWeight.Bold)
-            Text("Masuk dengan Google, buat username unik, lalu temukan teman untuk memulai percakapan.", color = Soft, fontSize = 14.sp)
-            Button(onClick = onSignIn, modifier = Modifier.fillMaxWidth().height(54.dp), shape = RoundedCornerShape(18.dp)) {
-                Text("Lanjutkan dengan Google", fontWeight = FontWeight.SemiBold)
+            Text("Selamat datang", color = White, fontSize = 23.sp, fontWeight = FontWeight.Bold)
+            Text("Masuk dengan akun Google, buat username satu kali, lalu kamu langsung masuk ke ZORA CHAT.", color = Soft, fontSize = 13.sp, lineHeight = 19.sp)
+            Button(onClick = onSignIn, enabled = canStart, modifier = Modifier.fillMaxWidth().height(55.dp), shape = RoundedCornerShape(18.dp)) {
+                Text("Lanjutkan dengan Google", fontWeight = FontWeight.Bold)
             }
             if (message.isNotBlank()) Text(message, color = Color(0xFFFFC4A8), fontSize = 12.sp)
             if (!canStart) Text("Konfigurasi Google OAuth perlu diselesaikan di Firebase.", color = Soft, fontSize = 11.sp)
@@ -373,7 +391,6 @@ private fun SignInScreen(message: String, canStart: Boolean, onSignIn: () -> Uni
         Text("ZORA CHAT  •  PRIVATE BY DESIGN", color = Color(0xFF789196), fontSize = 10.sp, letterSpacing = 1.4.sp, modifier = Modifier.align(Alignment.CenterHorizontally))
     }
 }
-
 @Composable
 private fun LoadingScreen() {
     Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
@@ -419,6 +436,9 @@ private fun UsernameScreen(suggestedName: String, message: String, onCreate: (St
 private fun HomeScreen(
     me: ZoraUser,
     selectedTab: String,
+    themeMode: String,
+    isDark: Boolean,
+    onTheme: (String) -> Unit,
     onTab: (String) -> Unit,
     onOpenChat: (ChatPreview) -> Unit,
     onSignOut: () -> Unit
@@ -428,6 +448,16 @@ private fun HomeScreen(
     var search by remember { mutableStateOf("") }
     var results by remember { mutableStateOf<List<ZoraUser>>(emptyList()) }
     var searchMessage by remember { mutableStateOf("") }
+    var editName by remember(me.uid, me.displayName) { mutableStateOf(me.displayName) }
+    var editUsername by remember(me.uid, me.username) { mutableStateOf(me.username) }
+    var editBio by remember { mutableStateOf("") }
+    var showLogout by remember { mutableStateOf(false) }
+    var profileMessage by remember { mutableStateOf("") }
+    val bg = if (isDark) Ink else Color(0xFFF3F7FA)
+    val card = if (isDark) Panel else Color.White
+    val main = if (isDark) White else Color(0xFF14283B)
+    val muted = if (isDark) Soft else Color(0xFF627789)
+    val accent = if (isDark) Mint else Color(0xFF167F91)
 
     DisposableEffect(me.uid) {
         val reg = db.collection("chats").whereArrayContains("memberIds", me.uid)
@@ -439,9 +469,7 @@ private fun HomeScreen(
                     if (docs.isEmpty()) { chats = emptyList(); loading = false }
                     else {
                         val ids = docs.mapNotNull { d -> (d.get("memberIds") as? List<*>)?.filterIsInstance<String>()?.firstOrNull { it != me.uid } }
-                        val userRegs = ids.distinct().map { uid ->
-                            db.collection("users").document(uid).get()
-                        }
+                        val userRegs = ids.distinct().map { uid -> db.collection("users").document(uid).get() }
                         com.google.android.gms.tasks.Tasks.whenAllSuccess<com.google.firebase.firestore.DocumentSnapshot>(userRegs)
                             .addOnSuccessListener { userDocs ->
                                 val map = userDocs.associateBy { it.id }
@@ -449,20 +477,12 @@ private fun HomeScreen(
                                     val members = (d.get("memberIds") as? List<*>)?.filterIsInstance<String>().orEmpty()
                                     val otherId = members.firstOrNull { it != me.uid }.orEmpty()
                                     val u = map[otherId]
-                                    ChatPreview(
-                                        id = d.id, memberIds = members,
-                                        lastMessage = d.getString("lastMessage").orEmpty(),
-                                        lastSenderId = d.getString("lastSenderId").orEmpty(),
-                                        updatedAt = d.getTimestamp("updatedAt"),
-                                        other = if (u != null && u.exists()) ZoraUser(
-                                            uid = u.id, username = u.getString("username").orEmpty(),
-                                            displayName = u.getString("displayName").orEmpty(),
-                                            photoUrl = u.getString("photoUrl").orEmpty(),
-                                            verified = u.getBoolean("verified") == true,
-                                            online = u.getBoolean("online") == true,
-                                            lastSeen = u.getTimestamp("lastSeen")
-                                        ) else null
-                                    )
+                                    ChatPreview(d.id, members, d.getString("lastMessage").orEmpty(), d.getString("lastSenderId").orEmpty(),
+                                        d.getTimestamp("updatedAt"), if (u != null && u.exists()) ZoraUser(
+                                            u.id, u.getString("username").orEmpty(), u.getString("displayName").orEmpty(),
+                                            u.getString("photoUrl").orEmpty(), u.getBoolean("verified") == true,
+                                            u.getBoolean("online") == true, u.getTimestamp("lastSeen")
+                                        ) else null)
                                 }
                                 loading = false
                             }.addOnFailureListener { loading = false }
@@ -472,89 +492,179 @@ private fun HomeScreen(
         onDispose { reg.remove() }
     }
 
-    Column(Modifier.fillMaxSize().background(Brush.verticalGradient(listOf(Color(0xFF102B31), Ink)))) {
-        Row(Modifier.fillMaxWidth().padding(start = 22.dp, end = 18.dp, top = 22.dp, bottom = 14.dp), verticalAlignment = Alignment.CenterVertically) {
+    Column(Modifier.fillMaxSize().background(Brush.verticalGradient(if (isDark) listOf(Color(0xFF102B31), bg) else listOf(Color(0xFFE7F0F5), bg)))) {
+        Row(Modifier.fillMaxWidth().padding(start = 22.dp, end = 18.dp, top = 22.dp, bottom = 15.dp), verticalAlignment = Alignment.CenterVertically) {
             Column(Modifier.weight(1f)) {
-                Text("ZORA", color = Mint, fontSize = 11.sp, fontWeight = FontWeight.Bold, letterSpacing = 3.sp)
-                Text(if (selectedTab == "chat") "Pesan" else "Temukan teman", color = White, fontSize = 27.sp, fontWeight = FontWeight.Bold)
+                Text("ZORA CHAT", color = accent, fontSize = 11.sp, fontWeight = FontWeight.Bold, letterSpacing = 2.5.sp)
+                Text(when(selectedTab) { "calls" -> "Panggilan"; "status" -> "Status"; "profile" -> "Profil"; else -> "Pesan" }, color = main, fontSize = 27.sp, fontWeight = FontWeight.Bold)
             }
-            Box(Modifier.size(42.dp).clip(CircleShape).background(Panel2), contentAlignment = Alignment.Center) {
-                Text(me.displayName.take(1).uppercase().ifBlank { "Z" }, color = Mint, fontWeight = FontWeight.Bold)
-            }
-        }
-        Row(Modifier.padding(horizontal = 18.dp).clip(RoundedCornerShape(18.dp)).background(Panel.copy(alpha = .9f)).padding(4.dp)) {
-            listOf("chat" to "Pesan", "search" to "Cari").forEach { (key, label) ->
-                Box(Modifier.weight(1f).clip(RoundedCornerShape(14.dp)).background(if (selectedTab == key) Panel2 else Color.Transparent)
-                    .clickable { onTab(key) }.padding(vertical = 11.dp), contentAlignment = Alignment.Center) {
-                    Text(label, color = if (selectedTab == key) Mint else Soft, fontWeight = FontWeight.SemiBold, fontSize = 13.sp)
-                }
+            Box(Modifier.size(43.dp).clip(CircleShape).background(card), contentAlignment = Alignment.Center) {
+                Text(me.displayName.take(1).uppercase().ifBlank { "Z" }, color = accent, fontWeight = FontWeight.Bold)
             }
         }
-        if (selectedTab == "search") {
-            Column(Modifier.fillMaxWidth().padding(horizontal = 18.dp, vertical = 16.dp)) {
-                OutlinedTextField(
-                    value = search, onValueChange = { search = it.removePrefix("@").take(20); searchMessage = "" },
-                    modifier = Modifier.fillMaxWidth(), singleLine = true, label = { Text("Cari username") },
-                    leadingIcon = { Text("@", color = Mint) },
-                    trailingIcon = { Text("Cari", color = Mint, modifier = Modifier.clickable {
-                        val q = search.trim().lowercase()
-                        if (q.length < 3) searchMessage = "Masukkan minimal 3 karakter."
-                        else db.collection("users").whereEqualTo("username", q).limit(10).get()
-                            .addOnSuccessListener { snap ->
-                                results = snap.documents.filter { it.id != me.uid }.map { d ->
-                                    ZoraUser(d.id, d.getString("username").orEmpty(), d.getString("displayName").orEmpty(),
-                                        d.getString("photoUrl").orEmpty(), d.getBoolean("verified") == true,
-                                        d.getBoolean("online") == true, d.getTimestamp("lastSeen"))
+
+        when (selectedTab) {
+            "profile" -> {
+                LazyColumn(Modifier.weight(1f), contentPadding = PaddingValues(horizontal = 18.dp, vertical = 8.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                    item {
+                        Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(25.dp)).background(card).padding(20.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+                            Box(Modifier.size(82.dp).clip(CircleShape).background(if (isDark) Panel2 else Color(0xFFDCEBF1)), contentAlignment = Alignment.Center) {
+                                Text(me.displayName.take(1).uppercase().ifBlank { "Z" }, color = accent, fontSize = 32.sp, fontWeight = FontWeight.Bold)
+                            }
+                            Spacer(Modifier.height(10.dp))
+                            Text(me.displayName, color = main, fontSize = 20.sp, fontWeight = FontWeight.Bold)
+                            Text("@${me.username}", color = muted, fontSize = 13.sp)
+                            if (me.verified) VerifiedBadge()
+                        }
+                    }
+                    item {
+                        Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(22.dp)).background(card).padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                            Text("EDIT PROFIL", color = accent, fontSize = 11.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.2.sp)
+                            OutlinedTextField(editName, { editName = it.take(32) }, modifier = Modifier.fillMaxWidth(), label = { Text("Nama tampilan") }, singleLine = true)
+                            OutlinedTextField(editUsername, { editUsername = it.lowercase().filter { c -> c.isLetterOrDigit() || c == '_' }.take(20) }, modifier = Modifier.fillMaxWidth(), label = { Text("Username") }, leadingIcon = { Text("@") }, singleLine = true)
+                            OutlinedTextField(editBio, { editBio = it.take(120) }, modifier = Modifier.fillMaxWidth(), label = { Text("Bio (opsional)") }, maxLines = 2)
+                            Button(onClick = {
+                                val clean = editUsername.trim()
+                                if (clean.length < 3) profileMessage = "Username minimal 3 karakter."
+                                else {
+                                    val userRef = db.collection("users").document(me.uid)
+                                    val oldRef = db.collection("usernames").document(me.username)
+                                    val newRef = db.collection("usernames").document(clean)
+                                    if (clean == me.username) userRef.update(mapOf("displayName" to editName.trim(), "bio" to editBio))
+                                        .addOnSuccessListener { profileMessage = "Profil berhasil diperbarui." }
+                                        .addOnFailureListener { profileMessage = it.localizedMessage ?: "Gagal menyimpan profil." }
+                                    else db.runTransaction { tx ->
+                                        val exists = tx.get(newRef)
+                                        if (exists.exists()) throw IllegalStateException("Username sudah digunakan.")
+                                        tx.set(newRef, mapOf("uid" to me.uid, "username" to clean))
+                                        tx.delete(oldRef)
+                                        tx.update(userRef, mapOf("username" to clean, "displayName" to editName.trim(), "bio" to editBio))
+                                    }.addOnSuccessListener { profileMessage = "Profil berhasil diperbarui." }
+                                        .addOnFailureListener { profileMessage = it.localizedMessage ?: "Gagal menyimpan profil." }
                                 }
-                                searchMessage = if (results.isEmpty()) "Username tidak ditemukan." else ""
-                            }.addOnFailureListener { searchMessage = it.localizedMessage ?: "Pencarian gagal." }
-                    }.padding(8.dp)) }
-                )
-                if (searchMessage.isNotBlank()) Text(searchMessage, color = Soft, fontSize = 12.sp, modifier = Modifier.padding(top = 10.dp))
-                LazyColumn(contentPadding = PaddingValues(top = 10.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    items(results, key = { it.uid }) { user ->
-                        UserRow(user) {
-                            val members = listOf(me.uid, user.uid).sorted()
-                            val chatId = members.joinToString("_")
-                            val chat = ChatPreview(chatId, members, "", "", null, user)
-                            db.collection("chats").document(chatId).set(
-                                mapOf("memberIds" to members, "updatedAt" to FieldValue.serverTimestamp()),
-                                com.google.firebase.firestore.SetOptions.merge()
-                            ).addOnSuccessListener { onOpenChat(chat) }
-                                .addOnFailureListener { searchMessage = it.localizedMessage ?: "Tidak bisa membuka chat." }
+                            }, modifier = Modifier.fillMaxWidth(), shape = RoundedCornerShape(15.dp)) { Text("SIMPAN PROFIL") }
+                            if (profileMessage.isNotBlank()) Text(profileMessage, color = accent, fontSize = 12.sp)
+                        }
+                    }
+                    item {
+                        Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(22.dp)).background(card).padding(16.dp), verticalArrangement = Arrangement.spacedBy(13.dp)) {
+                            Text("PENGATURAN", color = accent, fontSize = 11.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.2.sp)
+                            Text("Tampilan & Tema", color = main, fontWeight = FontWeight.SemiBold)
+                            listOf("system" to "Ikuti perangkat", "light" to "Terang", "dark" to "Gelap").forEach { (key, label) ->
+                                Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(13.dp)).background(if (themeMode == key) (if (isDark) Panel2 else Color(0xFFE4F0F4)) else Color.Transparent).clickable { onTheme(key) }.padding(12.dp), verticalAlignment = Alignment.CenterVertically) {
+                                    Text(label, color = main, modifier = Modifier.weight(1f), fontSize = 14.sp)
+                                    if (themeMode == key) Text("✓", color = accent, fontWeight = FontWeight.Bold)
+                                }
+                            }
+                            HorizontalDivider()
+                            listOf("Privasi & keamanan", "Notifikasi", "Penyimpanan", "Info APK ZORA CHAT", "Info Developer", "Bantuan & masukan").forEach { label ->
+                                Row(Modifier.fillMaxWidth().padding(vertical = 5.dp), verticalAlignment = Alignment.CenterVertically) {
+                                    Text(label, color = main, modifier = Modifier.weight(1f), fontSize = 14.sp)
+                                    Text("›", color = muted, fontSize = 22.sp)
+                                }
+                            }
+                        }
+                    }
+                    item {
+                        OutlinedButton(onClick = { showLogout = true }, modifier = Modifier.fillMaxWidth(), shape = RoundedCornerShape(15.dp)) {
+                            Text("KELUAR AKUN", color = Color(0xFFD85B61), fontWeight = FontWeight.Bold)
                         }
                     }
                 }
             }
-        } else {
-            if (loading) {
-                Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) { CircularProgressIndicator(color = Mint) }
-            } else if (chats.isEmpty()) {
-                Box(Modifier.fillMaxSize().padding(28.dp), contentAlignment = Alignment.Center) {
-                    Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                        Text("✦", color = Mint, fontSize = 34.sp)
-                        Text("Belum ada percakapan", color = White, fontSize = 19.sp, fontWeight = FontWeight.Bold)
-                        Text("Cari username teman untuk memulai obrolan pertama.", color = Soft, fontSize = 13.sp)
-                        Text("TEMUKAN TEMAN", color = Mint, fontSize = 11.sp, fontWeight = FontWeight.Bold,
-                            modifier = Modifier.clickable { onTab("search") }.padding(10.dp))
+            "calls" -> Box(Modifier.weight(1f).fillMaxWidth().padding(25.dp), contentAlignment = Alignment.Center) {
+                Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                    Text("PANGGILAN", color = accent, fontWeight = FontWeight.Bold, letterSpacing = 2.sp)
+                    Text("Riwayat panggilan akan tampil di sini.", color = muted)
+                    Text("Panggilan suara & video memerlukan layanan WebRTC dan signaling.", color = muted, fontSize = 12.sp)
+                }
+            }
+            "status" -> Box(Modifier.weight(1f).fillMaxWidth().padding(25.dp), contentAlignment = Alignment.Center) {
+                Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                    Text("STATUS", color = accent, fontWeight = FontWeight.Bold, letterSpacing = 2.sp)
+                    Text("Status teman dan pembaruan kamu akan tampil di sini.", color = muted)
+                }
+            }
+            else -> {
+                Column(Modifier.fillMaxWidth().padding(horizontal = 18.dp).clip(RoundedCornerShape(18.dp)).background(card).padding(4.dp)) {
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        listOf("chat" to "Pesan", "search" to "Cari").forEach { (key, label) ->
+                            Box(Modifier.weight(1f).clip(RoundedCornerShape(14.dp)).background(if (selectedTab == key) (if (isDark) Panel2 else Color(0xFFE4F0F4)) else Color.Transparent)
+                                .clickable { onTab(key) }.padding(vertical = 11.dp), contentAlignment = Alignment.Center) {
+                                Text(label, color = if (selectedTab == key) accent else muted, fontWeight = FontWeight.SemiBold, fontSize = 13.sp)
+                            }
+                        }
                     }
                 }
-            } else {
-                LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(horizontal = 18.dp, vertical = 14.dp), verticalArrangement = Arrangement.spacedBy(9.dp)) {
-                    items(chats, key = { it.id }) { chat ->
-                        if (chat.other != null) ChatRow(chat, me.uid) { onOpenChat(chat) }
+                if (selectedTab == "search") {
+                    Column(Modifier.weight(1f).fillMaxWidth().padding(horizontal = 18.dp, vertical = 16.dp)) {
+                        OutlinedTextField(value = search, onValueChange = { search = it.removePrefix("@").take(20); searchMessage = "" },
+                            modifier = Modifier.fillMaxWidth(), singleLine = true, label = { Text("Cari username") },
+                            leadingIcon = { Text("@", color = accent) },
+                            trailingIcon = { Text("Cari", color = accent, modifier = Modifier.clickable {
+                                val q = search.trim().lowercase()
+                                if (q.length < 3) searchMessage = "Masukkan minimal 3 karakter."
+                                else db.collection("users").whereEqualTo("username", q).limit(10).get()
+                                    .addOnSuccessListener { snap ->
+                                        results = snap.documents.filter { it.id != me.uid }.map { d ->
+                                            ZoraUser(d.id, d.getString("username").orEmpty(), d.getString("displayName").orEmpty(), d.getString("photoUrl").orEmpty(),
+                                                d.getBoolean("verified") == true, d.getBoolean("online") == true, d.getTimestamp("lastSeen"))
+                                        }
+                                        searchMessage = if (results.isEmpty()) "Username tidak ditemukan." else ""
+                                    }.addOnFailureListener { searchMessage = it.localizedMessage ?: "Pencarian gagal." }
+                            }.padding(8.dp)) })
+                        if (searchMessage.isNotBlank()) Text(searchMessage, color = muted, fontSize = 12.sp)
+                        LazyColumn(Modifier.weight(1f), contentPadding = PaddingValues(top = 10.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                            items(results, key = { it.uid }) { user ->
+                                UserRow(user) {
+                                    val members = listOf(me.uid, user.uid).sorted()
+                                    val chatId = members.joinToString("_")
+                                    val chat = ChatPreview(chatId, members, "", "", null, user)
+                                    db.collection("chats").document(chatId).set(mapOf("memberIds" to members, "updatedAt" to FieldValue.serverTimestamp()),
+                                        com.google.firebase.firestore.SetOptions.merge()).addOnSuccessListener { onOpenChat(chat) }
+                                        .addOnFailureListener { searchMessage = it.localizedMessage ?: "Tidak bisa membuka chat." }
+                                }
+                            }
+                        }
+                    }
+                } else {
+                    if (loading) Box(Modifier.weight(1f).fillMaxWidth(), contentAlignment = Alignment.Center) { CircularProgressIndicator(color = accent) }
+                    else if (chats.isEmpty()) Box(Modifier.weight(1f).fillMaxWidth().padding(28.dp), contentAlignment = Alignment.Center) {
+                        Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                            Text("✦", color = accent, fontSize = 34.sp)
+                            Text("Belum ada percakapan", color = main, fontSize = 19.sp, fontWeight = FontWeight.Bold)
+                            Text("Cari username teman untuk memulai obrolan pertama.", color = muted, fontSize = 13.sp)
+                            Text("TEMUKAN TEMAN", color = accent, fontSize = 11.sp, fontWeight = FontWeight.Bold, modifier = Modifier.clickable { onTab("search") }.padding(10.dp))
+                        }
+                    } else LazyColumn(Modifier.weight(1f), contentPadding = PaddingValues(horizontal = 18.dp, vertical = 14.dp), verticalArrangement = Arrangement.spacedBy(9.dp)) {
+                        items(chats, key = { it.id }) { chat -> if (chat.other != null) ChatRow(chat, me.uid) { onOpenChat(chat) } }
                     }
                 }
             }
         }
-        Spacer(Modifier.weight(1f, fill = false))
-        Row(Modifier.fillMaxWidth().background(Panel.copy(alpha = .95f)).padding(horizontal = 24.dp, vertical = 13.dp), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
-            Text("@${me.username}", color = Soft, fontSize = 12.sp, fontWeight = FontWeight.Medium)
-            Text("Keluar", color = Mint, fontSize = 12.sp, modifier = Modifier.clickable { onSignOut() }.padding(5.dp))
+
+        Row(Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 9.dp).clip(RoundedCornerShape(28.dp))
+            .background(if (isDark) Color(0xCC183641) else Color(0xEFFFFFFF))
+            .padding(horizontal = 5.dp, vertical = 6.dp), horizontalArrangement = Arrangement.SpaceEvenly, verticalAlignment = Alignment.CenterVertically) {
+            listOf("chat" to "CHAT", "calls" to "PANGGILAN", "status" to "STATUS", "profile" to "PROFIL").forEach { (key, label) ->
+                val active = selectedTab == key
+                val icon = when(key) { "chat" -> "●"; "calls" -> "☎"; "status" -> "◉"; else -> "●" }
+                Column(Modifier.weight(1f).clip(RoundedCornerShape(22.dp)).background(if (active) (if (isDark) Color(0xFF285568) else Color(0xFFDCEEF3)) else Color.Transparent)
+                    .clickable { onTab(key) }.padding(vertical = 9.dp), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(3.dp)) {
+                    Text(icon, color = if (active) accent else muted, fontSize = 17.sp, fontWeight = FontWeight.Bold)
+                    Text(label, color = if (active) accent else muted, fontSize = 9.sp, fontWeight = FontWeight.Bold, letterSpacing = .3.sp)
+                }
+            }
         }
     }
+    if (showLogout) AlertDialog(
+        onDismissRequest = { showLogout = false },
+        title = { Text("Keluar dari ZORA CHAT?") },
+        text = { Text("Kamu perlu masuk kembali dengan Google untuk menggunakan akun ini.") },
+        confirmButton = { TextButton(onClick = { showLogout = false; onSignOut() }) { Text("KELUAR") } },
+        dismissButton = { TextButton(onClick = { showLogout = false }) { Text("BATAL") } }
+    )
 }
-
 
 @Composable
 private fun VerifiedBadge() {
