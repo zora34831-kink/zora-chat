@@ -226,7 +226,12 @@ private fun ZoraChatApp(activity: ComponentActivity) {
         val uid = signedUser?.uid
         if (uid != null && profile?.uid == uid) {
             FirebaseMessaging.getInstance().token.addOnSuccessListener { token ->
-                db.collection("users").document(uid).update("fcmToken", token)
+                val userRef = db.collection("users").document(uid)
+                userRef.collection("private").document("device").set(
+                    mapOf("fcmToken" to token, "updatedAt" to FieldValue.serverTimestamp()),
+                    com.google.firebase.firestore.SetOptions.merge()
+                )
+                userRef.update("fcmToken", FieldValue.delete())
             }
         }
     }
@@ -428,9 +433,10 @@ private fun ZoraChatApp(activity: ComponentActivity) {
                             mapOf(
                                 "online" to false,
                                 "lastSeen" to FieldValue.serverTimestamp(),
-                                "fcmToken" to ""
+                                "fcmToken" to FieldValue.delete()
                             )
                         )
+                        db.collection("users").document(profile!!.uid).collection("private").document("device").delete()
                         auth.signOut()
                         GoogleSignIn.getClient(activity, GoogleSignInOptions.DEFAULT_SIGN_IN).signOut()
                         signedUser = null
