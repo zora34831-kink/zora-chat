@@ -1326,12 +1326,22 @@ private fun ChatScreen(me: ZoraUser, chat: ChatPreview, isDark: Boolean, onBack:
                 val mine = msg.senderId == me.uid
                 Row(Modifier.fillMaxWidth(), horizontalArrangement = if (mine) Arrangement.End else Arrangement.Start) {
                     Column(Modifier.widthIn(max = 300.dp).clip(RoundedCornerShape(18.dp)).background(if (mine) Color(0xFF24564F) else chatPanel).pointerInput(msg.id) { detectTapGestures(onLongPress = { selectedMessage = msg; showDeleteDialog = true }) }.padding(horizontal = 14.dp, vertical = 10.dp)) {
-                        Text(msg.text, color = White, fontSize = 14.sp)
+                        Text(msg.text, color = if (mine || isDark) White else chatText, fontSize = 14.sp)
                         if (mine) {
                             val peerIds = currentMemberIds.filter { it != me.uid }
                             val isRead = peerIds.isNotEmpty() && peerIds.all { it in msg.readBy }
                             val isDelivered = peerIds.isNotEmpty() && peerIds.all { it in msg.deliveredTo || it in msg.readBy }
-                            Text(when { isRead -> "✓✓"; isDelivered -> "✓✓"; else -> "✓" }, color = if (isRead) Color(0xFF2589F5) else Soft, fontSize = 10.sp, modifier = Modifier.align(Alignment.End).padding(top = 4.dp))
+                            val receipt = when {
+                                isRead -> "✓✓"
+                                isDelivered -> "✓✓"
+                                else -> "✓"
+                            }
+                            Text(
+                                receipt,
+                                color = if (isRead) Color(0xFF2589F5) else Soft,
+                                fontSize = 10.sp,
+                                modifier = Modifier.align(Alignment.End).padding(top = 4.dp)
+                            )
                         }
                     }
                 }
