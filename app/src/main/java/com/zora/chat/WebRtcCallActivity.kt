@@ -103,7 +103,7 @@ class WebRtcCallActivity : Activity() {
                 else intArrayOf(0xF7FFFFFF.toInt(), 0xDDEAF5F7.toInt())
             ).apply {
                 cornerRadius = 42f
-                setStroke(1, if (isDark) 0x6657D7C3 else 0x889BCBD1.toInt())
+                setStroke(1, if (isDark) 0x6657D7C3.toInt() else 0x889BCBD1.toInt())
             }
             setPadding(18, 8, 18, 8)
         }
@@ -305,8 +305,9 @@ class WebRtcCallActivity : Activity() {
         val audioConstraints = MediaConstraints()
         val audioSource = f.createAudioSource(audioConstraints)
         localAudioSource = audioSource
-        localAudio = f.createAudioTrack("zora_audio_$callId", audioSource)
-        connection.addTrack(localAudio, listOf("zora_stream"))
+        val audioTrack = f.createAudioTrack("zora_audio_$callId", audioSource)
+        localAudio = audioTrack
+        connection.addTrack(audioTrack, listOf("zora_stream"))
         if (videoCall) {
             val enumerator = Camera2Enumerator(this)
             val camera = enumerator.deviceNames.firstOrNull { enumerator.isFrontFacing(it) }
@@ -321,9 +322,10 @@ class WebRtcCallActivity : Activity() {
                     this, videoSource!!.capturerObserver
                 )
                 cameraCapturer?.startCapture(640, 480, 24)
-                localVideo = f.createVideoTrack("zora_video_$callId", videoSource)
-                localRenderer?.let { localVideo?.addSink(it) }
-                connection.addTrack(localVideo, listOf("zora_stream"))
+                val videoTrack = f.createVideoTrack("zora_video_$callId", videoSource)
+                localVideo = videoTrack
+                localRenderer?.let { videoTrack.addSink(it) }
+                connection.addTrack(videoTrack, listOf("zora_stream"))
             }
         }
     }
