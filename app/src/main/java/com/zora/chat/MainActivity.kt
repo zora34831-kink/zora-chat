@@ -122,7 +122,10 @@ private fun parseZoraUser(doc: DocumentSnapshot): ZoraUser {
         verified = doc.getBoolean("verified") == true,
         online = doc.getBoolean("online") == true && showOnline,
         lastSeen = if (showLastSeen) doc.getTimestamp("lastSeen") else null,
-        accountStatus = doc.getString("accountStatus") ?: "active",
+        accountStatus = if (
+            doc.getString("accountStatus") == "suspended"
+            && doc.getTimestamp("suspendedUntil")?.toDate()?.time?.let { it <= System.currentTimeMillis() } == true
+        ) "active" else (doc.getString("accountStatus") ?: "active"),
         suspensionReason = doc.getString("suspensionReason").orEmpty(),
         suspendedUntil = doc.getTimestamp("suspendedUntil"),
         restoredNotice = doc.getBoolean("restoredNotice") == true
