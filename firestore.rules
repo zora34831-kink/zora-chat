@@ -80,6 +80,22 @@ service cloud.firestore {
     }
 
 
+    match /calls/{callId} {
+      allow create: if signedIn()
+        && request.resource.data.callerId == request.auth.uid
+        && request.resource.data.receiverId is string
+        && request.resource.data.receiverId != request.auth.uid
+        && request.resource.data.participants is list
+        && request.resource.data.participants.hasAll([request.auth.uid, request.resource.data.receiverId])
+        && request.resource.data.status == 'ringing'
+        && request.resource.data.type in ['audio', 'video'];
+      allow read: if signedIn() && request.auth.uid in resource.data.participants;
+      allow update: if signedIn()
+        && request.auth.uid in resource.data.participants
+        && request.resource.data.participants == resource.data.participants;
+      allow delete: if isAdmin();
+    }
+
     match /app_config/{configId} {
       allow read: if signedIn();
       allow write: if isAdmin();
