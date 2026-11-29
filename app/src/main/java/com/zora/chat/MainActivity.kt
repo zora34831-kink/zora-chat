@@ -1326,15 +1326,16 @@ private fun ChatScreen(me: ZoraUser, chat: ChatPreview, onBack: () -> Unit, onOp
                         val payload = mapOf("text" to text, "senderId" to me.uid, "createdAt" to FieldValue.serverTimestamp(), "readBy" to listOf(me.uid), "deliveredTo" to listOf(me.uid))
                         db.runBatch { batch ->
                             batch.set(messageRef, payload)
-                            batch.set(chatRef, mapOf(
+                            val chatUpdates = mutableMapOf<String, Any>(
                                 "memberIds" to currentMemberIds,
                                 "lastMessage" to text,
                                 "lastSenderId" to me.uid,
                                 "updatedAt" to FieldValue.serverTimestamp()
-                            ), com.google.firebase.firestore.SetOptions.merge())
+                            )
                             currentMemberIds.filter { it != me.uid }.forEach { recipientUid ->
-                                batch.update(chatRef, FieldPath.of("unreadCounts", recipientUid), FieldValue.increment(1))
+                                chatUpdates["unreadCounts.$recipientUid"] = FieldValue.increment(1)
                             }
+                            batch.update(chatRef, chatUpdates)
                         }.addOnSuccessListener { draft = ""; sending = false }
                             .addOnFailureListener { error = it.localizedMessage ?: "Pesan gagal dikirim."; sending = false }
                     }
