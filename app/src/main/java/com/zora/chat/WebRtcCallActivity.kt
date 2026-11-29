@@ -40,7 +40,8 @@ class WebRtcCallActivity : Activity() {
     private var localAudio: AudioTrack? = null
     private var localVideo: VideoTrack? = null
     private var callListener: com.google.firebase.firestore.ListenerRegistration? = null
-    private var signalListener: com.google.firebase.firestore.ListenerRegistration? = null
+    private var descriptionListener: com.google.firebase.firestore.ListenerRegistration? = null
+    private var candidateListener: com.google.firebase.firestore.ListenerRegistration? = null
     private val pendingRemoteCandidates = ConcurrentLinkedQueue<IceCandidate>()
     private var remoteDescriptionReady = false
     private var muted = false
@@ -269,7 +270,7 @@ class WebRtcCallActivity : Activity() {
     }
 
     private fun listenForOffer() {
-        signalListener = callRef.addSnapshotListener { snap, error ->
+        descriptionListener = callRef.addSnapshotListener { snap, error ->
             val offer = snap?.get("offerSdp") as? Map<*, *> ?: return@addSnapshotListener
             if (error != null || peer?.remoteDescription != null) return@addSnapshotListener
             val type = SessionDescription.Type.fromCanonicalForm(offer["type"] as? String ?: "offer")
@@ -309,8 +310,7 @@ class WebRtcCallActivity : Activity() {
 
     private fun listenForRemoteCandidates() {
         val collection = if (caller) "receiverCandidates" else "callerCandidates"
-        signalListener?.remove()
-        signalListener = callRef.collection(collection).addSnapshotListener { snap, error ->
+        candidateListener = callRef.collection(collection).addSnapshotListener { snap, error ->
             if (error != null) return@addSnapshotListener
             snap?.documentChanges?.forEach { change ->
                 if (change.type.name == "ADDED") {
@@ -342,7 +342,8 @@ class WebRtcCallActivity : Activity() {
 
     override fun onDestroy() {
         callListener?.remove()
-        signalListener?.remove()
+        descriptionListener?.remove()
+        candidateListener?.remove()
         try { cameraCapturer?.stopCapture() } catch (_: Exception) {}
         cameraCapturer?.dispose()
         localAudio?.dispose()
