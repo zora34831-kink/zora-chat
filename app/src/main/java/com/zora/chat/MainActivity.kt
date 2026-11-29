@@ -5,6 +5,7 @@ import android.content.Intent
 import android.net.Uri
 import android.os.Build
 import android.os.Bundle
+import android.provider.Settings
 import androidx.activity.ComponentActivity
 import androidx.lifecycle.DefaultLifecycleObserver
 import androidx.lifecycle.Lifecycle
@@ -665,6 +666,9 @@ private fun HomeScreen(
     var photoMessage by remember { mutableStateOf("") }
     var showPrivacySettings by remember { mutableStateOf(false) }
     var showNotificationSettings by remember { mutableStateOf(false) }
+    var showFeedbackDialog by remember { mutableStateOf(false) }
+    var feedbackText by remember { mutableStateOf("") }
+    var feedbackSending by remember { mutableStateOf(false) }
     var notificationsEnabled by remember { mutableStateOf(true) }
     var showLastSeen by remember { mutableStateOf(true) }
     var showOnline by remember { mutableStateOf(true) }
@@ -873,13 +877,29 @@ private fun HomeScreen(
                                     when (label) {
                                         "Privasi & keamanan" -> showPrivacySettings = true
                                         "Notifikasi" -> showNotificationSettings = true
+                                        "Penyimpanan" -> {
+                                            try {
+                                                context.startActivity(Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.parse("package:${context.packageName}")))
+                                            } catch (_: Exception) {
+                                                profileInfoTitle = "Penyimpanan"
+                                                profileInfoBody = "Buka Pengaturan Android > Aplikasi > ZORA CHAT > Penyimpanan untuk melihat dan mengelola ruang aplikasi."
+                                                showProfileInfo = true
+                                            }
+                                        }
+                                        "Bantuan & masukan" -> {
+                                            feedbackText = ""
+                                            showFeedbackDialog = true
+                                        }
                                         else -> {
                                             profileInfoTitle = label
                                             profileInfoBody = when (label) {
-                                                "Penyimpanan" -> "Pengelolaan media dilakukan melalui penyimpanan perangkat dan layanan Firebase. Kamu dapat mengatur ruang aplikasi melalui Pengaturan Android."
-                                                "Info APK ZORA CHAT" -> "ZORA CHAT adalah aplikasi pesan ZORA. Informasi versi dapat dilihat melalui Pengaturan Aplikasi Android."
-                                                "Info Developer" -> "ZORA CHAT dikembangkan oleh tim ZORA."
-                                                else -> "Pusat bantuan ZORA. Untuk kendala akun atau fitur, hubungi administrator melalui kanal dukungan resmi."
+                                                "Info APK ZORA CHAT" -> {
+                                                    val info = try { context.packageManager.getPackageInfo(context.packageName, 0) } catch (_: Exception) { null }
+                                                    val versionCode = if (info == null) "Tidak tersedia" else if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) info.longVersionCode.toString() else info.versionCode.toString()
+                                                    "Nama aplikasi: ZORA CHAT\nVersi: ${info?.versionName ?: "Tidak tersedia"}\nKode versi: $versionCode\nPackage: ${context.packageName}\n\nPastikan aplikasi diperbarui dari tautan resmi yang diberikan administrator ZORA."
+                                                }
+                                                "Info Developer" -> "ZORA CHAT merupakan proyek komunikasi dari ZORA. Halaman ini memuat informasi pengembang aplikasi; jangan membagikan kata sandi, kode verifikasi, atau data pribadi melalui pesan bantuan."
+                                                else -> "Pusat bantuan ZORA CHAT. Jelaskan kendala, halaman yang bermasalah, dan langkah yang kamu lakukan melalui formulir Bantuan & masukan. Jangan sertakan kata sandi atau kode verifikasi."
                                             }
                                             showProfileInfo = true
                                         }
@@ -1087,6 +1107,53 @@ private fun HomeScreen(
             }
         }
     }
+    if (showFeedbackDialog) ZoraAlertDialog(
+        onDismissRequest = { if (!feedbackSending) showFeedbackDialog = false },
+        title = { Text("Bantuan & masukan") },
+        text = {
+            Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                Text("Ceritakan kendala atau saran untuk ZORA CHAT. Jangan masukkan kata sandi atau kode verifikasi.", color = muted, fontSize = 12.sp)
+                OutlinedTextField(
+                    value = feedbackText,
+                    onValueChange = { feedbackText = it.take(1500) },
+                    modifier = Modifier.fillMaxWidth(),
+                    label = { Text("Pesan bantuan") },
+                    placeholder = { Text("Contoh: tombol ... tidak merespons ketika ...") },
+                    minLines = 4,
+                    maxLines = 6
+                )
+                Text("${feedbackText.length}/1500", color = muted, fontSize = 10.sp, modifier = Modifier.align(Alignment.End))
+            }
+        },
+        confirmButton = {
+            TextButton(
+                enabled = feedbackText.trim().length >= 10 && !feedbackSending,
+                onClick = {
+                    feedbackSending = true
+                    db.collection("support_messages").add(
+                        mapOf(
+                            "uid" to me.uid,
+                            "username" to me.username,
+                            "displayName" to me.displayName,
+                            "message" to feedbackText.trim(),
+                            "status" to "open",
+                            "createdAt" to FieldValue.serverTimestamp()
+                        )
+                    ).addOnSuccessListener {
+                        feedbackSending = false
+                        showFeedbackDialog = false
+                        profileMessage = "Masukan berhasil dikirim ke ZORA."
+                    }.addOnFailureListener {
+                        feedbackSending = false
+                        profileMessage = zoraErrorMessage(it, "Masukan belum dapat dikirim. Periksa koneksi atau izin Firebase.")
+                    }
+                }
+            ) { Text(if (feedbackSending) "MENGIRIM..." else "KIRIM MASUKAN") }
+        },
+        dismissButton = {
+            TextButton(enabled = !feedbackSending, onClick = { showFeedbackDialog = false }) { Text("BATAL") }
+        }
+    )
     if (showPrivacySettings) ZoraAlertDialog(
         onDismissRequest = { showPrivacySettings = false },
         title = { Text("Privasi & keamanan") },
