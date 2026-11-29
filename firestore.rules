@@ -120,6 +120,26 @@ service cloud.firestore {
             && request.resource.data.admins == resource.data.admins
             && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['memberIds'])
           )
+          || (
+            resource.data.get('isGroup', false) == true
+            && request.auth.uid != resource.data.get('createdBy', '')
+            && request.auth.uid in resource.data.memberIds
+            && request.resource.data.memberIds is list
+            && request.resource.data.memberIds.size() >= 1
+            && request.resource.data.memberIds.toSet() == resource.data.memberIds.toSet().difference([request.auth.uid].toSet())
+            && (
+              (
+                request.auth.uid in resource.data.get('admins', [])
+                && request.resource.data.admins is list
+                && request.resource.data.admins.toSet() == resource.data.get('admins', []).toSet().difference([request.auth.uid].toSet())
+              )
+              || (
+                !(request.auth.uid in resource.data.get('admins', []))
+                && request.resource.data.admins == resource.data.admins
+              )
+            )
+            && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['memberIds', 'admins'])
+          )
         );
       allow delete: if isAdmin();
 
