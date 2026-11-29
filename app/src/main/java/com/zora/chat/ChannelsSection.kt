@@ -1,6 +1,9 @@
 package com.zora.chat
 
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -20,6 +23,15 @@ import com.google.firebase.firestore.Query
 private val ChannelDb get() = FirebaseFirestore.getInstance()
 private val ChannelMint = Color(0xFF4AB9A8)
 private val ChannelPanel = Color(0xFF102630)
+
+private fun Modifier.channelGlass(isDark: Boolean): Modifier {
+    val shape = RoundedCornerShape(20.dp)
+    return clip(shape)
+        .background(Brush.linearGradient(if (isDark)
+            listOf(Color(0xE923414B), Color(0xD9142938), Color(0xE91D3A45))
+        else listOf(Color(0xF7FFFFFF), Color(0xDDEAF5F7), Color(0xF7FFFFFF))))
+        .border(1.dp, Brush.linearGradient(listOf(Color.White.copy(alpha = .34f), ChannelMint.copy(alpha = .20f))), shape)
+}
 
 @Composable
 internal fun ChannelsSection(me: ZoraUser, isDark: Boolean, main: Color, muted: Color, card: Color) {
@@ -56,7 +68,7 @@ internal fun ChannelsSection(me: ZoraUser, isDark: Boolean, main: Color, muted: 
             TextButton(onClick = { showCreate = true }) { Text("BUAT", color = ChannelMint) }
         }
         if (channels.isEmpty()) {
-            Column(Modifier.fillMaxWidth().background(card, RoundedCornerShape(20.dp)).padding(18.dp)) {
+            Column(Modifier.fillMaxWidth().channelGlass(isDark).padding(18.dp)) {
                 Text("Belum ada saluran", color = main, fontWeight = FontWeight.SemiBold)
                 Text("Buat saluran pertama atau ikuti saluran yang tersedia.", color = muted, fontSize = 12.sp)
             }
@@ -64,7 +76,7 @@ internal fun ChannelsSection(me: ZoraUser, isDark: Boolean, main: Color, muted: 
             channels.forEach { channel ->
                 val channelId = channel.id
                 val isFollowing = followed.contains(channelId)
-                Row(Modifier.fillMaxWidth().background(card, RoundedCornerShape(18.dp)).clickable { selected = channel }.padding(14.dp), verticalAlignment = Alignment.CenterVertically) {
+                Row(Modifier.fillMaxWidth().channelGlass(isDark).clickable { selected = channel }.padding(14.dp), verticalAlignment = Alignment.CenterVertically) {
                     Box(Modifier.size(42.dp).background(if (isDark) Color(0xFF24434A) else Color(0xFFDCEEF0), RoundedCornerShape(14.dp)), contentAlignment = Alignment.Center) {
                         Text(channel.getString("title").orEmpty().take(1).uppercase(), color = ChannelMint, fontWeight = FontWeight.Bold)
                     }
@@ -111,7 +123,9 @@ internal fun ChannelsSection(me: ZoraUser, isDark: Boolean, main: Color, muted: 
                 }
             }) { Text(if (loading) "MEMBUAT..." else "BUAT") }
         },
-        dismissButton = { TextButton(onClick = { showCreate = false }) { Text("BATAL") } }
+        dismissButton = { TextButton(onClick = { showCreate = false }) { Text("BATAL") } },
+        containerColor = if (isDark) Color(0xF21A3542) else Color(0xF7F5FAFC),
+        shape = RoundedCornerShape(24.dp)
     )
 
     selected?.let { channel ->
@@ -156,12 +170,14 @@ private fun ChannelDetailDialog(channel: DocumentSnapshot, me: ZoraUser, isDark:
                 if (error.isNotBlank()) Text(error, color = Color(0xFFD85B61), fontSize = 11.sp)
                 if (posts.isEmpty()) Text("Belum ada pembaruan.", color = muted, fontSize = 12.sp)
                 posts.forEach { post ->
-                    Column(Modifier.fillMaxWidth().background(if (isDark) ChannelPanel else Color(0xFFF0F5F7), RoundedCornerShape(14.dp)).padding(12.dp)) {
+                    Column(Modifier.fillMaxWidth().channelGlass(isDark).padding(12.dp)) {
                         Text(post.getString("text").orEmpty(), color = main, fontSize = 13.sp)
                     }
                 }
             }
         },
-        confirmButton = { TextButton(onClick = onClose) { Text("TUTUP") } }
+        confirmButton = { TextButton(onClick = onClose) { Text("TUTUP") } },
+        containerColor = if (isDark) Color(0xF21A3542) else Color(0xF7F5FAFC),
+        shape = RoundedCornerShape(24.dp)
     )
 }
