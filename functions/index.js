@@ -68,10 +68,9 @@ exports.notifyIncomingCall = onDocumentCreated("calls/{callId}", async (event) =
   if (!call || call.status !== "ringing" || !call.receiverId) return;
   const video = call.type === "video";
   await sendToUsers([call.receiverId], {
-    notification: {
-      title: video ? "Video call masuk" : "Panggilan suara masuk",
-      body: "Ada panggilan masuk di ZORA CHAT."
-    },
+    // Data-only high-priority delivery ensures ZoraMessagingService handles the call
+    // and includes callId in the notification's launch intent.
+    android: { priority: "high", ttl: 60 * 1000 },
     data: {
       type: "call",
       callId: event.params.callId,
