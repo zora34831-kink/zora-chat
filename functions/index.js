@@ -126,3 +126,23 @@ exports.restoreExpiredSuspensions = onSchedule("every 15 minutes", async () => {
     await batch.commit();
   }
 });
+
+
+// Mark unanswered calls as missed even if the caller app closes before its timer fires.
+exports.expireUnansweredCalls = onSchedule("every 1 minutes", async () => {
+  const cutoff = Timestamp.fromMillis(Date.now() - 60 * 1000);
+  const snapshot = await db.collection("calls")
+    .where("status", "==", "ringing")
+    .where("createdAt", "<=", cutoff)
+    .limit(400)
+    .get();
+  if (snapshot.empty) return;
+  const batch = db.batch();
+  snapshot.docs.forEach((doc) => {
+    batch.update(doc.ref, {
+      status: "missed",
+      endedAt: FieldValue.serverTimestamp()
+    });
+  });
+  await batch.commit();
+});
