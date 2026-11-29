@@ -1,6 +1,9 @@
 package com.zora.adminchat
 
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.*
@@ -31,7 +34,9 @@ internal fun AllUsersPanel(onSelect: (String) -> Unit) {
         onDispose { reg.remove() }
     }
 
-    Column(Modifier.fillMaxWidth().background(Color(0xFF132A35), RoundedCornerShape(20.dp)).padding(15.dp), verticalArrangement = Arrangement.spacedBy(9.dp)) {
+    Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(20.dp))
+        .background(Brush.linearGradient(listOf(Color(0xE923414B), Color(0xD9142938), Color(0xE91D3A45))))
+        .border(1.dp, Color.White.copy(alpha = .22f), RoundedCornerShape(20.dp)).padding(15.dp), verticalArrangement = Arrangement.spacedBy(9.dp)) {
         Row(verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
             Text("PENGGUNA TERDAFTAR", color = Color(0xFF7CE6D2), fontWeight = FontWeight.Bold, fontSize = 11.sp, letterSpacing = 1.sp, modifier = Modifier.weight(1f))
             Text("${users.size} ditampilkan", color = Color(0xFFB3C8CA), fontSize = 10.sp)
@@ -41,7 +46,9 @@ internal fun AllUsersPanel(onSelect: (String) -> Unit) {
             error.isNotBlank() -> Text(error, color = Color(0xFFFFA5A5), fontSize = 12.sp)
             users.isEmpty() -> Text("Belum ada pengguna.", color = Color(0xFFB3C8CA), fontSize = 12.sp)
             else -> users.forEach { user ->
-                Row(Modifier.fillMaxWidth().background(Color(0xFF07131B), RoundedCornerShape(13.dp)).padding(11.dp), verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
+                Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(14.dp))
+                    .background(Brush.linearGradient(listOf(Color(0xD91B3542), Color(0xC8132937))))
+                    .border(1.dp, Color.White.copy(alpha = .15f), RoundedCornerShape(14.dp)).padding(11.dp), verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
                     Column(Modifier.weight(1f)) {
                         Text(user.getString("displayName").orEmpty().ifBlank { user.getString("username").orEmpty() }, color = Color.White, fontWeight = FontWeight.SemiBold, fontSize = 13.sp)
                         Text("@${user.getString("username").orEmpty()} • ${if (user.getBoolean("online") == true) "Online" else "Offline"}", color = Color(0xFFB3C8CA), fontSize = 10.sp)
