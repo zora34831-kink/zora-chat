@@ -40,6 +40,7 @@ internal fun ModerationScreen(adminUid: String, onMessage: (String) -> Unit) {
     var severity by remember { mutableStateOf("ringan") }
     var action by remember { mutableStateOf("peringatan") }
     var violationDuration by remember { mutableStateOf("24") }
+    var logItems by remember { mutableStateOf<List<DocumentSnapshot>>(emptyList()) }
 
     DisposableEffect(Unit) {
         val a = modDb.collection("appeals").whereEqualTo("status", "pending").limit(50)
@@ -47,12 +48,17 @@ internal fun ModerationScreen(adminUid: String, onMessage: (String) -> Unit) {
                 if (error != null) onMessage("Banding: ${error.localizedMessage}")
                 else appeals = snap?.documents.orEmpty()
             }
+        val l = modDb.collection("moderation_logs").orderBy("createdAt", Query.Direction.DESCENDING).limit(100)
+            .addSnapshotListener { snap, error ->
+                if (error != null) onMessage("Riwayat: ${error.localizedMessage}")
+                else logItems = snap?.documents.orEmpty()
+            }
         val v = modDb.collection("violations").orderBy("createdAt", Query.Direction.DESCENDING).limit(100)
             .addSnapshotListener { snap, error ->
                 if (error != null) onMessage("Aturan: ${error.localizedMessage}")
                 else violations = snap?.documents.orEmpty()
             }
-        onDispose { a.remove(); v.remove() }
+        onDispose { a.remove(); v.remove(); l.remove() }
     }
 
     Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
@@ -199,7 +205,7 @@ internal fun ModerationScreen(adminUid: String, onMessage: (String) -> Unit) {
                             val selectedAction = item.getString("action") ?: "peringatan"
                             val ruleName = item.getString("name").orEmpty()
                             val hours = item.getLong("durationHours") ?: 24L
-                            val userRef = db.collection("users").document(selectedUid)
+                            val userRef = modDb.collection("users").document(selectedUid)
                             val payload = when (selectedAction) {
                                 "suspend" -> mapOf("accountStatus" to "suspended", "suspensionReason" to ruleName,
                                     "suspendedUntil" to Timestamp(Date(System.currentTimeMillis() + hours * 3_600_000L)),
@@ -210,7 +216,7 @@ internal fun ModerationScreen(adminUid: String, onMessage: (String) -> Unit) {
                                     "warningCount" to FieldValue.increment(1))
                             }
                             userRef.update(payload).addOnSuccessListener {
-                                db.collection("moderation_logs").add(mapOf("uid" to selectedUid, "action" to "violation_$selectedAction",
+                                modDb.collection("moderation_logs").add(mapOf("uid" to selectedUid, "action" to "violation_$selectedAction",
                                     "reason" to ruleName, "adminUid" to adminUid, "createdAt" to FieldValue.serverTimestamp()))
                                 onMessage("Aturan '$ruleName' diterapkan ke akun.")
                             }.addOnFailureListener { onMessage(it.localizedMessage ?: "Gagal menerapkan aturan.") }
