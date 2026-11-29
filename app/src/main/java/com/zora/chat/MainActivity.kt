@@ -1,6 +1,9 @@
 package com.zora.chat
 
 import android.app.Activity
+import android.content.Intent
+import android.net.Uri
+import android.os.Build
 import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
@@ -78,6 +81,16 @@ data class ChatMessage(
     val readBy: List<String>
 )
 
+private data class AppUpdateConfig(
+    val keterangan: String,
+    val updateInfo: String,
+    val updateLink: String,
+    val minimumVersionName: String,
+    val minimumVersionCode: Long,
+    val popupEnabled: Boolean,
+    val chatLockEnabled: Boolean
+)
+
 class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -94,6 +107,15 @@ private fun ZoraChatApp(activity: ComponentActivity) {
     var notice by remember { mutableStateOf("") }
     var selectedChat by remember { mutableStateOf<ChatPreview?>(null) }
     var tab by remember { mutableStateOf("chat") }
+    var updateConfig by remember { mutableStateOf<AppUpdateConfig?>(null) }
+    var updateConfigChecked by remember { mutableStateOf(false) }
+    var updatePopupDismissed by remember { mutableStateOf(false) }
+    val currentVersionCode = remember {
+        try {
+            val packageInfo = activity.packageManager.getPackageInfo(activity.packageName, 0)
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) packageInfo.longVersionCode else packageInfo.versionCode.toLong()
+        } catch (_: Exception) { 1L }
+    }
     val webClientIdRes = remember { activity.resources.getIdentifier("default_web_client_id", "string", activity.packageName) }
 
     val signInLauncher = rememberLauncherForActivityResult(ActivityResultContracts.StartActivityForResult()) { result ->
@@ -146,11 +168,46 @@ private fun ZoraChatApp(activity: ComponentActivity) {
         }
     }
 
+    DisposableEffect(signedUser?.uid) {
+        val uid = signedUser?.uid
+        if (uid == null) {
+            updateConfig = null
+            updateConfigChecked = true
+            updatePopupDismissed = false
+            onDispose { }
+        } else {
+            updateConfigChecked = false
+            val registration = db.collection("app_config").document("update").addSnapshotListener { snap, error ->
+                if (error != null) {
+                    notice = error.localizedMessage ?: "Gagal memeriksa informasi update."
+                    updateConfig = null
+                } else {
+                    updateConfig = if (snap != null && snap.exists()) {
+                        AppUpdateConfig(
+                            keterangan = snap.getString("keterangan").orEmpty(),
+                            updateInfo = snap.getString("updateInfo").orEmpty(),
+                            updateLink = snap.getString("updateLink").orEmpty(),
+                            minimumVersionName = snap.getString("minimumVersionName").orEmpty(),
+                            minimumVersionCode = snap.getLong("minimumVersionCode") ?: 1L,
+                            popupEnabled = snap.getBoolean("popupEnabled") ?: true,
+                            chatLockEnabled = snap.getBoolean("chatLockEnabled") ?: true
+                        )
+                    } else null
+                    updatePopupDismissed = false
+                }
+                updateConfigChecked = true
+            }
+            onDispose { registration.remove() }
+        }
+    }
+
     MaterialTheme(colorScheme = darkColorScheme(
         primary = Mint, onPrimary = Ink, background = Ink, surface = Panel,
         onBackground = White, onSurface = White, secondary = Soft
     )) {
         Surface(Modifier.fillMaxSize(), color = Ink) {
+            Box(Modifier.fillMaxSize()) {
+            val outdated = updateConfig != null && currentVersionCode < updateConfig!!.minimumVersionCode
             when {
                 signedUser == null -> SignInScreen(
                     message = notice,
@@ -163,6 +220,12 @@ private fun ZoraChatApp(activity: ComponentActivity) {
                             signInLauncher.launch(GoogleSignIn.getClient(activity, options).signInIntent)
                         }
                     }
+                )
+                signedUser != null && !updateConfigChecked -> LoadingScreen()
+                signedUser != null && outdated && updateConfig?.chatLockEnabled == true -> UpdateRequiredScreen(
+                    config = updateConfig!!,
+                    currentVersionCode = currentVersionCode,
+                    onUpdate = { openUpdateLink(activity, updateConfig?.updateLink.orEmpty()) }
                 )
                 !profileChecked -> LoadingScreen()
                 profile == null || profile?.username.isNullOrBlank() -> UsernameScreen(
@@ -212,7 +275,74 @@ private fun ZoraChatApp(activity: ComponentActivity) {
                     }
                 )
             }
+            if (signedUser != null && outdated && updateConfig?.popupEnabled == true && !updatePopupDismissed) {
+                AlertDialog(
+                    onDismissRequest = { updatePopupDismissed = true },
+                    title = { Text(updateConfig?.keterangan?.ifBlank { "Update ZORA CHAT" } ?: "Update ZORA CHAT") },
+                    text = {
+                        Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                            Text("Versi terbaru: ${updateConfig?.minimumVersionName.orEmpty()}")
+                            Text(updateConfig?.updateInfo.orEmpty())
+                            if (updateConfig?.chatLockEnabled == true) {
+                                Text("Chat akan tetap terkunci sampai aplikasi diperbarui.")
+                            }
+                        }
+                    },
+                    confirmButton = {
+                        TextButton(onClick = { openUpdateLink(activity, updateConfig?.updateLink.orEmpty()) }) {
+                            Text("UPDATE SEKARANG")
+                        }
+                    },
+                    dismissButton = {
+                        TextButton(onClick = { updatePopupDismissed = true }) { Text("NANTI") }
+                    }
+                )
+            }
+            }
         }
+    }
+}
+
+private fun openUpdateLink(activity: ComponentActivity, link: String) {
+    if (link.startsWith("https://") || link.startsWith("http://")) {
+        try { activity.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(link))) } catch (_: Exception) { }
+    }
+}
+
+@Composable
+private fun UpdateRequiredScreen(
+    config: AppUpdateConfig,
+    currentVersionCode: Long,
+    onUpdate: () -> Unit
+) {
+    Column(
+        Modifier.fillMaxSize()
+            .background(Brush.verticalGradient(listOf(Color(0xFF15333D), Ink)))
+            .padding(26.dp),
+        verticalArrangement = Arrangement.Center,
+        horizontalAlignment = Alignment.CenterHorizontally
+    ) {
+        Text("ZORA CHAT", color = Mint, fontSize = 12.sp, fontWeight = FontWeight.Bold, letterSpacing = 3.sp)
+        Spacer(Modifier.height(22.dp))
+        Text("UPDATE DIPERLUKAN", color = White, fontSize = 25.sp, fontWeight = FontWeight.ExtraBold)
+        Spacer(Modifier.height(10.dp))
+        Text(config.keterangan.ifBlank { "Versi aplikasi sudah tidak didukung." }, color = Soft, fontSize = 14.sp)
+        Spacer(Modifier.height(18.dp))
+        Column(
+            Modifier.fillMaxWidth().background(Panel, RoundedCornerShape(22.dp)).padding(20.dp),
+            verticalArrangement = Arrangement.spacedBy(10.dp)
+        ) {
+            Text("CHAT TERKUNCI", color = Color(0xFFFFC18B), fontWeight = FontWeight.Bold, fontSize = 13.sp)
+            Text("Versi terpasang: kode $currentVersionCode", color = Soft, fontSize = 12.sp)
+            Text("Versi minimum: ${config.minimumVersionName} (kode ${config.minimumVersionCode})", color = White, fontSize = 13.sp)
+            Text(config.updateInfo, color = Soft, fontSize = 13.sp)
+        }
+        Spacer(Modifier.height(22.dp))
+        Button(onClick = onUpdate, modifier = Modifier.fillMaxWidth().height(52.dp), shape = RoundedCornerShape(16.dp)) {
+            Text("UPDATE SEKARANG", fontWeight = FontWeight.Bold)
+        }
+        Spacer(Modifier.height(10.dp))
+        Text("Setelah update, buka kembali ZORA CHAT untuk pemeriksaan versi.", color = Soft, fontSize = 11.sp)
     }
 }
 
