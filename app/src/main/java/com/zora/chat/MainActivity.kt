@@ -908,6 +908,7 @@ private fun HomeScreen(
                                 Text("+", color = accent, fontSize = 30.sp, fontWeight = FontWeight.Light)
                             }
                             Text("Status saya", color = main, fontSize = 11.sp, maxLines = 1)
+                            Text("＋ Tambah", color = accent, fontSize = 10.sp, modifier = Modifier.clickable { showStatusPicker = true })
                         }
                         statusItems.distinctBy { it.ownerUid }.filter { it.ownerUid != me.uid }.forEach { owner ->
                             Column(Modifier.width(76.dp).clickable {
