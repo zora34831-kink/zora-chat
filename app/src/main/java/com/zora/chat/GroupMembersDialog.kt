@@ -63,7 +63,7 @@ internal fun GroupMembersDialog(
             }
     }
 
-    AlertDialog(
+    ZoraAlertDialog(
         onDismissRequest = onClose,
         title = { Text("Anggota grup (${liveIds.size})") },
         text = {
