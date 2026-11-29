@@ -597,12 +597,13 @@ private fun HomeScreen(
                 }
             }
             "calls" -> CallHistoryScreen(me = me, isDark = isDark, accent = accent, muted = muted)
-            "status" -> Box(Modifier.weight(1f).fillMaxWidth()) {
-                LazyColumn(
-                Modifier.weight(1f).fillMaxWidth(),
-                contentPadding = PaddingValues(bottom = 18.dp),
-                verticalArrangement = Arrangement.spacedBy(18.dp)
-            ) {
+            "status" -> {
+                Box(Modifier.weight(1f).fillMaxWidth()) {
+                    LazyColumn(
+                        Modifier.fillMaxSize(),
+                        contentPadding = PaddingValues(bottom = 18.dp),
+                        verticalArrangement = Arrangement.spacedBy(18.dp)
+                    ) {
                 item {
                     Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
                         Row(Modifier.fillMaxWidth().padding(horizontal = 18.dp), verticalAlignment = Alignment.CenterVertically) {
@@ -654,6 +655,8 @@ private fun HomeScreen(
                     }
                 }
             }
+                    }
+                }
                 if (showFriendStatus) {
                     LaunchedEffect(showFriendStatus) {
                         kotlinx.coroutines.delay(5_000)
