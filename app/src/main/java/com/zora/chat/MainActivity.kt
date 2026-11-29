@@ -861,11 +861,15 @@ private fun HomeScreen(
                                     when (label) {
                                         "Privasi & keamanan" -> showPrivacySettings = true
                                         "Notifikasi" -> showNotificationSettings = true
-                                        else -> profileMessage = when (label) {
-                                            "Penyimpanan" -> "Penyimpanan media dikelola melalui perangkat."
-                                            "Info APK ZORA CHAT" -> "ZORA CHAT • versi aplikasi terpasang."
-                                            "Info Developer" -> "Dikembangkan oleh tim ZORA."
-                                            else -> "Untuk bantuan, hubungi administrator ZORA."
+                                        else -> {
+                                            profileInfoTitle = label
+                                            profileInfoBody = when (label) {
+                                                "Penyimpanan" -> "Pengelolaan media dilakukan melalui penyimpanan perangkat dan layanan Firebase. Kamu dapat mengatur ruang aplikasi melalui Pengaturan Android."
+                                                "Info APK ZORA CHAT" -> "ZORA CHAT adalah aplikasi pesan ZORA. Informasi versi dapat dilihat melalui Pengaturan Aplikasi Android."
+                                                "Info Developer" -> "ZORA CHAT dikembangkan oleh tim ZORA."
+                                                else -> "Pusat bantuan ZORA. Untuk kendala akun atau fitur, hubungi administrator melalui kanal dukungan resmi."
+                                            }
+                                            showProfileInfo = true
                                         }
                                     }
                                 }.padding(vertical = 8.dp, horizontal = 4.dp), verticalAlignment = Alignment.CenterVertically) {
