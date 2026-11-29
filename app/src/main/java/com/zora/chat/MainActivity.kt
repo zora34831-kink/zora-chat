@@ -1143,8 +1143,8 @@ private fun HomeScreen(
         Column(
             Modifier.fillMaxWidth().padding(horizontal = 22.dp)
                 .clip(RoundedCornerShape(28.dp))
-                .background(Brush.verticalGradient(listOf(card, bg)))
-                .border(1.dp, accent.copy(alpha = .35f), RoundedCornerShape(28.dp))
+                .background(Brush.linearGradient(if (isDark) listOf(Color(0xF023414B), Color(0xE0142938), Color(0xE91D3A45)) else listOf(Color(0xF7FFFFFF), Color(0xDDEAF5F7), Color(0xF7FFFFFF))))
+                .border(1.dp, Brush.linearGradient(listOf(Color.White.copy(alpha = .34f), accent.copy(alpha = .28f), Color.White.copy(alpha = .08f))), RoundedCornerShape(28.dp))
                 .padding(22.dp),
             verticalArrangement = Arrangement.spacedBy(14.dp)
         ) {
