@@ -83,8 +83,8 @@ internal fun GroupMembersDialog(
                                     else FirebaseFirestore.getInstance().collection("chats").document(chatId)
                                         .update("memberIds", FieldValue.arrayUnion(uid))
                                         .addOnSuccessListener { working = false; search = ""; message = "Anggota berhasil ditambahkan." }
-                                        .addOnFailureListener { working = false; message = it.localizedMessage ?: "Gagal menambahkan anggota." }
-                                }.addOnFailureListener { working = false; message = it.localizedMessage ?: "Pencarian gagal." }
+                                        .addOnFailureListener { working = false; message = zoraErrorMessage(it, "Gagal menambahkan anggota.") }
+                                }.addOnFailureListener { working = false; message = zoraErrorMessage(it, "Pencarian gagal.") }
                         }
                     }, enabled = !working, modifier = Modifier.fillMaxWidth()) { Text(if (working) "MEMPROSES..." else "TAMBAH ANGGOTA") }
                 }
@@ -102,7 +102,7 @@ internal fun GroupMembersDialog(
                                 FirebaseFirestore.getInstance().collection("chats").document(chatId)
                                     .update("memberIds", FieldValue.arrayRemove(user.uid))
                                     .addOnSuccessListener { message = "Anggota dikeluarkan dari grup." }
-                                    .addOnFailureListener { message = it.localizedMessage ?: "Gagal mengeluarkan anggota." }
+                                    .addOnFailureListener { message = zoraErrorMessage(it, "Gagal mengeluarkan anggota.") }
                             }) { Text("Keluarkan", color = Color(0xFFFFA5A5), fontSize = 10.sp) }
                         }
                     }
@@ -121,7 +121,7 @@ internal fun GroupMembersDialog(
                     FirebaseFirestore.getInstance().collection("chats").document(chatId)
                         .update(updates)
                         .addOnSuccessListener { working = false; onClose() }
-                        .addOnFailureListener { working = false; message = it.localizedMessage ?: "Gagal keluar dari grup." }
+                        .addOnFailureListener { working = false; message = zoraErrorMessage(it, "Gagal keluar dari grup.") }
                 }) { Text("KELUAR GRUP", color = Color(0xFFFFA5A5)) }
             }
         },
