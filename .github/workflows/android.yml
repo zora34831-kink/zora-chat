@@ -14,36 +14,59 @@ jobs:
     steps:
       - name: Checkout
         uses: actions/checkout@v4
+
       - name: Set up JDK 17
         uses: actions/setup-java@v4
         with:
           distribution: temurin
           java-version: "17"
+
       - name: Set up Gradle
         uses: gradle/actions/setup-gradle@v4
         with:
           gradle-version: "8.13"
-      - name: Build both APKs
-        run: gradle :app:assembleDebug :admin:assembleDebug
-      - name: Show debug signing fingerprints
+
+      - name: Restore permanent signing key
+        shell: bash
+        env:
+          ZORA_KEYSTORE_BASE64: ${{ secrets.ZORA_KEYSTORE_BASE64 }}
+        run: |
+          test -n "$ZORA_KEYSTORE_BASE64" || { echo "Missing GitHub Secret: ZORA_KEYSTORE_BASE64"; exit 1; }
+          printf '%s' "$ZORA_KEYSTORE_BASE64" | base64 --decode > zora-upload.jks
+          test -s zora-upload.jks
+
+      - name: Build signed release APKs
+        env:
+          ZORA_STORE_PASSWORD: ${{ secrets.ZORA_STORE_PASSWORD }}
+          ZORA_KEY_ALIAS: ${{ secrets.ZORA_KEY_ALIAS }}
+          ZORA_KEY_PASSWORD: ${{ secrets.ZORA_KEY_PASSWORD }}
+        run: |
+          test -n "$ZORA_STORE_PASSWORD"
+          test -n "$ZORA_KEY_ALIAS"
+          test -n "$ZORA_KEY_PASSWORD"
+          gradle :app:assembleRelease :admin:assembleRelease
+
+      - name: Show release signing fingerprints
         shell: bash
         run: |
           gradle :app:signingReport :admin:signingReport | tee signing-report.txt
           {
-            echo "## Debug signing fingerprints"
-            echo '```text'
+            echo "## Release signing fingerprints"
+            echo ' ```text'
             cat signing-report.txt
-            echo '```'
+            echo ' ```'
           } >> "$GITHUB_STEP_SUMMARY"
+
       - name: Upload ZORA CHAT APK
         uses: actions/upload-artifact@v4
         with:
-          name: ZORA-CHAT-debug
-          path: app/build/outputs/apk/debug/app-debug.apk
+          name: ZORA-CHAT-release
+          path: app/build/outputs/apk/release/app-release.apk
           if-no-files-found: error
+
       - name: Upload ZORA ADMIN APK
         uses: actions/upload-artifact@v4
         with:
-          name: ZORA-ADMIN-debug
-          path: admin/build/outputs/apk/debug/admin-debug.apk
+          name: ZORA-ADMIN-release
+          path: admin/build/outputs/apk/release/admin-release.apk
           if-no-files-found: error
