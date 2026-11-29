@@ -411,6 +411,7 @@ private fun ZoraChatApp(activity: ComponentActivity) {
                 selectedChat != null -> ChatScreen(
                     me = profile!!,
                     chat = selectedChat!!,
+                    isDark = isDark,
                     onBack = { selectedChat = null },
                     onOpenChat = { selectedChat = it }
                 )
@@ -454,7 +455,7 @@ private fun ZoraChatApp(activity: ComponentActivity) {
                                 "status" to "accepted", "acceptedBy" to signedUser?.uid, "acceptedAt" to FieldValue.serverTimestamp()
                             )).addOnSuccessListener {
                                 activity.startActivity(Intent(activity, WebRtcCallActivity::class.java).apply {
-                                    putExtra("callId", id); putExtra("caller", false); putExtra("type", type); putExtra("remoteUid", incomingCallerUid)
+                                    putExtra("callId", id); putExtra("caller", false); putExtra("type", type); putExtra("remoteUid", incomingCallerUid); putExtra("isDark", isDark)
                                 })
                             }.addOnFailureListener { notice = it.localizedMessage ?: "Gagal menerima panggilan." }
                             incomingCallId = null
@@ -1188,7 +1189,7 @@ private fun Avatar(name: String, online: Boolean, photoUrl: String = "") {
 }
 
 @Composable
-private fun ChatScreen(me: ZoraUser, chat: ChatPreview, onBack: () -> Unit, onOpenChat: (ChatPreview) -> Unit) {
+private fun ChatScreen(me: ZoraUser, chat: ChatPreview, isDark: Boolean, onBack: () -> Unit, onOpenChat: (ChatPreview) -> Unit) {
     val callContext = LocalContext.current
     var other by remember { mutableStateOf(chat.other) }
     var currentMemberIds by remember(chat.id) { mutableStateOf(chat.memberIds) }
@@ -1267,7 +1268,7 @@ private fun ChatScreen(me: ZoraUser, chat: ChatPreview, onBack: () -> Unit, onOp
                 if (peer != null) db.collection("calls").add(mapOf("chatId" to chat.id, "callerId" to me.uid, "receiverId" to peer.uid, "participants" to listOf(me.uid, peer.uid), "type" to "audio", "status" to "ringing", "createdAt" to FieldValue.serverTimestamp()))
                     .addOnSuccessListener { call ->
                         callContext.startActivity(Intent(callContext, WebRtcCallActivity::class.java).apply {
-                            putExtra("callId", call.id); putExtra("caller", true); putExtra("type", "audio"); putExtra("remoteUid", peer.uid)
+                            putExtra("callId", call.id); putExtra("caller", true); putExtra("type", "audio"); putExtra("remoteUid", peer.uid); putExtra("isDark", isDark)
                         })
                         callNotice = "Memanggil ${peer.displayName.ifBlank { peer.username }}..."
                     }
@@ -1279,7 +1280,7 @@ private fun ChatScreen(me: ZoraUser, chat: ChatPreview, onBack: () -> Unit, onOp
                 if (peer != null) db.collection("calls").add(mapOf("chatId" to chat.id, "callerId" to me.uid, "receiverId" to peer.uid, "participants" to listOf(me.uid, peer.uid), "type" to "video", "status" to "ringing", "createdAt" to FieldValue.serverTimestamp()))
                     .addOnSuccessListener { call ->
                         callContext.startActivity(Intent(callContext, WebRtcCallActivity::class.java).apply {
-                            putExtra("callId", call.id); putExtra("caller", true); putExtra("type", "video"); putExtra("remoteUid", peer.uid)
+                            putExtra("callId", call.id); putExtra("caller", true); putExtra("type", "video"); putExtra("remoteUid", peer.uid); putExtra("isDark", isDark)
                         })
                         callNotice = "Memulai video call dengan ${peer.displayName.ifBlank { peer.username }}..."
                     }
