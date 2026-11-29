@@ -8,34 +8,76 @@
     {
       "client_info": {
         "mobilesdk_app_id": "1:391329836640:android:620542328aa2e8eb309d05",
-        "android_client_info": { "package_name": "com.zora.adminchat" }
+        "android_client_info": {
+          "package_name": "com.zora.adminchat"
+        }
       },
       "oauth_client": [
         {
-          "client_id": "391329836640-crikpjuev6npaquc1p3bvi766hh0sv68.apps.googleusercontent.com",
+          "client_id": "391329836640-b08r0jaio1h0gsk9uqi4r88db42k8ab4.apps.googleusercontent.com",
           "client_type": 1,
-          "android_info": { "package_name": "com.zora.adminchat", "certificate_hash": "328357c26f9cdbac8e1ec303d4ff147468bef72a" }
+          "android_info": {
+            "package_name": "com.zora.adminchat",
+            "certificate_hash": "f6d0e100fb245e61e4319c51d0e244fbb4692d15"
+          }
         },
-        { "client_id": "391329836640-poa4eptfc9m1qb1re5u0p6pmkdao5qg3.apps.googleusercontent.com", "client_type": 3 }
+        {
+          "client_id": "391329836640-poa4eptfc9m1qb1re5u0p6pmkdao5qg3.apps.googleusercontent.com",
+          "client_type": 3
+        }
       ],
-      "api_key": [{ "current_key": "AIzaSyDHKA5RW1SkrSvTUgCQ0PbAQ5VJfS-pSP4" }],
-      "services": { "appinvite_service": { "other_platform_oauth_client": [{ "client_id": "391329836640-poa4eptfc9m1qb1re5u0p6pmkdao5qg3.apps.googleusercontent.com", "client_type": 3 }] } }
+      "api_key": [
+        {
+          "current_key": "AIzaSyDHKA5RW1SkrSvTUgCQ0PbAQ5VJfS-pSP4"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": [
+            {
+              "client_id": "391329836640-poa4eptfc9m1qb1re5u0p6pmkdao5qg3.apps.googleusercontent.com",
+              "client_type": 3
+            }
+          ]
+        }
+      }
     },
     {
       "client_info": {
         "mobilesdk_app_id": "1:391329836640:android:16a36a5dfb5d2267309d05",
-        "android_client_info": { "package_name": "com.zora.chat" }
+        "android_client_info": {
+          "package_name": "com.zora.chat"
+        }
       },
       "oauth_client": [
         {
-          "client_id": "391329836640-drs7096ia79stocopnhu4tl8e1911jn4.apps.googleusercontent.com",
+          "client_id": "391329836640-8j2h57gibk38tuvn9275cs5g0ndhvpd4.apps.googleusercontent.com",
           "client_type": 1,
-          "android_info": { "package_name": "com.zora.chat", "certificate_hash": "328357c26f9cdbac8e1ec303d4ff147468bef72a" }
+          "android_info": {
+            "package_name": "com.zora.chat",
+            "certificate_hash": "f6d0e100fb245e61e4319c51d0e244fbb4692d15"
+          }
         },
-        { "client_id": "391329836640-poa4eptfc9m1qb1re5u0p6pmkdao5qg3.apps.googleusercontent.com", "client_type": 3 }
+        {
+          "client_id": "391329836640-poa4eptfc9m1qb1re5u0p6pmkdao5qg3.apps.googleusercontent.com",
+          "client_type": 3
+        }
       ],
-      "api_key": [{ "current_key": "AIzaSyDHKA5RW1SkrSvTUgCQ0PbAQ5VJfS-pSP4" }],
-      "services": { "appinvite_service": { "other_platform_oauth_client": [{ "client_id": "391329836640-poa4eptfc9m1qb1re5u0p6pmkdao5qg3.apps.googleusercontent.com", "client_type": 3 }] } }
+      "api_key": [
+        {
+          "current_key": "AIzaSyDHKA5RW1SkrSvTUgCQ0PbAQ5VJfS-pSP4"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": [
+            {
+              "client_id": "391329836640-poa4eptfc9m1qb1re5u0p6pmkdao5qg3.apps.googleusercontent.com",
+              "client_type": 3
+            }
+          ]
+        }
+      }
     }
   ],
   "configuration_version": "1"
