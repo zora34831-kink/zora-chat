@@ -75,10 +75,10 @@ internal fun ChannelsSection(me: ZoraUser, isDark: Boolean, main: Color, muted: 
                     TextButton(onClick = {
                         val ref = ChannelDb.collection("channel_follows").document("${me.uid}_$channelId")
                         if (isFollowing) ref.delete().addOnSuccessListener { message = "Berhenti mengikuti saluran." }
-                            .addOnFailureListener { message = it.localizedMessage ?: "Gagal berhenti mengikuti." }
+                            .addOnFailureListener { message = zoraErrorMessage(it, "Gagal berhenti mengikuti.") }
                         else ref.set(mapOf("uid" to me.uid, "channelId" to channelId, "createdAt" to FieldValue.serverTimestamp()))
                             .addOnSuccessListener { message = "Saluran berhasil diikuti." }
-                            .addOnFailureListener { message = it.localizedMessage ?: "Gagal mengikuti saluran." }
+                            .addOnFailureListener { message = zoraErrorMessage(it, "Gagal mengikuti saluran.") }
                     }) { Text(if (isFollowing) "Mengikuti" else "Ikuti", color = ChannelMint, fontSize = 11.sp) }
                 }
             }
@@ -107,7 +107,7 @@ internal fun ChannelsSection(me: ZoraUser, isDark: Boolean, main: Color, muted: 
                         ChannelDb.collection("channel_follows").document("${me.uid}_${ref.id}")
                             .set(mapOf("uid" to me.uid, "channelId" to ref.id, "createdAt" to FieldValue.serverTimestamp()))
                         loading = false; showCreate = false; title = ""; description = ""; message = "Saluran berhasil dibuat."
-                    }.addOnFailureListener { loading = false; message = it.localizedMessage ?: "Gagal membuat saluran." }
+                    }.addOnFailureListener { loading = false; message = zoraErrorMessage(it, "Gagal membuat saluran.") }
                 }
             }) { Text(if (loading) "MEMBUAT..." else "BUAT") }
         },
@@ -132,7 +132,7 @@ private fun ChannelDetailDialog(channel: DocumentSnapshot, me: ZoraUser, isDark:
         val reg = ChannelDb.collection("channels").document(channel.id).collection("posts")
             .orderBy("createdAt", Query.Direction.DESCENDING).limit(100)
             .addSnapshotListener { snap, e ->
-                if (e != null) error = e.localizedMessage ?: "Gagal memuat postingan."
+                if (e != null) error = zoraErrorMessage(e, "Gagal memuat postingan.")
                 else posts = snap?.documents.orEmpty()
             }
         onDispose { reg.remove() }
@@ -150,7 +150,7 @@ private fun ChannelDetailDialog(channel: DocumentSnapshot, me: ZoraUser, isDark:
                         if (draft.isNotBlank()) ChannelDb.collection("channels").document(channel.id).collection("posts")
                             .add(mapOf("ownerUid" to me.uid, "text" to draft.trim(), "createdAt" to FieldValue.serverTimestamp()))
                             .addOnSuccessListener { draft = ""; error = "" }
-                            .addOnFailureListener { error = it.localizedMessage ?: "Gagal mengirim pembaruan." }
+                            .addOnFailureListener { error = zoraErrorMessage(it, "Gagal mengirim pembaruan.") }
                     }, enabled = draft.isNotBlank(), modifier = Modifier.fillMaxWidth()) { Text("KIRIM PEMBARUAN") }
                 }
                 if (error.isNotBlank()) Text(error, color = Color(0xFFD85B61), fontSize = 11.sp)
