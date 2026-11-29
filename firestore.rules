@@ -240,7 +240,13 @@ service cloud.firestore {
             )
             || (
               resource.data.status == 'accepted'
-              && request.resource.data.status in ['ended', 'failed']
+              && (
+                request.resource.data.status in ['ended', 'failed']
+                || (
+                  request.auth.uid == resource.data.receiverId
+                  && request.resource.data.status == 'permission_denied'
+                )
+              )
             )
           )
         )
