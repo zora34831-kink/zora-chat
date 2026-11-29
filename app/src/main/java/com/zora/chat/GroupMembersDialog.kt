@@ -32,7 +32,6 @@ internal fun GroupMembersDialog(
     var working by remember { mutableStateOf(false) }
     val isAdmin = currentUid in admins
     val panel = if (isDark) Color(0xFF102630) else Color.White
-    val bg = if (isDark) Color(0xFF07151C) else Color(0xFFF3F7FA)
     val main = if (isDark) Color.White else Color(0xFF14283B)
     val muted = if (isDark) Color(0xFFB3C8CA) else Color(0xFF627789)
 
@@ -98,7 +97,7 @@ internal fun GroupMembersDialog(
                             Text(user.displayName.ifBlank { user.username }, color = main, fontWeight = FontWeight.SemiBold, fontSize = 13.sp)
                             Text("@${user.username}${if (user.uid in admins) " • Admin" else ""}", color = muted, fontSize = 10.sp)
                         }
-                        if (isAdmin && user.uid != creatorUid && user.uid != currentUid) {
+                        if (isAdmin && user.uid != creatorUid && user.uid != currentUid && user.uid !in admins) {
                             TextButton(onClick = {
                                 FirebaseFirestore.getInstance().collection("chats").document(chatId)
                                     .update("memberIds", FieldValue.arrayRemove(user.uid))
