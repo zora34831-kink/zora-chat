@@ -19,6 +19,8 @@ import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.foundation.border
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
@@ -40,6 +42,13 @@ private val Bg = Color(0xFF07131B)
 private val Panel = Color(0xFF132A35)
 private val Mint = Color(0xFF7CE6D2)
 private val Soft = Color(0xFFB3C8CA)
+
+private fun Modifier.zoraAdminGlass(): Modifier {
+    val shape = RoundedCornerShape(20.dp)
+    return this.clip(shape)
+        .background(Brush.linearGradient(listOf(Color(0xD923414B), Color(0xB9142938), Color(0xD91D3A45))))
+        .border(1.dp, Brush.linearGradient(listOf(Color.White.copy(alpha = .32f), Mint.copy(alpha = .22f), Color.White.copy(alpha = .08f))), shape)
+}
 private val db get() = FirebaseFirestore.getInstance()
 
 private data class ManagedUser(
@@ -155,7 +164,7 @@ private fun AdminApp(activity: ComponentActivity) {
                         Text("Moderation console", color = Soft)
                     }
                     Column(
-                        Modifier.fillMaxWidth().background(Panel, RoundedCornerShape(24.dp)).padding(20.dp),
+                        Modifier.fillMaxWidth().zoraAdminGlass().padding(20.dp),
                         verticalArrangement = Arrangement.spacedBy(14.dp)
                     ) {
                         Text("Verifikasi administrator", fontSize = 21.sp, fontWeight = FontWeight.Bold)
@@ -206,7 +215,7 @@ private fun AdminApp(activity: ComponentActivity) {
                     )
                     BoxWithConstraints(
                         Modifier.fillMaxWidth()
-                            .background(Panel, RoundedCornerShape(17.dp))
+                            .zoraAdminGlass()
                             .border(1.dp, Color.White.copy(alpha = .10f), RoundedCornerShape(17.dp))
                             .padding(4.dp)
                     ) {
@@ -244,7 +253,7 @@ private fun AdminApp(activity: ComponentActivity) {
 
                     if (page == "users") {
                         Column(
-                            Modifier.fillMaxWidth().background(Panel, RoundedCornerShape(20.dp)).padding(16.dp),
+                            Modifier.fillMaxWidth().zoraAdminGlass().padding(16.dp),
                             verticalArrangement = Arrangement.spacedBy(11.dp)
                         ) {
                             Text("Pencarian pengguna", fontWeight = FontWeight.SemiBold, fontSize = 17.sp)
@@ -305,7 +314,7 @@ private fun AdminApp(activity: ComponentActivity) {
                             }.addOnFailureListener { working = false; message = zoraErrorMessage(it, "Gagal memuat pengguna.") }
                         })
                         managedUser?.let { user ->
-                            Column(Modifier.fillMaxWidth().background(Panel, RoundedCornerShape(20.dp)).padding(17.dp),
+                            Column(Modifier.fillMaxWidth().zoraAdminGlass().padding(17.dp),
                                 verticalArrangement = Arrangement.spacedBy(10.dp)) {
                                 Text("HASIL PENCARIAN", color = Mint, fontSize = 10.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.5.sp)
                                 Text(user.displayName.ifBlank { user.username }, fontSize = 20.sp, fontWeight = FontWeight.Bold)
@@ -334,7 +343,7 @@ private fun AdminApp(activity: ComponentActivity) {
                             }
                         }
                     } else if (page == "info") {
-                        Column(Modifier.fillMaxWidth().background(Panel, RoundedCornerShape(20.dp)).padding(16.dp),
+                        Column(Modifier.fillMaxWidth().zoraAdminGlass().padding(16.dp),
                             verticalArrangement = Arrangement.spacedBy(11.dp)) {
                             Text("INFORMASI UPDATE APK", color = Mint, fontSize = 11.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.4.sp)
                             OutlinedTextField(value = infoTitle, onValueChange = { infoTitle = it.take(80) },
@@ -403,18 +412,17 @@ private fun AdminApp(activity: ComponentActivity) {
                 properties = DialogProperties(usePlatformDefaultWidth = false)
             ) {
                 Column(
-                    Modifier.fillMaxWidth().padding(horizontal = 22.dp)
-                        .background(Brush.verticalGradient(listOf(Panel, Bg)), RoundedCornerShape(26.dp))
-                        .padding(22.dp),
-                    verticalArrangement = Arrangement.spacedBy(12.dp)
+                    Modifier.fillMaxWidth().widthIn(max = 340.dp).padding(horizontal = 22.dp)
+                        .zoraAdminGlass().padding(18.dp),
+                    verticalArrangement = Arrangement.spacedBy(9.dp)
                 ) {
-                    Text("ZORA CHAT • INFORMASI", color = Mint, fontSize = 10.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.6.sp)
-                    Text(infoTitle.ifBlank { "Judul informasi update" }, color = Color.White, fontSize = 21.sp, fontWeight = FontWeight.Bold)
-                    Text("Versi minimum: " + minimumVersionName.ifBlank { "—" }, color = Mint, fontWeight = FontWeight.SemiBold)
-                    Text(updateInfo.ifBlank { "Isi informasi update akan tampil di sini." }, color = Soft, fontSize = 13.sp)
-                    if (chatLockEnabled) Text("Chat dikunci sampai aplikasi diperbarui.", color = Color(0xFFFFB0A8), fontSize = 12.sp)
-                    Button(onClick = { showPreviewPopup = false }, modifier = Modifier.fillMaxWidth(), shape = RoundedCornerShape(14.dp)) {
-                        Text("TUTUP PRATINJAU")
+                    Text("ⓘ  ZORA CHAT • INFORMASI", color = Mint, fontSize = 10.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.2.sp)
+                    Text(infoTitle.ifBlank { "Judul informasi update" }, color = Color.White, fontSize = 18.sp, fontWeight = FontWeight.Bold)
+                    Text("Versi minimum: " + minimumVersionName.ifBlank { "—" }, color = Mint, fontWeight = FontWeight.SemiBold, fontSize = 12.sp)
+                    Text(updateInfo.ifBlank { "Isi informasi update akan tampil di sini." }, color = Soft, fontSize = 12.sp, lineHeight = 17.sp)
+                    if (chatLockEnabled) Text("Chat dikunci sampai aplikasi diperbarui.", color = Color(0xFFFFB0A8), fontSize = 11.sp)
+                    Button(onClick = { showPreviewPopup = false }, modifier = Modifier.fillMaxWidth().height(42.dp), shape = RoundedCornerShape(14.dp)) {
+                        Text("TUTUP PRATINJAU", fontSize = 12.sp)
                     }
                 }
             }
