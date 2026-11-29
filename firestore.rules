@@ -122,6 +122,29 @@ service cloud.firestore {
       allow delete: if isAdmin();
     }
 
+    match /channels/{channelId} {
+      allow read: if signedIn();
+      allow create: if signedIn() && request.resource.data.ownerUid == request.auth.uid;
+      allow update, delete: if isAdmin() || (signedIn() && resource.data.ownerUid == request.auth.uid);
+
+      match /posts/{postId} {
+        allow read: if signedIn();
+        allow create: if signedIn()
+          && request.resource.data.ownerUid == request.auth.uid
+          && get(/databases/$(database)/documents/channels/$(channelId)).data.ownerUid == request.auth.uid;
+        allow update, delete: if isAdmin()
+          || (signedIn() && get(/databases/$(database)/documents/channels/$(channelId)).data.ownerUid == request.auth.uid);
+      }
+    }
+
+    match /channel_follows/{followId} {
+      allow read: if isAdmin() || (signedIn() && resource.data.uid == request.auth.uid);
+      allow create: if signedIn() && request.resource.data.uid == request.auth.uid
+        && request.resource.data.channelId is string;
+      allow delete: if isAdmin() || (signedIn() && resource.data.uid == request.auth.uid);
+      allow update: if false;
+    }
+
     match /statuses/{statusId} {
       allow read: if signedIn();
       allow create: if signedIn()
