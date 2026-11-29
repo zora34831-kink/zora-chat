@@ -274,7 +274,8 @@ private fun ZoraChatApp(activity: ComponentActivity) {
                 selectedChat != null -> ChatScreen(
                     me = profile!!,
                     chat = selectedChat!!,
-                    onBack = { selectedChat = null }
+                    onBack = { selectedChat = null },
+                    onOpenChat = { selectedChat = it }
                 )
                 else -> HomeScreen(
                     me = profile!!,
@@ -595,13 +596,7 @@ private fun HomeScreen(
                     }
                 }
             }
-            "calls" -> Box(Modifier.weight(1f).fillMaxWidth().padding(25.dp), contentAlignment = Alignment.Center) {
-                Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                    Text("PANGGILAN", color = accent, fontWeight = FontWeight.Bold, letterSpacing = 2.sp)
-                    Text("Riwayat panggilan akan tampil di sini.", color = muted)
-                    Text("Panggilan suara & video memerlukan layanan WebRTC dan signaling.", color = muted, fontSize = 12.sp)
-                }
-            }
+            "calls" -> CallHistoryScreen(me = me, isDark = isDark, accent = accent, muted = muted)
             "status" -> Box(Modifier.weight(1f).fillMaxWidth()) {
                 LazyColumn(
                 Modifier.weight(1f).fillMaxWidth(),
@@ -769,6 +764,46 @@ private fun HomeScreen(
     )
 }
 
+
+@Composable
+private fun CallHistoryScreen(me: ZoraUser, isDark: Boolean, accent: Color, muted: Color) {
+    var calls by remember { mutableStateOf<List<com.google.firebase.firestore.DocumentSnapshot>>(emptyList()) }
+    var loading by remember { mutableStateOf(true) }
+    var message by remember { mutableStateOf("") }
+    DisposableEffect(me.uid) {
+        val reg = db.collection("calls").whereArrayContains("participants", me.uid)
+            .orderBy("createdAt", Query.Direction.DESCENDING).limit(50)
+            .addSnapshotListener { snap, error ->
+                if (error != null) { message = error.localizedMessage ?: "Riwayat belum bisa dimuat."; loading = false }
+                else { calls = snap?.documents.orEmpty(); loading = false }
+            }
+        onDispose { reg.remove() }
+    }
+    Column(Modifier.fillMaxSize().padding(horizontal = 18.dp, vertical = 12.dp)) {
+        Text("RIWAYAT PANGGILAN", color = accent, fontWeight = FontWeight.Bold, letterSpacing = 1.5.sp)
+        Spacer(Modifier.height(12.dp))
+        when {
+            loading -> Box(Modifier.fillMaxWidth().weight(1f), contentAlignment = Alignment.Center) { CircularProgressIndicator(color = accent) }
+            message.isNotBlank() -> Text(message, color = muted)
+            calls.isEmpty() -> Box(Modifier.fillMaxWidth().weight(1f), contentAlignment = Alignment.Center) { Text("Belum ada riwayat panggilan.", color = muted) }
+            else -> LazyColumn(verticalArrangement = Arrangement.spacedBy(9.dp)) {
+                items(calls, key = { it.id }) { item ->
+                    val outgoing = item.getString("callerId") == me.uid
+                    val type = if (item.getString("type") == "video") "Video call" else "Panggilan suara"
+                    Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(17.dp)).background(if (isDark) Panel else Color.White).padding(14.dp), verticalAlignment = Alignment.CenterVertically) {
+                        Text(if (item.getString("type") == "video") "▣" else "☎", color = accent, fontSize = 22.sp)
+                        Column(Modifier.weight(1f).padding(start = 12.dp)) {
+                            Text(type, color = if (isDark) White else Color(0xFF14283B), fontWeight = FontWeight.SemiBold)
+                            Text(if (outgoing) "Keluar" else "Masuk", color = muted, fontSize = 11.sp)
+                        }
+                        Text(item.getString("status") ?: "—", color = muted, fontSize = 11.sp)
+                    }
+                }
+            }
+        }
+    }
+}
+
 @Composable
 private fun VerifiedBadge() {
     Canvas(Modifier.size(17.dp)) {
@@ -829,7 +864,7 @@ private fun Avatar(name: String, online: Boolean) {
 }
 
 @Composable
-private fun ChatScreen(me: ZoraUser, chat: ChatPreview, onBack: () -> Unit) {
+private fun ChatScreen(me: ZoraUser, chat: ChatPreview, onBack: () -> Unit, onOpenChat: (ChatPreview) -> Unit) {
     var other by remember { mutableStateOf(chat.other) }
     var messages by remember { mutableStateOf<List<ChatMessage>>(emptyList()) }
     var draft by remember { mutableStateOf("") }
@@ -838,6 +873,13 @@ private fun ChatScreen(me: ZoraUser, chat: ChatPreview, onBack: () -> Unit) {
     var selectedMessage by remember { mutableStateOf<ChatMessage?>(null) }
     var showDeleteDialog by remember { mutableStateOf(false) }
     var deleteError by remember { mutableStateOf("") }
+    var showContacts by remember { mutableStateOf(false) }
+    var showChatMenu by remember { mutableStateOf(false) }
+    var contactSearch by remember { mutableStateOf("") }
+    var contacts by remember { mutableStateOf<List<ZoraUser>>(emptyList()) }
+    var contactsLoading by remember { mutableStateOf(false) }
+    var contactError by remember { mutableStateOf("") }
+    var callNotice by remember { mutableStateOf("") }
     val listState = rememberLazyListState()
 
     LaunchedEffect(chat.id) {
@@ -876,15 +918,43 @@ private fun ChatScreen(me: ZoraUser, chat: ChatPreview, onBack: () -> Unit) {
     }
 
     Column(Modifier.fillMaxSize().background(Brush.verticalGradient(listOf(Color(0xFF102B31), Ink)))) {
-        Row(Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 14.dp), verticalAlignment = Alignment.CenterVertically) {
-            Text("‹", color = Mint, fontSize = 34.sp, modifier = Modifier.clickable { onBack() }.padding(horizontal = 8.dp))
+        Row(Modifier.fillMaxWidth().padding(horizontal = 10.dp, vertical = 12.dp), verticalAlignment = Alignment.CenterVertically) {
+            Text("‹", color = Mint, fontSize = 32.sp, modifier = Modifier.clickable { onBack() }.padding(horizontal = 7.dp))
             Avatar(other?.displayName.orEmpty(), other?.online == true)
-            Column(Modifier.weight(1f).padding(start = 11.dp)) {
+            Column(Modifier.weight(1f).padding(start = 10.dp)) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
-                    Text(other?.displayName?.ifBlank { other?.username ?: "Percakapan" } ?: "Percakapan", color = White, fontWeight = FontWeight.Bold)
+                    Text(other?.displayName?.ifBlank { other?.username ?: "Percakapan" } ?: "Percakapan", color = White, fontWeight = FontWeight.Bold, maxLines = 1)
                     if (other?.verified == true) VerifiedBadge()
                 }
                 Text(if (other?.online == true) "online" else "@${other?.username.orEmpty()}", color = Soft, fontSize = 11.sp)
+            }
+            Text("☎", color = Mint, fontSize = 23.sp, modifier = Modifier.clickable {
+                val peer = other
+                if (peer != null) db.collection("calls").add(mapOf("chatId" to chat.id, "callerId" to me.uid, "receiverId" to peer.uid, "participants" to listOf(me.uid, peer.uid), "type" to "audio", "status" to "ringing", "createdAt" to FieldValue.serverTimestamp()))
+                    .addOnSuccessListener { callNotice = "Permintaan panggilan suara dikirim." }
+                    .addOnFailureListener { callNotice = it.localizedMessage ?: "Panggilan gagal dibuat." }
+                else callNotice = "Data kontak belum tersedia."
+            }.padding(horizontal = 7.dp))
+            Text("▣", color = Mint, fontSize = 21.sp, modifier = Modifier.clickable {
+                val peer = other
+                if (peer != null) db.collection("calls").add(mapOf("chatId" to chat.id, "callerId" to me.uid, "receiverId" to peer.uid, "participants" to listOf(me.uid, peer.uid), "type" to "video", "status" to "ringing", "createdAt" to FieldValue.serverTimestamp()))
+                    .addOnSuccessListener { callNotice = "Permintaan video call dikirim." }
+                    .addOnFailureListener { callNotice = it.localizedMessage ?: "Video call gagal dibuat." }
+                else callNotice = "Data kontak belum tersedia."
+            }.padding(horizontal = 7.dp))
+            Box {
+                Text("⋮", color = White, fontSize = 25.sp, modifier = Modifier.clickable { showChatMenu = true }.padding(horizontal = 7.dp))
+                DropdownMenu(expanded = showChatMenu, onDismissRequest = { showChatMenu = false }) {
+                    DropdownMenuItem(text = { Text("Kontak") }, onClick = {
+                        showChatMenu = false; showContacts = true; contactsLoading = true; contactError = ""
+                        db.collection("users").limit(100).get().addOnSuccessListener { snap ->
+                            contacts = snap.documents.filter { it.id != me.uid }.map { d ->
+                                ZoraUser(d.id, d.getString("username").orEmpty(), d.getString("displayName").orEmpty(), d.getString("photoUrl").orEmpty(), d.getBoolean("verified") == true, d.getBoolean("online") == true, d.getTimestamp("lastSeen"))
+                            }.sortedBy { it.username.lowercase() }
+                            contactsLoading = false
+                        }.addOnFailureListener { contactError = it.localizedMessage ?: "Kontak gagal dimuat."; contactsLoading = false }
+                    })
+                }
             }
         }
         HorizontalDivider(color = Panel2)
@@ -899,6 +969,7 @@ private fun ChatScreen(me: ZoraUser, chat: ChatPreview, onBack: () -> Unit) {
                 }
             }
         }
+        if (callNotice.isNotBlank()) Text(callNotice, color = Mint, fontSize = 11.sp, modifier = Modifier.padding(horizontal = 16.dp).clickable { callNotice = "" })
         if (error.isNotBlank()) Text(error, color = Color(0xFFFFC4A8), fontSize = 11.sp, modifier = Modifier.padding(horizontal = 16.dp))
         if (deleteError.isNotBlank()) Text(deleteError, color = Color(0xFFFFC4A8), fontSize = 11.sp, modifier = Modifier.padding(horizontal = 16.dp))
         Row(Modifier.fillMaxWidth().background(Panel.copy(alpha = .96f)).padding(horizontal = 12.dp, vertical = 10.dp), verticalAlignment = Alignment.Bottom) {
@@ -933,6 +1004,40 @@ private fun ChatScreen(me: ZoraUser, chat: ChatPreview, onBack: () -> Unit) {
             ) { Text(if (sending) "…" else "Kirim") }
         }
     }
+    if (showContacts) AlertDialog(
+        onDismissRequest = { showContacts = false },
+        title = { Text("Kontak", color = White) },
+        text = {
+            Column(Modifier.fillMaxWidth().heightIn(max = 460.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                OutlinedTextField(value = contactSearch, onValueChange = { contactSearch = it }, modifier = Modifier.fillMaxWidth(), singleLine = true, label = { Text("Cari nama atau username") })
+                when {
+                    contactsLoading -> Box(Modifier.fillMaxWidth().padding(20.dp), contentAlignment = Alignment.Center) { CircularProgressIndicator(color = Mint) }
+                    contactError.isNotBlank() -> Text(contactError, color = Color(0xFFFFC4A8))
+                    else -> LazyColumn(verticalArrangement = Arrangement.spacedBy(7.dp)) {
+                        items(contacts.filter { it.username.contains(contactSearch.removePrefix("@"), true) || it.displayName.contains(contactSearch, true) }, key = { it.uid }) { user ->
+                            Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(14.dp)).background(Panel).clickable {
+                                val members = listOf(me.uid, user.uid).sorted()
+                                val id = members.joinToString("_")
+                                val target = ChatPreview(id, members, "", "", null, user)
+                                db.collection("chats").document(id).set(mapOf("memberIds" to members, "updatedAt" to FieldValue.serverTimestamp()), com.google.firebase.firestore.SetOptions.merge())
+                                    .addOnSuccessListener { showContacts = false; onOpenChat(target) }
+                                    .addOnFailureListener { contactError = it.localizedMessage ?: "Tidak bisa membuka chat." }
+                            }.padding(11.dp), verticalAlignment = Alignment.CenterVertically) {
+                                Avatar(user.displayName, user.online)
+                                Column(Modifier.weight(1f).padding(start = 10.dp)) {
+                                    Text(user.displayName.ifBlank { user.username }, color = White, fontWeight = FontWeight.SemiBold)
+                                    Text("@${user.username}", color = Soft, fontSize = 11.sp)
+                                }
+                                if (user.verified) VerifiedBadge()
+                            }
+                        }
+                    }
+                }
+            }
+        },
+        confirmButton = { TextButton(onClick = { showContacts = false }) { Text("Tutup") } },
+        containerColor = Ink
+    )
     if (showDeleteDialog && selectedMessage != null) {
         val target = selectedMessage!!
         val isMine = target.senderId == me.uid
