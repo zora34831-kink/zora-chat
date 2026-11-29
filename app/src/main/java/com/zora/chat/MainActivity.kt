@@ -1248,12 +1248,14 @@ private fun ChatScreen(me: ZoraUser, chat: ChatPreview, isDark: Boolean, onBack:
                             (d.get("deletedFor") as? List<*>)?.filterIsInstance<String>().orEmpty(),
                             (d.get("deliveredTo") as? List<*>)?.filterIsInstance<String>().orEmpty())
                     }.filterNot { me.uid in it.deletedFor }
-                    if (messages.isNotEmpty()) db.collection("chats").document(chat.id).update(FieldPath.of("unreadCounts", me.uid), 0L)
                     if (messages.isNotEmpty()) db.collection("chats").document(chat.id).collection("messages")
                         .whereNotEqualTo("senderId", me.uid).get().addOnSuccessListener { unseen ->
-                            unseen.documents.forEach { d ->
-                                val read = (d.get("readBy") as? List<*>)?.filterIsInstance<String>().orEmpty()
-                                if (!read.contains(me.uid)) d.reference.update("readBy", FieldValue.arrayUnion(me.uid))
+                            db.runBatch { batch ->
+                                unseen.documents.forEach { d ->
+                                    val read = (d.get("readBy") as? List<*>)?.filterIsInstance<String>().orEmpty()
+                                    if (me.uid !in read) batch.update(d.reference, "readBy", FieldValue.arrayUnion(me.uid))
+                                }
+                                batch.update(db.collection("chats").document(chat.id), FieldPath.of("unreadCounts", me.uid), 0L)
                             }
                         }
                 }
