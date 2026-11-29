@@ -3,6 +3,9 @@ package com.zora.chat
 import android.widget.VideoView
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.border
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.*
@@ -82,16 +85,27 @@ internal fun StatusViewerDialog(
                     contentScale = ContentScale.Fit
                 )
             }
-            Row(Modifier.fillMaxWidth().align(Alignment.TopCenter).padding(horizontal = 14.dp, vertical = 20.dp), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+            Row(Modifier.fillMaxWidth().align(Alignment.TopCenter).clip(CircleShape)
+                .background(Brush.horizontalGradient(listOf(Color(0x99314B58), Color(0xBB12232D))))
+                .border(1.dp, Color.White.copy(alpha = .22f), CircleShape)
+                .padding(horizontal = 12.dp, vertical = 12.dp), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
                 statuses.forEachIndexed { i, _ ->
                     Box(Modifier.weight(1f).height(3.dp).background(if (i <= index) Color.White else Color.DarkGray, CircleShape))
                 }
             }
-            Column(Modifier.align(Alignment.TopStart).padding(start = 18.dp, top = 34.dp)) {
+            Column(Modifier.align(Alignment.TopStart).padding(start = 14.dp, top = 58.dp)
+                .clip(RoundedCornerShape(18.dp))
+                .background(Brush.linearGradient(listOf(Color(0xB923414B), Color(0xA9142938))))
+                .border(1.dp, Color.White.copy(alpha = .20f), RoundedCornerShape(18.dp))
+                .padding(horizontal = 13.dp, vertical = 9.dp)) {
                 Text(current.displayName.ifBlank { current.username }, color = Color.White, fontSize = 14.sp)
                 Text("@${current.username}", color = Color.LightGray, fontSize = 10.sp)
             }
-            Text("×", color = Color.White, fontSize = 30.sp, modifier = Modifier.align(Alignment.TopEnd).padding(18.dp).clickable { onClose() })
+            Box(Modifier.align(Alignment.TopEnd).padding(14.dp).size(42.dp).clip(CircleShape)
+                .background(Color(0x99314B58)).border(1.dp, Color.White.copy(alpha = .25f), CircleShape)
+                .clickable { onClose() }, contentAlignment = Alignment.Center) {
+                Text("×", color = Color.White, fontSize = 26.sp)
+            }
             Box(Modifier.fillMaxHeight().padding(top = 70.dp, bottom = 25.dp).align(Alignment.CenterEnd).width(72.dp).clickable { next() })
         }
     }
