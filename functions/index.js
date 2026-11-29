@@ -23,8 +23,7 @@ exports.notifyNewChatMessage = onDocumentCreated("chats/{chatId}/messages/{messa
   const recipients = members.filter((uid) => uid !== message.senderId);
   const body = String(message.text || "Pesan baru").slice(0, 180);
   await sendToUsers(recipients, {
-    notification: { title: "Pesan baru di ZORA CHAT", body },
-    data: { type: "chat", chatId: event.params.chatId, title: "Pesan baru", body }
+    data: { type: "chat", chatId: event.params.chatId, messageId: event.params.messageId, title: "Pesan baru", body }
   });
 });
 
