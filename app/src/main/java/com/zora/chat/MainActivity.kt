@@ -6,6 +6,7 @@ import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
@@ -21,6 +22,10 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.graphics.StrokeJoin
+import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardCapitalization
@@ -420,6 +425,25 @@ private fun HomeScreen(
     }
 }
 
+
+@Composable
+private fun VerifiedBadge() {
+    Canvas(Modifier.size(17.dp)) {
+        val d = size.minDimension
+        drawCircle(color = Color(0xFF2589F5), radius = d / 2f)
+        val tick = Path().apply {
+            moveTo(d * 0.25f, d * 0.52f)
+            lineTo(d * 0.43f, d * 0.69f)
+            lineTo(d * 0.76f, d * 0.33f)
+        }
+        drawPath(
+            path = tick,
+            color = Color.White,
+            style = Stroke(width = d * 0.12f, cap = StrokeCap.Round, join = StrokeJoin.Round)
+        )
+    }
+}
+
 @Composable
 private fun UserRow(user: ZoraUser, onClick: () -> Unit) {
     Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(18.dp)).background(Panel).clickable { onClick() }.padding(14.dp), verticalAlignment = Alignment.CenterVertically) {
@@ -427,7 +451,7 @@ private fun UserRow(user: ZoraUser, onClick: () -> Unit) {
         Column(Modifier.weight(1f).padding(start = 12.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Text(user.displayName.ifBlank { user.username }, color = White, fontWeight = FontWeight.SemiBold)
-                if (user.verified) Text(" ✓", color = Mint, fontSize = 12.sp)
+                if (user.verified) VerifiedBadge()
             }
             Text("@${user.username}", color = Soft, fontSize = 12.sp)
         }
@@ -443,7 +467,7 @@ private fun ChatRow(chat: ChatPreview, myUid: String, onClick: () -> Unit) {
         Column(Modifier.weight(1f).padding(start = 12.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Text(user.displayName.ifBlank { user.username }, color = White, fontWeight = FontWeight.SemiBold)
-                if (user.verified) Text(" ✓", color = Mint)
+                if (user.verified) VerifiedBadge()
             }
             Text(if (chat.lastMessage.isBlank()) "Mulai percakapan" else chat.lastMessage, color = Soft, fontSize = 12.sp, maxLines = 1)
         }
@@ -511,7 +535,7 @@ private fun ChatScreen(me: ZoraUser, chat: ChatPreview, onBack: () -> Unit) {
             Column(Modifier.weight(1f).padding(start = 11.dp)) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Text(other?.displayName?.ifBlank { other?.username ?: "Percakapan" } ?: "Percakapan", color = White, fontWeight = FontWeight.Bold)
-                    if (other?.verified == true) Text(" ✓", color = Mint)
+                    if (other?.verified == true) VerifiedBadge()
                 }
                 Text(if (other?.online == true) "online" else "@${other?.username.orEmpty()}", color = Soft, fontSize = 11.sp)
             }
