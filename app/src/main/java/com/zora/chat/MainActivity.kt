@@ -125,6 +125,10 @@ private fun ZoraChatApp(activity: ComponentActivity) {
     var updateConfig by remember { mutableStateOf<AppUpdateConfig?>(null) }
     var updateConfigChecked by remember { mutableStateOf(false) }
     var updatePopupDismissed by remember { mutableStateOf(false) }
+    var incomingCallId by remember { mutableStateOf<String?>(null) }
+    var incomingCallType by remember { mutableStateOf("audio") }
+    var incomingCallerName by remember { mutableStateOf("") }
+    var incomingCallerUid by remember { mutableStateOf("") }
     val currentVersionCode = remember {
         try {
             val packageInfo = activity.packageManager.getPackageInfo(activity.packageName, 0)
@@ -216,6 +220,30 @@ private fun ZoraChatApp(activity: ComponentActivity) {
                 updateConfigChecked = true
             }
             onDispose { registration.remove() }
+        }
+    }
+
+    DisposableEffect(signedUser?.uid) {
+        val uid = signedUser?.uid
+        if (uid == null) {
+            incomingCallId = null
+            onDispose { }
+        } else {
+            val reg = db.collection("calls").whereEqualTo("receiverId", uid).limit(10)
+                .addSnapshotListener { snap, error ->
+                    if (error == null) {
+                        val invite = snap?.documents?.firstOrNull { it.getString("status") == "ringing" }
+                        if (invite != null && incomingCallId != invite.id) {
+                            incomingCallId = invite.id
+                            incomingCallType = invite.getString("type") ?: "audio"
+                            incomingCallerUid = invite.getString("callerId").orEmpty()
+                            db.collection("users").document(incomingCallerUid).get().addOnSuccessListener { caller ->
+                                incomingCallerName = caller.getString("displayName").orEmpty().ifBlank { caller.getString("username").orEmpty() }
+                            }
+                        } else if (invite == null) incomingCallId = null
+                    }
+                }
+            onDispose { reg.remove() }
         }
     }
 
@@ -318,6 +346,35 @@ private fun ZoraChatApp(activity: ComponentActivity) {
                         signedUser = null
                         profile = null
                         selectedChat = null
+                    }
+                )
+            }
+            if (incomingCallId != null) {
+                AlertDialog(
+                    onDismissRequest = {
+                        val id = incomingCallId
+                        if (id != null) db.collection("calls").document(id).update("status", "rejected")
+                        incomingCallId = null
+                    },
+                    title = { Text(if (incomingCallType == "video") "Video call masuk" else "Panggilan suara masuk") },
+                    text = { Text("Panggilan dari ${incomingCallerName.ifBlank { "pengguna ZORA" }}") },
+                    confirmButton = {
+                        TextButton(onClick = {
+                            val id = incomingCallId
+                            if (id != null) db.collection("calls").document(id).update(mapOf(
+                                "status" to "accepted", "acceptedBy" to signedUser?.uid, "acceptedAt" to FieldValue.serverTimestamp()
+                            )).addOnSuccessListener { notice = "Panggilan diterima. Koneksi audio/video belum tersedia pada build ini." }
+                                .addOnFailureListener { notice = it.localizedMessage ?: "Gagal menerima panggilan." }
+                            incomingCallId = null
+                        }) { Text("TERIMA") }
+                    },
+                    dismissButton = {
+                        TextButton(onClick = {
+                            val id = incomingCallId
+                            if (id != null) db.collection("calls").document(id).update("status", "rejected")
+                                .addOnSuccessListener { notice = "Panggilan ditolak." }
+                            incomingCallId = null
+                        }) { Text("TOLAK") }
                     }
                 )
             }
