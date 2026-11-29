@@ -6,11 +6,11 @@ plugins {
 }
 
 android {
-    namespace = "com.zora.admin"
+    namespace = "com.zora.adminchat"
     compileSdk = 36
 
     defaultConfig {
-        applicationId = "com.zora.admin"
+        applicationId = "com.zora.adminchat"
         minSdk = 24
         targetSdk = 35
         versionCode = 1
