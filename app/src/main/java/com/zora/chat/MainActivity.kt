@@ -83,7 +83,8 @@ data class ChatMessage(
     val text: String,
     val senderId: String,
     val createdAt: Timestamp?,
-    val readBy: List<String>
+    val readBy: List<String>,
+    val deletedFor: List<String> = emptyList()
 )
 
 private data class AppUpdateConfig(
@@ -100,6 +101,38 @@ class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         setContent { ZoraChatApp(this) }
+    }
+    if (showDeleteDialog && selectedMessage != null) {
+        val target = selectedMessage!!
+        val isMine = target.senderId == me.uid
+        AlertDialog(
+            onDismissRequest = { showDeleteDialog = false; selectedMessage = null },
+            title = { Text("Hapus pesan?", color = MaterialTheme.colorScheme.onSurface) },
+            text = {
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Text(target.text, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 3)
+                    Text("Pilih cara menghapus pesan ini.", color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = 12.sp)
+                }
+            },
+            confirmButton = {
+                Column(horizontalAlignment = Alignment.End) {
+                    TextButton(onClick = {
+                        db.collection("chats").document(chat.id).collection("messages").document(target.id)
+                            .update("deletedFor", FieldValue.arrayUnion(me.uid))
+                            .addOnSuccessListener { showDeleteDialog = false; selectedMessage = null; deleteError = "" }
+                            .addOnFailureListener { deleteError = it.localizedMessage ?: "Gagal menghapus pesan."; showDeleteDialog = false; selectedMessage = null }
+                    }) { Text("Hapus untuk saya") }
+                    if (isMine) TextButton(onClick = {
+                        db.collection("chats").document(chat.id).collection("messages").document(target.id)
+                            .delete()
+                            .addOnSuccessListener { showDeleteDialog = false; selectedMessage = null; deleteError = "" }
+                            .addOnFailureListener { deleteError = it.localizedMessage ?: "Gagal menghapus untuk semua."; showDeleteDialog = false; selectedMessage = null }
+                    }) { Text("Hapus untuk semua", color = MaterialTheme.colorScheme.error) }
+                    TextButton(onClick = { showDeleteDialog = false; selectedMessage = null }) { Text("Batal") }
+                }
+            },
+            containerColor = MaterialTheme.colorScheme.surface
+        )
     }
 }
 
@@ -833,6 +866,9 @@ private fun ChatScreen(me: ZoraUser, chat: ChatPreview, onBack: () -> Unit) {
     var draft by remember { mutableStateOf("") }
     var error by remember { mutableStateOf("") }
     var sending by remember { mutableStateOf(false) }
+    var selectedMessage by remember { mutableStateOf<ChatMessage?>(null) }
+    var showDeleteDialog by remember { mutableStateOf(false) }
+    var deleteError by remember { mutableStateOf("") }
     val listState = rememberLazyListState()
 
     LaunchedEffect(chat.id) {
@@ -852,8 +888,9 @@ private fun ChatScreen(me: ZoraUser, chat: ChatPreview, onBack: () -> Unit) {
                 else {
                     messages = snap?.documents.orEmpty().map { d ->
                         ChatMessage(d.id, d.getString("text").orEmpty(), d.getString("senderId").orEmpty(),
-                            d.getTimestamp("createdAt"), (d.get("readBy") as? List<*>)?.filterIsInstance<String>().orEmpty())
-                    }
+                            d.getTimestamp("createdAt"), (d.get("readBy") as? List<*>)?.filterIsInstance<String>().orEmpty(),
+                            (d.get("deletedFor") as? List<*>)?.filterIsInstance<String>().orEmpty())
+                    }.filterNot { me.uid in it.deletedFor }
                     if (messages.isNotEmpty()) db.collection("chats").document(chat.id).collection("messages")
                         .whereNotEqualTo("senderId", me.uid).get().addOnSuccessListener { unseen ->
                             unseen.documents.forEach { d ->
@@ -886,7 +923,7 @@ private fun ChatScreen(me: ZoraUser, chat: ChatPreview, onBack: () -> Unit) {
             items(messages, key = { it.id }) { msg ->
                 val mine = msg.senderId == me.uid
                 Row(Modifier.fillMaxWidth(), horizontalArrangement = if (mine) Arrangement.End else Arrangement.Start) {
-                    Column(Modifier.widthIn(max = 300.dp).clip(RoundedCornerShape(18.dp)).background(if (mine) Color(0xFF24564F) else Panel).padding(horizontal = 14.dp, vertical = 10.dp)) {
+                    Column(Modifier.widthIn(max = 300.dp).clip(RoundedCornerShape(18.dp)).background(if (mine) Color(0xFF24564F) else Panel).pointerInput(msg.id) { detectTapGestures(onLongPress = { selectedMessage = msg; showDeleteDialog = true }) }.padding(horizontal = 14.dp, vertical = 10.dp)) {
                         Text(msg.text, color = White, fontSize = 14.sp)
                         if (mine) Text(if (msg.readBy.any { it != me.uid }) "✓✓" else "✓", color = if (msg.readBy.any { it != me.uid }) Mint else Soft, fontSize = 10.sp, modifier = Modifier.align(Alignment.End).padding(top = 4.dp))
                     }
@@ -894,6 +931,7 @@ private fun ChatScreen(me: ZoraUser, chat: ChatPreview, onBack: () -> Unit) {
             }
         }
         if (error.isNotBlank()) Text(error, color = Color(0xFFFFC4A8), fontSize = 11.sp, modifier = Modifier.padding(horizontal = 16.dp))
+        if (deleteError.isNotBlank()) Text(deleteError, color = Color(0xFFFFC4A8), fontSize = 11.sp, modifier = Modifier.padding(horizontal = 16.dp))
         Row(Modifier.fillMaxWidth().background(Panel.copy(alpha = .96f)).padding(horizontal = 12.dp, vertical = 10.dp), verticalAlignment = Alignment.Bottom) {
             OutlinedTextField(
                 value = draft, onValueChange = { draft = it.take(4000) }, modifier = Modifier.weight(1f),
