@@ -6,6 +6,8 @@ import android.app.PendingIntent
 import android.content.Context
 import android.content.Intent
 import android.os.Build
+import android.media.AudioAttributes
+import android.media.RingtoneManager
 import androidx.core.app.NotificationCompat
 import com.google.firebase.auth.FirebaseAuth
 import com.google.firebase.firestore.FirebaseFirestore
@@ -35,9 +37,22 @@ class ZoraMessagingService : FirebaseMessagingService() {
         val title = message.notification?.title ?: message.data["title"] ?: "ZORA CHAT"
         val body = message.notification?.body ?: message.data["body"] ?: "Ada pembaruan baru."
         val manager = getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
-        val channelId = "zora_messages"
+        val isIncomingCall = message.data["type"] == "call" || !message.data["callId"].isNullOrBlank()
+        val channelId = if (isIncomingCall) "zora_incoming_calls_v2" else "zora_messages_v2"
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
-            manager.createNotificationChannel(NotificationChannel(channelId, "Pesan dan panggilan", NotificationManager.IMPORTANCE_HIGH))
+            val importance = if (isIncomingCall) NotificationManager.IMPORTANCE_HIGH else NotificationManager.IMPORTANCE_DEFAULT
+            val channel = NotificationChannel(channelId, if (isIncomingCall) "Panggilan masuk" else "Pesan ZORA CHAT", importance)
+            if (isIncomingCall) {
+                channel.description = "Peringatan panggilan suara dan video masuk"
+                channel.enableVibration(true)
+                channel.vibrationPattern = longArrayOf(0, 450, 250, 450, 250, 700)
+                channel.setSound(
+                    RingtoneManager.getDefaultUri(RingtoneManager.TYPE_RINGTONE),
+                    AudioAttributes.Builder().setUsage(AudioAttributes.USAGE_NOTIFICATION_RINGTONE)
+                        .setContentType(AudioAttributes.CONTENT_TYPE_SONIFICATION).build()
+                )
+            }
+            manager.createNotificationChannel(channel)
         }
         val intent = Intent(this, MainActivity::class.java).apply {
             flags = Intent.FLAG_ACTIVITY_CLEAR_TOP or Intent.FLAG_ACTIVITY_SINGLE_TOP
@@ -52,8 +67,11 @@ class ZoraMessagingService : FirebaseMessagingService() {
             .setContentText(body)
             .setStyle(NotificationCompat.BigTextStyle().bigText(body))
             .setContentIntent(pending)
-            .setAutoCancel(true)
-            .setPriority(NotificationCompat.PRIORITY_HIGH)
+            .setAutoCancel(!isIncomingCall)
+            .setOngoing(isIncomingCall)
+            .setCategory(if (isIncomingCall) NotificationCompat.CATEGORY_CALL else NotificationCompat.CATEGORY_MESSAGE)
+            .setTimeoutAfter(if (isIncomingCall) 60_000L else 0L)
+            .setPriority(if (isIncomingCall) NotificationCompat.PRIORITY_MAX else NotificationCompat.PRIORITY_DEFAULT)
             .build()
         manager.notify((System.currentTimeMillis() % Int.MAX_VALUE).toInt(), notification)
     }
