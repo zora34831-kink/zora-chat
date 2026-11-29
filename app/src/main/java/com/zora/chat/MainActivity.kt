@@ -393,10 +393,6 @@ private fun ZoraChatApp(activity: ComponentActivity) {
                     onUpdate = { openUpdateLink(activity, updateConfig?.updateLink.orEmpty()) }
                 )
                 !profileChecked -> LoadingScreen()
-                profile?.restoredNotice == true -> AccountRestoredScreen(
-                    isDark = isDark,
-                    onContinue = { db.collection("users").document(profile!!.uid).update("restoredNotice", false) }
-                )
                 profile != null && (profile!!.accountStatus == "blocked" || profile!!.accountStatus == "suspended") -> AccountStatusScreen(
                     me = profile!!,
                     isDark = isDark,
@@ -409,6 +405,10 @@ private fun ZoraChatApp(activity: ComponentActivity) {
                             .addOnFailureListener { notice = zoraErrorMessage(it, "Banding gagal dikirim.") }
                     },
                     notice = notice
+                )
+                profile?.restoredNotice == true -> AccountRestoredScreen(
+                    isDark = isDark,
+                    onContinue = { db.collection("users").document(profile!!.uid).update("restoredNotice", false) }
                 )
                 profile == null || profile?.username.isNullOrBlank() -> UsernameScreen(
                     suggestedName = signedUser?.displayName.orEmpty(),
