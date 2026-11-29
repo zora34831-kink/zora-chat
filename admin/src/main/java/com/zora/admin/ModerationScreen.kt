@@ -1,12 +1,15 @@
 package com.zora.adminchat
 
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
@@ -23,6 +26,13 @@ private val ModBg = Color(0xFF07131B)
 private val ModPanel = Color(0xFF132A35)
 private val ModMint = Color(0xFF7CE6D2)
 private val ModSoft = Color(0xFFB3C8CA)
+
+private fun Modifier.zoraModerationGlass(): Modifier {
+    val shape = RoundedCornerShape(20.dp)
+    return this.clip(shape)
+        .background(Brush.linearGradient(listOf(Color(0xD923414B), Color(0xB9142938), Color(0xD91D3A45))))
+        .border(1.dp, Brush.linearGradient(listOf(Color.White.copy(alpha = .30f), ModMint.copy(alpha = .20f), Color.White.copy(alpha = .07f))), shape)
+}
 private val modDb get() = FirebaseFirestore.getInstance()
 
 @Composable
@@ -62,7 +72,7 @@ internal fun ModerationScreen(adminUid: String, onMessage: (String) -> Unit) {
     }
 
     Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-        Column(Modifier.fillMaxWidth().background(ModPanel, RoundedCornerShape(20.dp)).padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+        Column(Modifier.fillMaxWidth().zoraModerationGlass().padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
             Text("PENCARIAN & TINDAKAN AKUN", color = ModMint, fontWeight = FontWeight.Bold, fontSize = 11.sp, letterSpacing = 1.sp)
             OutlinedTextField(username, { username = it.lowercase().filter { c -> c.isLetterOrDigit() || c == '_' }.take(20) },
                 modifier = Modifier.fillMaxWidth(), singleLine = true, label = { Text("Username pengguna") }, leadingIcon = { Text("@") })
@@ -142,7 +152,7 @@ internal fun ModerationScreen(adminUid: String, onMessage: (String) -> Unit) {
             Text("PENGAJUAN BANDING", color = ModMint, fontWeight = FontWeight.Bold, fontSize = 11.sp, letterSpacing = 1.sp)
             if (appeals.isEmpty()) Text("Tidak ada banding yang menunggu.", color = ModSoft, fontSize = 12.sp)
             appeals.forEach { appeal ->
-                Column(Modifier.fillMaxWidth().background(ModBg, RoundedCornerShape(14.dp)).padding(12.dp), verticalArrangement = Arrangement.spacedBy(7.dp)) {
+                Column(Modifier.fillMaxWidth().zoraModerationGlass().padding(12.dp), verticalArrangement = Arrangement.spacedBy(7.dp)) {
                     Text("@${appeal.getString("username").orEmpty()}", fontWeight = FontWeight.Bold)
                     Text(appeal.getString("message").orEmpty(), color = ModSoft, fontSize = 12.sp)
                     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -193,7 +203,7 @@ internal fun ModerationScreen(adminUid: String, onMessage: (String) -> Unit) {
                 }
             }, modifier = Modifier.fillMaxWidth()) { Text("TAMBAH ATURAN") }
             violations.forEach { item ->
-                Row(Modifier.fillMaxWidth().background(ModBg, RoundedCornerShape(12.dp)).padding(10.dp), verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
+                Row(Modifier.fillMaxWidth().zoraModerationGlass().padding(10.dp), verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
                     Column(Modifier.weight(1f)) {
                         Text(item.getString("name").orEmpty(), fontWeight = FontWeight.SemiBold)
                         Text("${item.getString("severity").orEmpty()} • ${item.getString("action").orEmpty()}", color = ModSoft, fontSize = 11.sp)
