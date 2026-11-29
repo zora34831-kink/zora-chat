@@ -1029,6 +1029,26 @@ private fun HomeScreen(
             }
         }
     }
+    if (showProfileInfo) Dialog(
+        onDismissRequest = { showProfileInfo = false },
+        properties = DialogProperties(usePlatformDefaultWidth = false)
+    ) {
+        Column(
+            Modifier.fillMaxWidth().padding(horizontal = 22.dp)
+                .clip(RoundedCornerShape(28.dp))
+                .background(Brush.verticalGradient(listOf(card, bg)))
+                .border(1.dp, accent.copy(alpha = .35f), RoundedCornerShape(28.dp))
+                .padding(22.dp),
+            verticalArrangement = Arrangement.spacedBy(14.dp)
+        ) {
+            Text("ZORA CHAT", color = accent, fontSize = 10.sp, fontWeight = FontWeight.Bold, letterSpacing = 2.sp)
+            Text(profileInfoTitle, color = main, fontSize = 21.sp, fontWeight = FontWeight.Bold)
+            Text(profileInfoBody, color = muted, fontSize = 14.sp)
+            Button(onClick = { showProfileInfo = false }, modifier = Modifier.fillMaxWidth(), shape = RoundedCornerShape(15.dp)) {
+                Text("MENGERTI")
+            }
+        }
+    }
     if (showPrivacySettings) AlertDialog(
         onDismissRequest = { showPrivacySettings = false },
         title = { Text("Privasi & keamanan") },
