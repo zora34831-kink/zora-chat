@@ -22,7 +22,7 @@ android {
             storeFile = rootProject.file("zora-chat-release.jks")
             storePassword = System.getenv("ZORA_STORE_PASSWORD") ?: ""
             keyAlias = System.getenv("ZORA_KEY_ALIAS") ?: "zora-chat"
-            keyPassword = System.getenv("ZORA_KEY_PASSWORD") ?: ""
+            keyPassword = System.getenv("ZORA_STORE_PASSWORD") ?: ""
         }
     }
 
