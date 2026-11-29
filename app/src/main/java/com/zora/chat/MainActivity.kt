@@ -592,8 +592,7 @@ private fun SignInScreen(message: String, canStart: Boolean, onSignIn: () -> Uni
             Text("Terhubung lebih dekat.\nBerbagi cerita setiap hari.", color = Soft, fontSize = 16.sp, lineHeight = 23.sp)
         }
         Column(
-            Modifier.fillMaxWidth().clip(RoundedCornerShape(30.dp))
-                .background(Color(0xF0183039)).padding(22.dp),
+            Modifier.fillMaxWidth().zoraGlassSurface(true).padding(22.dp),
             verticalArrangement = Arrangement.spacedBy(15.dp)
         ) {
             Text("Selamat datang", color = White, fontSize = 23.sp, fontWeight = FontWeight.Bold)
@@ -631,20 +630,23 @@ private fun UsernameScreen(suggestedName: String, message: String, onCreate: (St
         Spacer(Modifier.height(8.dp))
         Text("Username dipakai orang lain untuk menemukan dan menghubungi kamu.", color = Soft)
         Spacer(Modifier.height(24.dp))
-        OutlinedTextField(value = displayName, onValueChange = { displayName = it.take(32) }, label = { Text("Nama tampilan") }, singleLine = true, modifier = Modifier.fillMaxWidth())
-        Spacer(Modifier.height(12.dp))
-        OutlinedTextField(
-            value = username, onValueChange = { username = it.lowercase().filter { c -> c.isLetterOrDigit() || c == '_' }.take(20) },
-            label = { Text("Username") }, leadingIcon = { Text("@", color = Mint) }, singleLine = true, modifier = Modifier.fillMaxWidth()
-        )
-        Text("3–20 karakter • huruf, angka, garis bawah", color = Soft, fontSize = 11.sp, modifier = Modifier.padding(top = 6.dp))
-        Spacer(Modifier.height(18.dp))
-        Button(
-            onClick = { if (username.length >= 3) onCreate(username, displayName) },
-            enabled = username.length >= 3,
-            modifier = Modifier.fillMaxWidth().height(52.dp), shape = RoundedCornerShape(17.dp)
-        ) { Text("Buat identitas") }
-        if (message.isNotBlank()) Text(message, color = Color(0xFFFFC4A8), fontSize = 12.sp, modifier = Modifier.padding(top = 12.dp))
+        Column(
+            Modifier.fillMaxWidth().zoraGlassSurface(true).padding(18.dp),
+            verticalArrangement = Arrangement.spacedBy(10.dp)
+        ) {
+            OutlinedTextField(value = displayName, onValueChange = { displayName = it.take(32) }, label = { Text("Nama tampilan") }, singleLine = true, modifier = Modifier.fillMaxWidth())
+            OutlinedTextField(
+                value = username, onValueChange = { username = it.lowercase().filter { c -> c.isLetterOrDigit() || c == '_' }.take(20) },
+                label = { Text("Username") }, leadingIcon = { Text("@", color = Mint) }, singleLine = true, modifier = Modifier.fillMaxWidth()
+            )
+            Text("3–20 karakter • huruf, angka, garis bawah", color = Soft, fontSize = 11.sp)
+            Button(
+                onClick = { if (username.length >= 3) onCreate(username, displayName) },
+                enabled = username.length >= 3,
+                modifier = Modifier.fillMaxWidth().height(52.dp), shape = RoundedCornerShape(17.dp)
+            ) { Text("Buat identitas") }
+            if (message.isNotBlank()) Text(message, color = Color(0xFFFFC4A8), fontSize = 12.sp)
+        }
     }
 }
 
