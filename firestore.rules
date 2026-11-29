@@ -142,8 +142,41 @@ service cloud.firestore {
       allow read: if signedIn() && request.auth.uid in resource.data.participants;
       allow update: if signedIn()
         && request.auth.uid in resource.data.participants
-        && request.resource.data.participants == resource.data.participants;
+        && request.resource.data.participants == resource.data.participants
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly([
+          'status', 'acceptedBy', 'acceptedAt', 'offerSdp', 'answerSdp', 'mediaStartedAt', 'endedAt'
+        ])
+        && (
+          !request.resource.data.diff(resource.data).affectedKeys().hasAny(['offerSdp'])
+          || request.auth.uid == resource.data.callerId
+        )
+        && (
+          !request.resource.data.diff(resource.data).affectedKeys().hasAny(['answerSdp'])
+          || request.auth.uid == resource.data.receiverId
+        );
       allow delete: if isAdmin();
+
+      match /callerCandidates/{candidateId} {
+        allow read: if signedIn()
+          && request.auth.uid in get(/databases/$(database)/documents/calls/$(callId)).data.participants;
+        allow create: if signedIn()
+          && request.auth.uid == get(/databases/$(database)/documents/calls/$(callId)).data.callerId
+          && request.resource.data.fromUid == request.auth.uid
+          && request.resource.data.candidate is string
+          && request.resource.data.sdpMid is string;
+        allow update, delete: if false;
+      }
+
+      match /receiverCandidates/{candidateId} {
+        allow read: if signedIn()
+          && request.auth.uid in get(/databases/$(database)/documents/calls/$(callId)).data.participants;
+        allow create: if signedIn()
+          && request.auth.uid == get(/databases/$(database)/documents/calls/$(callId)).data.receiverId
+          && request.resource.data.fromUid == request.auth.uid
+          && request.resource.data.candidate is string
+          && request.resource.data.sdpMid is string;
+        allow update, delete: if false;
+      }
     }
 
     match /channels/{channelId} {
