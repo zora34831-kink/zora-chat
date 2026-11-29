@@ -20,6 +20,15 @@ class ZoraMessagingService : FirebaseMessagingService() {
     }
 
     override fun onMessageReceived(message: RemoteMessage) {
+        val chatId = message.data["chatId"]
+        val messageId = message.data["messageId"]
+        FirebaseAuth.getInstance().currentUser?.uid?.let { uid ->
+            if (!chatId.isNullOrBlank() && !messageId.isNullOrBlank()) {
+                FirebaseFirestore.getInstance().collection("chats").document(chatId)
+                    .collection("messages").document(messageId)
+                    .update("deliveredTo", com.google.firebase.firestore.FieldValue.arrayUnion(uid))
+            }
+        }
         val title = message.notification?.title ?: message.data["title"] ?: "ZORA CHAT"
         val body = message.notification?.body ?: message.data["body"] ?: "Ada pembaruan baru."
         val manager = getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
