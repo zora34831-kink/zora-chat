@@ -17,6 +17,22 @@ android {
         versionName = "1.0.0"
     }
 
+    signingConfigs {
+        create("zoraUpload") {
+            storeFile = rootProject.file("zora-upload.jks")
+            storePassword = System.getenv("ZORA_STORE_PASSWORD") ?: ""
+            keyAlias = System.getenv("ZORA_KEY_ALIAS") ?: "zora-upload"
+            keyPassword = System.getenv("ZORA_KEY_PASSWORD") ?: ""
+        }
+    }
+
+    buildTypes {
+        getByName("release") {
+            signingConfig = signingConfigs.getByName("zoraUpload")
+            isMinifyEnabled = false
+        }
+    }
+
     buildFeatures { compose = true }
     compileOptions {
         sourceCompatibility = JavaVersion.VERSION_17
