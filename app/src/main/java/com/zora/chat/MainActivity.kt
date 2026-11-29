@@ -93,7 +93,8 @@ data class ChatPreview(
     val updatedAt: Timestamp?,
     val other: ZoraUser?,
     val title: String = "",
-    val isGroup: Boolean = false
+    val isGroup: Boolean = false,
+    val admins: List<String> = emptyList()
 )
 
 data class ChatMessage(
@@ -724,7 +725,7 @@ private fun HomeScreen(
                                     val u = map[otherId]
                                     ChatPreview(d.id, members, d.getString("lastMessage").orEmpty(), d.getString("lastSenderId").orEmpty(),
                                         d.getTimestamp("updatedAt"), if (u != null && u.exists()) parseZoraUser(u) else null,
-                                        d.getString("title").orEmpty(), d.getBoolean("isGroup") == true)
+                                        d.getString("title").orEmpty(), d.getBoolean("isGroup") == true, (d.get("admins") as? List<*>)?.filterIsInstance<String>().orEmpty())
                                 }
                                 loading = false
                             }.addOnFailureListener { loading = false }
@@ -1033,7 +1034,7 @@ private fun HomeScreen(
                                 groupCreating = false; profileMessage = "Ada username yang tidak ditemukan."
                             } else {
                                 val ref = db.collection("chats").document()
-                                val preview = ChatPreview(ref.id, ids, "", "", null, null, groupName.trim(), true)
+                                val preview = ChatPreview(ref.id, ids, "", "", null, null, groupName.trim(), true, listOf(me.uid))
                                 ref.set(mapOf("memberIds" to ids, "isGroup" to true, "title" to groupName.trim(),
                                     "admins" to listOf(me.uid), "createdBy" to me.uid, "createdAt" to FieldValue.serverTimestamp(),
                                     "updatedAt" to FieldValue.serverTimestamp()))
@@ -1169,6 +1170,7 @@ private fun ChatScreen(me: ZoraUser, chat: ChatPreview, onBack: () -> Unit, onOp
     var deleteError by remember { mutableStateOf("") }
     var showContacts by remember { mutableStateOf(false) }
     var showChatMenu by remember { mutableStateOf(false) }
+    var showGroupMembers by remember { mutableStateOf(false) }
     var contactSearch by remember { mutableStateOf("") }
     var contacts by remember { mutableStateOf<List<ZoraUser>>(emptyList()) }
     var contactsLoading by remember { mutableStateOf(false) }
@@ -1238,6 +1240,10 @@ private fun ChatScreen(me: ZoraUser, chat: ChatPreview, onBack: () -> Unit, onOp
             Box {
                 Text("⋮", color = White, fontSize = 25.sp, modifier = Modifier.clickable { showChatMenu = true }.padding(horizontal = 7.dp))
                 DropdownMenu(expanded = showChatMenu, onDismissRequest = { showChatMenu = false }) {
+                    if (chat.isGroup) DropdownMenuItem(text = { Text("Anggota grup") }, onClick = {
+                        showChatMenu = false
+                        showGroupMembers = true
+                    })
                     DropdownMenuItem(text = { Text("Kontak") }, onClick = {
                         showChatMenu = false; showContacts = true; contactsLoading = true; contactError = ""
                         db.collection("users").limit(100).get().addOnSuccessListener { snap ->
@@ -1297,6 +1303,13 @@ private fun ChatScreen(me: ZoraUser, chat: ChatPreview, onBack: () -> Unit, onOp
             ) { Text(if (sending) "…" else "Kirim") }
         }
     }
+    if (showGroupMembers) GroupMembersDialog(
+        chatId = chat.id,
+        memberIds = chat.memberIds,
+        admins = chat.admins,
+        currentUid = me.uid,
+        onClose = { showGroupMembers = false }
+    )
     if (showContacts) AlertDialog(
         onDismissRequest = { showContacts = false },
         title = { Text("Kontak", color = White) },
