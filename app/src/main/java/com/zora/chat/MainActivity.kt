@@ -1197,6 +1197,11 @@ private fun Avatar(name: String, online: Boolean, photoUrl: String = "") {
 @Composable
 private fun ChatScreen(me: ZoraUser, chat: ChatPreview, isDark: Boolean, onBack: () -> Unit, onOpenChat: (ChatPreview) -> Unit) {
     val callContext = LocalContext.current
+    val chatText = if (isDark) White else Color(0xFF14283B)
+    val chatMuted = if (isDark) Soft else Color(0xFF627789)
+    val chatAccent = if (isDark) Mint else Color(0xFF167F91)
+    val chatPanel = if (isDark) Panel else Color(0xFFFFFFFF)
+    val chatBg = if (isDark) Ink else Color(0xFFF3F7FA)
     var other by remember { mutableStateOf(chat.other) }
     var currentMemberIds by remember(chat.id) { mutableStateOf(chat.memberIds) }
     var messages by remember { mutableStateOf<List<ChatMessage>>(emptyList()) }
@@ -1265,16 +1270,16 @@ private fun ChatScreen(me: ZoraUser, chat: ChatPreview, isDark: Boolean, onBack:
         if (messages.isNotEmpty()) listState.animateScrollToItem(messages.lastIndex)
     }
 
-    Column(Modifier.fillMaxSize().background(Brush.verticalGradient(listOf(Color(0xFF102B31), Ink)))) {
+    Column(Modifier.fillMaxSize().background(Brush.verticalGradient(listOf(if (isDark) Color(0xFF102B31) else Color(0xFFEAF2F6), chatBg)))) {
         Row(Modifier.fillMaxWidth().padding(horizontal = 10.dp, vertical = 12.dp), verticalAlignment = Alignment.CenterVertically) {
-            Text("‹", color = Mint, fontSize = 32.sp, modifier = Modifier.clickable { onBack() }.padding(horizontal = 7.dp))
+            Text("‹", color = chatAccent, fontSize = 32.sp, modifier = Modifier.clickable { onBack() }.padding(horizontal = 7.dp))
             Avatar(if (chat.isGroup) chat.title else other?.displayName.orEmpty(), other?.online == true, other?.photoUrl.orEmpty())
             Column(Modifier.weight(1f).padding(start = 10.dp)) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
-                    Text(if (chat.isGroup) chat.title.ifBlank { "Grup ZORA" } else other?.displayName?.ifBlank { other?.username ?: "Percakapan" } ?: "Percakapan", color = White, fontWeight = FontWeight.Bold, maxLines = 1)
+                    Text(if (chat.isGroup) chat.title.ifBlank { "Grup ZORA" } else other?.displayName?.ifBlank { other?.username ?: "Percakapan" } ?: "Percakapan", color = chatText, fontWeight = FontWeight.Bold, maxLines = 1)
                     if (other?.verified == true) VerifiedBadge()
                 }
-                Text(if (chat.isGroup) "${currentMemberIds.size} anggota" else if (other?.online == true) "online" else "@${other?.username.orEmpty()}", color = Soft, fontSize = 11.sp)
+                Text(if (chat.isGroup) "${currentMemberIds.size} anggota" else if (other?.online == true) "online" else "@${other?.username.orEmpty()}", color = chatMuted, fontSize = 11.sp)
             }
             if (!chat.isGroup) Text("☎", color = Mint, fontSize = 23.sp, modifier = Modifier.clickable {
                 val peer = other
@@ -1339,7 +1344,7 @@ private fun ChatScreen(me: ZoraUser, chat: ChatPreview, isDark: Boolean, onBack:
         if (callNotice.isNotBlank()) Text(callNotice, color = Mint, fontSize = 11.sp, modifier = Modifier.padding(horizontal = 16.dp).clickable { callNotice = "" })
         if (error.isNotBlank()) Text(error, color = Color(0xFFFFC4A8), fontSize = 11.sp, modifier = Modifier.padding(horizontal = 16.dp))
         if (deleteError.isNotBlank()) Text(deleteError, color = Color(0xFFFFC4A8), fontSize = 11.sp, modifier = Modifier.padding(horizontal = 16.dp))
-        Row(Modifier.fillMaxWidth().background(Panel.copy(alpha = .96f)).padding(horizontal = 12.dp, vertical = 10.dp), verticalAlignment = Alignment.Bottom) {
+        Row(Modifier.fillMaxWidth().background(chatPanel.copy(alpha = .96f)).padding(horizontal = 12.dp, vertical = 10.dp), verticalAlignment = Alignment.Bottom) {
             OutlinedTextField(
                 value = draft, onValueChange = { draft = it.take(4000) }, modifier = Modifier.weight(1f),
                 placeholder = { Text("Tulis pesan...") }, shape = RoundedCornerShape(22.dp),
@@ -1376,6 +1381,7 @@ private fun ChatScreen(me: ZoraUser, chat: ChatPreview, isDark: Boolean, onBack:
         }
     }
     if (showGroupMembers) GroupMembersDialog(
+        isDark = isDark,
         chatId = chat.id,
         memberIds = currentMemberIds,
         admins = chat.admins,
