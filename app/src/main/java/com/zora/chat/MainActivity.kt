@@ -122,7 +122,10 @@ private fun parseZoraUser(doc: DocumentSnapshot): ZoraUser {
         verified = doc.getBoolean("verified") == true,
         online = doc.getBoolean("online") == true && showOnline,
         lastSeen = if (showLastSeen) doc.getTimestamp("lastSeen") else null,
-        accountStatus = doc.getString("accountStatus") ?: "active",
+        accountStatus = if (
+            doc.getString("accountStatus") == "suspended"
+            && doc.getTimestamp("suspendedUntil")?.toDate()?.time?.let { it <= System.currentTimeMillis() } == true
+        ) "active" else (doc.getString("accountStatus") ?: "active"),
         suspensionReason = doc.getString("suspensionReason").orEmpty(),
         suspendedUntil = doc.getTimestamp("suspendedUntil"),
         restoredNotice = doc.getBoolean("restoredNotice") == true
@@ -220,9 +223,18 @@ private fun ZoraChatApp(activity: ComponentActivity) {
             && ContextCompat.checkSelfPermission(activity, Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED) {
             notificationPermissionLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)
         }
-        signedUser?.uid?.let { uid ->
+    }
+
+    LaunchedEffect(signedUser?.uid, profile?.uid) {
+        val uid = signedUser?.uid
+        if (uid != null && profile?.uid == uid) {
             FirebaseMessaging.getInstance().token.addOnSuccessListener { token ->
-                db.collection("users").document(uid).update("fcmToken", token)
+                val userRef = db.collection("users").document(uid)
+                userRef.collection("private").document("device").set(
+                    mapOf("fcmToken" to token, "updatedAt" to FieldValue.serverTimestamp()),
+                    com.google.firebase.firestore.SetOptions.merge()
+                )
+                userRef.update("fcmToken", FieldValue.delete())
             }
         }
     }
@@ -398,6 +410,7 @@ private fun ZoraChatApp(activity: ComponentActivity) {
                 selectedChat != null -> ChatScreen(
                     me = profile!!,
                     chat = selectedChat!!,
+                    isDark = isDark,
                     onBack = { selectedChat = null },
                     onOpenChat = { selectedChat = it }
                 )
@@ -411,8 +424,13 @@ private fun ZoraChatApp(activity: ComponentActivity) {
                     onOpenChat = { selectedChat = it },
                     onSignOut = {
                         db.collection("users").document(profile!!.uid).update(
-                            mapOf("online" to false, "lastSeen" to FieldValue.serverTimestamp())
+                            mapOf(
+                                "online" to false,
+                                "lastSeen" to FieldValue.serverTimestamp(),
+                                "fcmToken" to FieldValue.delete()
+                            )
                         )
+                        db.collection("users").document(profile!!.uid).collection("private").document("device").delete()
                         auth.signOut()
                         GoogleSignIn.getClient(activity, GoogleSignInOptions.DEFAULT_SIGN_IN).signOut()
                         signedUser = null
@@ -437,7 +455,7 @@ private fun ZoraChatApp(activity: ComponentActivity) {
                                 "status" to "accepted", "acceptedBy" to signedUser?.uid, "acceptedAt" to FieldValue.serverTimestamp()
                             )).addOnSuccessListener {
                                 activity.startActivity(Intent(activity, WebRtcCallActivity::class.java).apply {
-                                    putExtra("callId", id); putExtra("caller", false); putExtra("type", type); putExtra("remoteUid", incomingCallerUid)
+                                    putExtra("callId", id); putExtra("caller", false); putExtra("type", type); putExtra("remoteUid", incomingCallerUid); putExtra("isDark", isDark)
                                 })
                             }.addOnFailureListener { notice = it.localizedMessage ?: "Gagal menerima panggilan." }
                             incomingCallId = null
@@ -1171,8 +1189,13 @@ private fun Avatar(name: String, online: Boolean, photoUrl: String = "") {
 }
 
 @Composable
-private fun ChatScreen(me: ZoraUser, chat: ChatPreview, onBack: () -> Unit, onOpenChat: (ChatPreview) -> Unit) {
+private fun ChatScreen(me: ZoraUser, chat: ChatPreview, isDark: Boolean, onBack: () -> Unit, onOpenChat: (ChatPreview) -> Unit) {
     val callContext = LocalContext.current
+    val chatText = if (isDark) White else Color(0xFF14283B)
+    val chatMuted = if (isDark) Soft else Color(0xFF627789)
+    val chatAccent = if (isDark) Mint else Color(0xFF167F91)
+    val chatPanel = if (isDark) Panel else Color(0xFFFFFFFF)
+    val chatBg = if (isDark) Ink else Color(0xFFF3F7FA)
     var other by remember { mutableStateOf(chat.other) }
     var currentMemberIds by remember(chat.id) { mutableStateOf(chat.memberIds) }
     var messages by remember { mutableStateOf<List<ChatMessage>>(emptyList()) }
@@ -1212,18 +1235,27 @@ private fun ChatScreen(me: ZoraUser, chat: ChatPreview, onBack: () -> Unit, onOp
             .addSnapshotListener { snap, e ->
                 if (e != null) error = e.localizedMessage ?: "Gagal memuat pesan."
                 else {
+                    val incoming = snap?.documents.orEmpty().filter { it.getString("senderId") != me.uid }
+                    incoming.forEach { doc ->
+                        val delivered = (doc.get("deliveredTo") as? List<*>)?.filterIsInstance<String>().orEmpty()
+                        if (me.uid !in delivered) {
+                            doc.reference.update("deliveredTo", FieldValue.arrayUnion(me.uid))
+                        }
+                    }
                     messages = snap?.documents.orEmpty().map { d ->
                         ChatMessage(d.id, d.getString("text").orEmpty(), d.getString("senderId").orEmpty(),
                             d.getTimestamp("createdAt"), (d.get("readBy") as? List<*>)?.filterIsInstance<String>().orEmpty(),
                             (d.get("deletedFor") as? List<*>)?.filterIsInstance<String>().orEmpty(),
                             (d.get("deliveredTo") as? List<*>)?.filterIsInstance<String>().orEmpty())
                     }.filterNot { me.uid in it.deletedFor }
-                    if (messages.isNotEmpty()) db.collection("chats").document(chat.id).update(FieldPath.of("unreadCounts", me.uid), 0L)
                     if (messages.isNotEmpty()) db.collection("chats").document(chat.id).collection("messages")
                         .whereNotEqualTo("senderId", me.uid).get().addOnSuccessListener { unseen ->
-                            unseen.documents.forEach { d ->
-                                val read = (d.get("readBy") as? List<*>)?.filterIsInstance<String>().orEmpty()
-                                if (!read.contains(me.uid)) d.reference.update("readBy", FieldValue.arrayUnion(me.uid))
+                            db.runBatch { batch ->
+                                unseen.documents.forEach { d ->
+                                    val read = (d.get("readBy") as? List<*>)?.filterIsInstance<String>().orEmpty()
+                                    if (me.uid !in read) batch.update(d.reference, "readBy", FieldValue.arrayUnion(me.uid))
+                                }
+                                batch.update(db.collection("chats").document(chat.id), FieldPath.of("unreadCounts", me.uid), 0L)
                             }
                         }
                 }
@@ -1234,23 +1266,23 @@ private fun ChatScreen(me: ZoraUser, chat: ChatPreview, onBack: () -> Unit, onOp
         if (messages.isNotEmpty()) listState.animateScrollToItem(messages.lastIndex)
     }
 
-    Column(Modifier.fillMaxSize().background(Brush.verticalGradient(listOf(Color(0xFF102B31), Ink)))) {
+    Column(Modifier.fillMaxSize().background(Brush.verticalGradient(listOf(if (isDark) Color(0xFF102B31) else Color(0xFFEAF2F6), chatBg)))) {
         Row(Modifier.fillMaxWidth().padding(horizontal = 10.dp, vertical = 12.dp), verticalAlignment = Alignment.CenterVertically) {
-            Text("‹", color = Mint, fontSize = 32.sp, modifier = Modifier.clickable { onBack() }.padding(horizontal = 7.dp))
+            Text("‹", color = chatAccent, fontSize = 32.sp, modifier = Modifier.clickable { onBack() }.padding(horizontal = 7.dp))
             Avatar(if (chat.isGroup) chat.title else other?.displayName.orEmpty(), other?.online == true, other?.photoUrl.orEmpty())
             Column(Modifier.weight(1f).padding(start = 10.dp)) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
-                    Text(if (chat.isGroup) chat.title.ifBlank { "Grup ZORA" } else other?.displayName?.ifBlank { other?.username ?: "Percakapan" } ?: "Percakapan", color = White, fontWeight = FontWeight.Bold, maxLines = 1)
+                    Text(if (chat.isGroup) chat.title.ifBlank { "Grup ZORA" } else other?.displayName?.ifBlank { other?.username ?: "Percakapan" } ?: "Percakapan", color = chatText, fontWeight = FontWeight.Bold, maxLines = 1)
                     if (other?.verified == true) VerifiedBadge()
                 }
-                Text(if (chat.isGroup) "${currentMemberIds.size} anggota" else if (other?.online == true) "online" else "@${other?.username.orEmpty()}", color = Soft, fontSize = 11.sp)
+                Text(if (chat.isGroup) "${currentMemberIds.size} anggota" else if (other?.online == true) "online" else "@${other?.username.orEmpty()}", color = chatMuted, fontSize = 11.sp)
             }
-            if (!chat.isGroup) Text("☎", color = Mint, fontSize = 23.sp, modifier = Modifier.clickable {
+            if (!chat.isGroup) Text("☎", color = chatAccent, fontSize = 23.sp, modifier = Modifier.clickable {
                 val peer = other
                 if (peer != null) db.collection("calls").add(mapOf("chatId" to chat.id, "callerId" to me.uid, "receiverId" to peer.uid, "participants" to listOf(me.uid, peer.uid), "type" to "audio", "status" to "ringing", "createdAt" to FieldValue.serverTimestamp()))
                     .addOnSuccessListener { call ->
                         callContext.startActivity(Intent(callContext, WebRtcCallActivity::class.java).apply {
-                            putExtra("callId", call.id); putExtra("caller", true); putExtra("type", "audio"); putExtra("remoteUid", peer.uid)
+                            putExtra("callId", call.id); putExtra("caller", true); putExtra("type", "audio"); putExtra("remoteUid", peer.uid); putExtra("isDark", isDark)
                         })
                         callNotice = "Memanggil ${peer.displayName.ifBlank { peer.username }}..."
                     }
@@ -1262,7 +1294,7 @@ private fun ChatScreen(me: ZoraUser, chat: ChatPreview, onBack: () -> Unit, onOp
                 if (peer != null) db.collection("calls").add(mapOf("chatId" to chat.id, "callerId" to me.uid, "receiverId" to peer.uid, "participants" to listOf(me.uid, peer.uid), "type" to "video", "status" to "ringing", "createdAt" to FieldValue.serverTimestamp()))
                     .addOnSuccessListener { call ->
                         callContext.startActivity(Intent(callContext, WebRtcCallActivity::class.java).apply {
-                            putExtra("callId", call.id); putExtra("caller", true); putExtra("type", "video"); putExtra("remoteUid", peer.uid)
+                            putExtra("callId", call.id); putExtra("caller", true); putExtra("type", "video"); putExtra("remoteUid", peer.uid); putExtra("isDark", isDark)
                         })
                         callNotice = "Memulai video call dengan ${peer.displayName.ifBlank { peer.username }}..."
                     }
@@ -1270,7 +1302,7 @@ private fun ChatScreen(me: ZoraUser, chat: ChatPreview, onBack: () -> Unit, onOp
                 else callNotice = "Data kontak belum tersedia."
             }.padding(horizontal = 7.dp))
             Box {
-                Text("⋮", color = White, fontSize = 25.sp, modifier = Modifier.clickable { showChatMenu = true }.padding(horizontal = 7.dp))
+                Text("⋮", color = chatText, fontSize = 25.sp, modifier = Modifier.clickable { showChatMenu = true }.padding(horizontal = 7.dp))
                 DropdownMenu(expanded = showChatMenu, onDismissRequest = { showChatMenu = false }) {
                     if (chat.isGroup) DropdownMenuItem(text = { Text("Anggota grup") }, onClick = {
                         showChatMenu = false
@@ -1288,12 +1320,12 @@ private fun ChatScreen(me: ZoraUser, chat: ChatPreview, onBack: () -> Unit, onOp
                 }
             }
         }
-        HorizontalDivider(color = Panel2)
+        HorizontalDivider(color = if (isDark) Panel2 else Color(0xFFDCE6EC))
         LazyColumn(Modifier.weight(1f).fillMaxWidth(), state = listState, contentPadding = PaddingValues(16.dp), verticalArrangement = Arrangement.spacedBy(9.dp)) {
             items(messages, key = { it.id }) { msg ->
                 val mine = msg.senderId == me.uid
                 Row(Modifier.fillMaxWidth(), horizontalArrangement = if (mine) Arrangement.End else Arrangement.Start) {
-                    Column(Modifier.widthIn(max = 300.dp).clip(RoundedCornerShape(18.dp)).background(if (mine) Color(0xFF24564F) else Panel).pointerInput(msg.id) { detectTapGestures(onLongPress = { selectedMessage = msg; showDeleteDialog = true }) }.padding(horizontal = 14.dp, vertical = 10.dp)) {
+                    Column(Modifier.widthIn(max = 300.dp).clip(RoundedCornerShape(18.dp)).background(if (mine) Color(0xFF24564F) else chatPanel).pointerInput(msg.id) { detectTapGestures(onLongPress = { selectedMessage = msg; showDeleteDialog = true }) }.padding(horizontal = 14.dp, vertical = 10.dp)) {
                         Text(msg.text, color = White, fontSize = 14.sp)
                         if (mine) {
                             val peerIds = currentMemberIds.filter { it != me.uid }
@@ -1308,7 +1340,7 @@ private fun ChatScreen(me: ZoraUser, chat: ChatPreview, onBack: () -> Unit, onOp
         if (callNotice.isNotBlank()) Text(callNotice, color = Mint, fontSize = 11.sp, modifier = Modifier.padding(horizontal = 16.dp).clickable { callNotice = "" })
         if (error.isNotBlank()) Text(error, color = Color(0xFFFFC4A8), fontSize = 11.sp, modifier = Modifier.padding(horizontal = 16.dp))
         if (deleteError.isNotBlank()) Text(deleteError, color = Color(0xFFFFC4A8), fontSize = 11.sp, modifier = Modifier.padding(horizontal = 16.dp))
-        Row(Modifier.fillMaxWidth().background(Panel.copy(alpha = .96f)).padding(horizontal = 12.dp, vertical = 10.dp), verticalAlignment = Alignment.Bottom) {
+        Row(Modifier.fillMaxWidth().background(chatPanel.copy(alpha = .96f)).padding(horizontal = 12.dp, vertical = 10.dp), verticalAlignment = Alignment.Bottom) {
             OutlinedTextField(
                 value = draft, onValueChange = { draft = it.take(4000) }, modifier = Modifier.weight(1f),
                 placeholder = { Text("Tulis pesan...") }, shape = RoundedCornerShape(22.dp),
@@ -1326,15 +1358,13 @@ private fun ChatScreen(me: ZoraUser, chat: ChatPreview, onBack: () -> Unit, onOp
                         val payload = mapOf("text" to text, "senderId" to me.uid, "createdAt" to FieldValue.serverTimestamp(), "readBy" to listOf(me.uid), "deliveredTo" to listOf(me.uid))
                         db.runBatch { batch ->
                             batch.set(messageRef, payload)
-                            batch.set(chatRef, mapOf(
+                            val chatUpdates = mutableMapOf<String, Any>(
                                 "memberIds" to currentMemberIds,
                                 "lastMessage" to text,
                                 "lastSenderId" to me.uid,
                                 "updatedAt" to FieldValue.serverTimestamp()
-                            ), com.google.firebase.firestore.SetOptions.merge())
-                            currentMemberIds.filter { it != me.uid }.forEach { recipientUid ->
-                                batch.update(chatRef, FieldPath.of("unreadCounts", recipientUid), FieldValue.increment(1))
-                            }
+                            )
+                            batch.update(chatRef, chatUpdates)
                         }.addOnSuccessListener { draft = ""; sending = false }
                             .addOnFailureListener { error = it.localizedMessage ?: "Pesan gagal dikirim."; sending = false }
                     }
@@ -1344,6 +1374,7 @@ private fun ChatScreen(me: ZoraUser, chat: ChatPreview, onBack: () -> Unit, onOp
         }
     }
     if (showGroupMembers) GroupMembersDialog(
+        isDark = isDark,
         chatId = chat.id,
         memberIds = currentMemberIds,
         admins = chat.admins,
@@ -1361,7 +1392,7 @@ private fun ChatScreen(me: ZoraUser, chat: ChatPreview, onBack: () -> Unit, onOp
                     contactError.isNotBlank() -> Text(contactError, color = Color(0xFFFFC4A8))
                     else -> LazyColumn(verticalArrangement = Arrangement.spacedBy(7.dp)) {
                         items(contacts.filter { it.username.contains(contactSearch.removePrefix("@"), true) || it.displayName.contains(contactSearch, true) }, key = { it.uid }) { user ->
-                            Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(14.dp)).background(Panel).clickable {
+                            Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(14.dp)).background(chatPanel).clickable {
                                 val members = listOf(me.uid, user.uid).sorted()
                                 val id = members.joinToString("_")
                                 val target = ChatPreview(id, members, "", "", null, user)
@@ -1372,7 +1403,7 @@ private fun ChatScreen(me: ZoraUser, chat: ChatPreview, onBack: () -> Unit, onOp
                                 Avatar(user.displayName, user.online)
                                 Column(Modifier.weight(1f).padding(start = 10.dp)) {
                                     Text(user.displayName.ifBlank { user.username }, color = White, fontWeight = FontWeight.SemiBold)
-                                    Text("@${user.username}", color = Soft, fontSize = 11.sp)
+                                    Text("@${user.username}", color = chatMuted, fontSize = 11.sp)
                                 }
                                 if (user.verified) VerifiedBadge()
                             }
@@ -1382,7 +1413,7 @@ private fun ChatScreen(me: ZoraUser, chat: ChatPreview, onBack: () -> Unit, onOp
             }
         },
         confirmButton = { TextButton(onClick = { showContacts = false }) { Text("Tutup") } },
-        containerColor = Ink
+        containerColor = chatBg
     )
     if (showDeleteDialog && selectedMessage != null) {
         val target = selectedMessage!!

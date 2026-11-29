@@ -18,7 +18,9 @@ service cloud.firestore {
           get(/databases/$(database)/documents/users/$(request.auth.uid)).data.get('accountStatus', 'active') == 'active'
           || (
             get(/databases/$(database)/documents/users/$(request.auth.uid)).data.get('accountStatus', 'active') == 'suspended'
-            && get(/databases/$(database)/documents/users/$(request.auth.uid)).data.get('suspendedUntil', request.time) <= request.time
+            && 'suspendedUntil' in get(/databases/$(database)/documents/users/$(request.auth.uid)).data
+            && get(/databases/$(database)/documents/users/$(request.auth.uid)).data.suspendedUntil is timestamp
+            && get(/databases/$(database)/documents/users/$(request.auth.uid)).data.suspendedUntil <= request.time
           )
         );
     }
@@ -50,15 +52,19 @@ service cloud.firestore {
         && resource.data.get('restoredNotice', false) == true
         && request.resource.data.restoredNotice == false
         && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['restoredNotice'])
-      ) || (
-        signedIn()
-        && request.auth.uid == uid
-        && resource.data.get('accountStatus', 'active') == 'suspended'
-        && resource.data.get('suspendedUntil', request.time) <= request.time
-        && request.resource.data.accountStatus == 'active'
-        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['accountStatus', 'suspensionReason', 'suspendedUntil'])
       );
       allow delete: if isAdmin();
+
+      match /private/{privateDocId} {
+        allow read: if signedIn() && (request.auth.uid == uid || isAdmin());
+        allow create, update: if signedIn()
+          && request.auth.uid == uid
+          && privateDocId == 'device'
+          && request.resource.data.keys().hasOnly(['fcmToken', 'updatedAt'])
+          && request.resource.data.fcmToken is string
+          && request.resource.data.fcmToken.size() <= 4096;
+        allow delete: if signedIn() && (request.auth.uid == uid || isAdmin());
+      }
     }
 
     match /usernames/{username} {
@@ -71,7 +77,7 @@ service cloud.firestore {
     }
 
     match /chats/{chatId} {
-      allow read: if signedIn() && request.auth.uid in resource.data.memberIds;
+      allow read: if accountCanChat() && request.auth.uid in resource.data.memberIds;
       allow create: if accountCanChat()
         && request.resource.data.memberIds is list
         && request.resource.data.memberIds.size() >= 2
@@ -82,7 +88,23 @@ service cloud.firestore {
       allow update: if accountCanChat()
         && request.auth.uid in resource.data.memberIds
         && (
-          request.resource.data.memberIds == resource.data.memberIds
+          (
+            request.resource.data.memberIds == resource.data.memberIds
+            && request.resource.data.diff(resource.data).affectedKeys().hasOnly([
+              'lastMessage', 'lastSenderId', 'updatedAt'
+            ])
+            && (
+              !request.resource.data.diff(resource.data).affectedKeys().hasAny(['lastSenderId'])
+              || request.resource.data.lastSenderId == request.auth.uid
+            )
+          )
+          || (
+            request.resource.data.memberIds == resource.data.memberIds
+            && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['unreadCounts'])
+            && request.resource.data.unreadCounts is map
+            && request.resource.data.unreadCounts.diff(resource.data.get('unreadCounts', {})).affectedKeys().hasOnly([request.auth.uid])
+            && request.resource.data.unreadCounts.get(request.auth.uid, 0) == 0
+          )
           || (
             resource.data.get('isGroup', false) == true
             && request.auth.uid in resource.data.get('admins', [])
@@ -92,7 +114,41 @@ service cloud.firestore {
             && request.auth.uid in request.resource.data.memberIds
             && resource.data.get('createdBy', '') in request.resource.data.memberIds
             && request.resource.data.admins == resource.data.admins
+            && (
+              (
+                request.resource.data.memberIds.size() == resource.data.memberIds.size() + 1
+                && request.resource.data.memberIds.hasAll(resource.data.memberIds)
+              )
+              || (
+                request.resource.data.memberIds.size() == resource.data.memberIds.size() - 1
+                && resource.data.memberIds.hasAll(request.resource.data.memberIds)
+              )
+            )
             && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['memberIds'])
+          )
+          || (
+            resource.data.get('isGroup', false) == true
+            && request.auth.uid != resource.data.get('createdBy', '')
+            && request.auth.uid in resource.data.memberIds
+            && request.resource.data.memberIds is list
+            && request.resource.data.memberIds.size() >= 1
+            && request.resource.data.memberIds.size() == resource.data.memberIds.size() - 1
+            && resource.data.memberIds.hasAll(request.resource.data.memberIds)
+            && !(request.auth.uid in request.resource.data.memberIds)
+            && (
+              (
+                request.auth.uid in resource.data.get('admins', [])
+                && request.resource.data.admins is list
+                && request.resource.data.admins.size() == resource.data.get('admins', []).size() - 1
+                && resource.data.get('admins', []).hasAll(request.resource.data.admins)
+                && !(request.auth.uid in request.resource.data.admins)
+              )
+              || (
+                !(request.auth.uid in resource.data.get('admins', []))
+                && request.resource.data.admins == resource.data.admins
+              )
+            )
+            && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['memberIds', 'admins'])
           )
         );
       allow delete: if isAdmin();
@@ -105,17 +161,23 @@ service cloud.firestore {
           && request.resource.data.text.size() > 0
           && request.resource.data.text.size() <= 4000
           && request.resource.data.readBy is list
-          && request.resource.data.readBy.hasOnly([request.auth.uid]);
+          && request.resource.data.readBy.hasOnly([request.auth.uid])
+          && request.resource.data.deliveredTo is list
+          && request.resource.data.deliveredTo.hasOnly([request.auth.uid]);
         allow update: if isChatMember(chatId) && (
           (
             request.resource.data.diff(resource.data).affectedKeys().hasOnly(['readBy'])
+            && resource.data.senderId != request.auth.uid
             && request.resource.data.readBy is list
             && request.resource.data.readBy.hasAll(resource.data.readBy)
+            && request.resource.data.readBy.size() <= resource.data.readBy.size() + 1
             && request.auth.uid in request.resource.data.readBy
           ) || (
             request.resource.data.diff(resource.data).affectedKeys().hasOnly(['deliveredTo'])
+            && resource.data.senderId != request.auth.uid
             && request.resource.data.deliveredTo is list
             && request.resource.data.deliveredTo.hasAll(resource.data.get('deliveredTo', []))
+            && request.resource.data.deliveredTo.size() <= resource.data.get('deliveredTo', []).size() + 1
             && request.auth.uid in request.resource.data.deliveredTo
           ) || (
             request.resource.data.diff(resource.data).affectedKeys().hasOnly(['deletedFor'])
@@ -136,10 +198,21 @@ service cloud.firestore {
         && request.resource.data.receiverId is string
         && request.resource.data.receiverId != request.auth.uid
         && request.resource.data.participants is list
+        && request.resource.data.participants.size() == 2
         && request.resource.data.participants.hasAll([request.auth.uid, request.resource.data.receiverId])
+        && request.resource.data.chatId is string
+        && exists(/databases/$(database)/documents/chats/$(request.resource.data.chatId))
+        && get(/databases/$(database)/documents/chats/$(request.resource.data.chatId)).data.get('isGroup', false) == false
+        && get(/databases/$(database)/documents/chats/$(request.resource.data.chatId)).data.memberIds.size() == 2
+        && get(/databases/$(database)/documents/chats/$(request.resource.data.chatId)).data.memberIds.hasAll(request.resource.data.participants)
+        && request.resource.data.participants.hasAll(get(/databases/$(database)/documents/chats/$(request.resource.data.chatId)).data.memberIds)
         && request.resource.data.status == 'ringing'
         && request.resource.data.type in ['audio', 'video'];
-      allow read: if signedIn() && request.auth.uid in resource.data.participants;
+      allow read: if signedIn() && (
+        request.auth.uid in resource.data.participants
+        || resource.data.receiverId == request.auth.uid
+        || resource.data.callerId == request.auth.uid
+      );
       allow update: if signedIn()
         && request.auth.uid in resource.data.participants
         && request.resource.data.participants == resource.data.participants
@@ -147,19 +220,54 @@ service cloud.firestore {
           'status', 'acceptedBy', 'acceptedAt', 'offerSdp', 'answerSdp', 'mediaStartedAt', 'endedAt'
         ])
         && (
-          !request.resource.data.diff(resource.data).affectedKeys().hasAny(['offerSdp'])
+          !request.resource.data.diff(resource.data).affectedKeys().hasAny(['status'])
+          || (
+            (
+              resource.data.status == 'ringing'
+              && (
+                (
+                  request.auth.uid == resource.data.receiverId
+                  && request.resource.data.status in ['accepted', 'rejected', 'missed', 'permission_denied']
+                )
+                || (
+                  request.auth.uid == resource.data.callerId
+                  && request.resource.data.status in ['ended', 'failed', 'missed']
+                )
+              )
+            )
+            || (
+              resource.data.status == 'accepted'
+              && request.resource.data.status in ['ended', 'failed']
+            )
+          )
+        )
+        && (
+          !request.resource.data.diff(resource.data).affectedKeys().hasAny(['acceptedBy', 'acceptedAt'])
+          || (
+            request.auth.uid == resource.data.receiverId
+            && request.resource.data.get('acceptedBy', resource.data.get('acceptedBy', '')) == resource.data.receiverId
+          )
+        )
+        && (
+          !request.resource.data.diff(resource.data).affectedKeys().hasAny(['offerSdp', 'mediaStartedAt'])
           || request.auth.uid == resource.data.callerId
         )
         && (
           !request.resource.data.diff(resource.data).affectedKeys().hasAny(['answerSdp'])
           || request.auth.uid == resource.data.receiverId
+        )
+        && (
+          !request.resource.data.diff(resource.data).affectedKeys().hasAny(['endedAt'])
+          || request.resource.data.get('status', resource.data.status) in [
+            'ended', 'failed', 'rejected', 'missed', 'permission_denied'
+          ]
         );
       allow delete: if isAdmin();
 
       match /callerCandidates/{candidateId} {
         allow read: if signedIn()
           && request.auth.uid in get(/databases/$(database)/documents/calls/$(callId)).data.participants;
-        allow create: if signedIn()
+        allow create: if accountCanChat()
           && request.auth.uid == get(/databases/$(database)/documents/calls/$(callId)).data.callerId
           && request.resource.data.fromUid == request.auth.uid
           && request.resource.data.candidate is string
@@ -170,7 +278,7 @@ service cloud.firestore {
       match /receiverCandidates/{candidateId} {
         allow read: if signedIn()
           && request.auth.uid in get(/databases/$(database)/documents/calls/$(callId)).data.participants;
-        allow create: if signedIn()
+        allow create: if accountCanChat()
           && request.auth.uid == get(/databases/$(database)/documents/calls/$(callId)).data.receiverId
           && request.resource.data.fromUid == request.auth.uid
           && request.resource.data.candidate is string

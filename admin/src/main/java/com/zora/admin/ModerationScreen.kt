@@ -199,7 +199,7 @@ internal fun ModerationScreen(adminUid: String, onMessage: (String) -> Unit) {
                         Text("${item.getString("severity").orEmpty()} • ${item.getString("action").orEmpty()}", color = ModSoft, fontSize = 11.sp)
                     }
                     Switch(checked = item.getBoolean("enabled") != false, onCheckedChange = { item.reference.update("enabled", it) })
-                    TextButton(onClick = {
+                    TextButton(enabled = item.getBoolean("enabled") != false, onClick = {
                         if (selectedUid.isBlank()) onMessage("Cari pengguna pada bagian Tindakan Akun terlebih dahulu.")
                         else {
                             val selectedAction = item.getString("action") ?: "peringatan"
@@ -225,6 +225,8 @@ internal fun ModerationScreen(adminUid: String, onMessage: (String) -> Unit) {
                     TextButton(onClick = { item.reference.delete() }) { Text("Hapus") }
                 }
             }
+        }
+
         Column(Modifier.fillMaxWidth().background(ModPanel, RoundedCornerShape(20.dp)).padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
             Text("RIWAYAT TINDAKAN ADMIN", color = ModMint, fontWeight = FontWeight.Bold, fontSize = 11.sp, letterSpacing = 1.sp)
             if (logItems.isEmpty()) Text("Belum ada riwayat tindakan.", color = ModSoft, fontSize = 12.sp)
@@ -235,7 +237,6 @@ internal fun ModerationScreen(adminUid: String, onMessage: (String) -> Unit) {
                     if (!log.getString("reason").isNullOrBlank()) Text(log.getString("reason").orEmpty(), color = ModSoft, fontSize = 11.sp)
                 }
             }
-        }
         }
     }
 }

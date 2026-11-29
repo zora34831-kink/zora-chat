@@ -5,6 +5,8 @@ import android.app.Activity
 import android.content.pm.PackageManager
 import android.media.AudioManager
 import android.os.Bundle
+import android.os.Handler
+import android.os.Looper
 import android.view.Gravity
 import android.view.View
 import android.widget.Button
@@ -28,6 +30,7 @@ class WebRtcCallActivity : Activity() {
     private var callId = ""
     private var caller = false
     private var videoCall = false
+    private var isDark = true
     private var localUid = ""
     private var remoteUid = ""
     private var factory: PeerConnectionFactory? = null
@@ -38,9 +41,12 @@ class WebRtcCallActivity : Activity() {
     private var cameraCapturer: CameraVideoCapturer? = null
     private var videoSource: VideoSource? = null
     private var localAudio: AudioTrack? = null
+    private var localAudioSource: AudioSource? = null
+    private var surfaceTextureHelper: SurfaceTextureHelper? = null
     private var localVideo: VideoTrack? = null
     private var callListener: com.google.firebase.firestore.ListenerRegistration? = null
     private var descriptionListener: com.google.firebase.firestore.ListenerRegistration? = null
+    private var answerListener: com.google.firebase.firestore.ListenerRegistration? = null
     private var candidateListener: com.google.firebase.firestore.ListenerRegistration? = null
     private val pendingRemoteCandidates = ConcurrentLinkedQueue<IceCandidate>()
     private var remoteDescriptionReady = false
@@ -48,6 +54,12 @@ class WebRtcCallActivity : Activity() {
     private var cameraEnabled = true
     private var speakerEnabled = true
     private var started = false
+    private var connected = false
+    private var ending = false
+    private val mainHandler = Handler(Looper.getMainLooper())
+    private val connectionTimeout = Runnable { if (!connected && !isFinishing) endCall("failed") }
+    private var previousAudioMode = AudioManager.MODE_NORMAL
+    private var previousSpeakerphone = false
     private lateinit var status: TextView
     private lateinit var controls: LinearLayout
 
@@ -56,12 +68,14 @@ class WebRtcCallActivity : Activity() {
         callId = intent.getStringExtra("callId").orEmpty()
         caller = intent.getBooleanExtra("caller", false)
         videoCall = intent.getStringExtra("type") == "video"
+        isDark = intent.getBooleanExtra("isDark", true)
         localUid = com.google.firebase.auth.FirebaseAuth.getInstance().currentUser?.uid.orEmpty()
         remoteUid = intent.getStringExtra("remoteUid").orEmpty()
         if (callId.isBlank() || localUid.isBlank() || remoteUid.isBlank()) { finish(); return }
         callRef = db.collection("calls").document(callId)
-        window.statusBarColor = android.graphics.Color.rgb(7, 21, 28)
-        window.navigationBarColor = android.graphics.Color.rgb(7, 21, 28)
+        val pageColor = if (isDark) android.graphics.Color.rgb(7, 21, 28) else android.graphics.Color.rgb(243, 247, 250)
+        window.statusBarColor = pageColor
+        window.navigationBarColor = pageColor
         buildUi()
         val needed = mutableListOf(Manifest.permission.RECORD_AUDIO)
         if (videoCall) needed += Manifest.permission.CAMERA
@@ -75,12 +89,12 @@ class WebRtcCallActivity : Activity() {
             orientation = LinearLayout.VERTICAL
             gravity = Gravity.CENTER
             setPadding(18, 18, 18, 24)
-            setBackgroundColor(android.graphics.Color.rgb(7, 21, 28))
+            setBackgroundColor(if (isDark) android.graphics.Color.rgb(7, 21, 28) else android.graphics.Color.rgb(243, 247, 250))
         }
         status = TextView(this).apply {
             text = if (videoCall) "Menghubungkan video..." else "Menghubungkan panggilan..."
             textSize = 18f
-            setTextColor(android.graphics.Color.WHITE)
+            setTextColor(if (isDark) android.graphics.Color.WHITE else android.graphics.Color.rgb(20, 40, 59))
             gravity = Gravity.CENTER
         }
         root.addView(status, LinearLayout.LayoutParams(-1, 56))
@@ -105,6 +119,16 @@ class WebRtcCallActivity : Activity() {
             cameraEnabled = !cameraEnabled
             localVideo?.setEnabled(cameraEnabled)
             (it as Button).text = if (cameraEnabled) "Kamera" else "Kamera mati"
+        }
+        if (videoCall) addControl("Balik kamera") {
+            cameraCapturer?.switchCamera(object : CameraVideoCapturer.CameraSwitchHandler {
+                override fun onCameraSwitchDone(isFrontCamera: Boolean) {
+                    runOnUiThread { status.text = if (isFrontCamera) "Kamera depan" else "Kamera belakang" }
+                }
+                override fun onCameraSwitchError(errorDescription: String) {
+                    runOnUiThread { status.text = "Gagal mengganti kamera: $errorDescription" }
+                }
+            })
         }
         addControl("Speaker") {
             speakerEnabled = !speakerEnabled
@@ -131,6 +155,12 @@ class WebRtcCallActivity : Activity() {
         if (started) return
         started = true
         status.text = "Menyiapkan koneksi aman..."
+        val audioManager = getSystemService(AUDIO_SERVICE) as AudioManager
+        previousAudioMode = audioManager.mode
+        previousSpeakerphone = audioManager.isSpeakerphoneOn
+        audioManager.mode = AudioManager.MODE_IN_COMMUNICATION
+        audioManager.isSpeakerphoneOn = speakerEnabled
+        mainHandler.postDelayed(connectionTimeout, 45_000)
         egl = EglBase.create()
         PeerConnectionFactory.initialize(
             PeerConnectionFactory.InitializationOptions.builder(this).createInitializationOptions()
@@ -148,7 +178,7 @@ class WebRtcCallActivity : Activity() {
         callRef.addSnapshotListener { snap, error ->
             if (error != null || snap == null || !snap.exists()) { endCall("failed"); return@addSnapshotListener }
             val state = snap.getString("status").orEmpty()
-            if (state in listOf("ended", "rejected", "missed", "failed")) {
+            if (state in listOf("ended", "rejected", "missed", "failed", "permission_denied")) {
                 status.text = when (state) { "rejected" -> "Panggilan ditolak"; "missed" -> "Tidak terjawab"; else -> "Panggilan berakhir" }
                 finishAfterDelay()
             }
@@ -184,7 +214,11 @@ class WebRtcCallActivity : Activity() {
             override fun onIceConnectionChange(state: PeerConnection.IceConnectionState) {
                 runOnUiThread {
                     status.text = when (state) {
-                        PeerConnection.IceConnectionState.CONNECTED, PeerConnection.IceConnectionState.COMPLETED -> "Terhubung"
+                        PeerConnection.IceConnectionState.CONNECTED, PeerConnection.IceConnectionState.COMPLETED -> {
+                            connected = true
+                            mainHandler.removeCallbacks(connectionTimeout)
+                            "Terhubung"
+                        }
                         PeerConnection.IceConnectionState.CHECKING -> "Menghubungkan..."
                         PeerConnection.IceConnectionState.DISCONNECTED -> "Koneksi terputus, mencoba kembali..."
                         PeerConnection.IceConnectionState.FAILED -> "Koneksi gagal. Periksa jaringan/TURN."
@@ -227,6 +261,7 @@ class WebRtcCallActivity : Activity() {
         val connection = peer ?: return
         val audioConstraints = MediaConstraints()
         val audioSource = f.createAudioSource(audioConstraints)
+        localAudioSource = audioSource
         localAudio = f.createAudioTrack("zora_audio_$callId", audioSource)
         connection.addTrack(localAudio, listOf("zora_stream"))
         if (videoCall) {
@@ -236,8 +271,10 @@ class WebRtcCallActivity : Activity() {
             if (camera != null) {
                 cameraCapturer = enumerator.createCapturer(camera, null) as? CameraVideoCapturer
                 videoSource = f.createVideoSource(false)
+                val textureHelper = SurfaceTextureHelper.create("ZoraCamera", egl!!.eglBaseContext)
+                surfaceTextureHelper = textureHelper
                 cameraCapturer?.initialize(
-                    SurfaceTextureHelper.create("ZoraCamera", egl!!.eglBaseContext),
+                    textureHelper,
                     this, videoSource!!.capturerObserver
                 )
                 cameraCapturer?.startCapture(640, 480, 24)
@@ -259,7 +296,9 @@ class WebRtcCallActivity : Activity() {
                     override fun onSetSuccess() {
                         callRef.update(mapOf("offerSdp" to mapOf("type" to desc.type.canonicalForm(), "sdp" to desc.description),
                             "mediaStartedAt" to FieldValue.serverTimestamp()))
+                            .addOnFailureListener { status.text = "Gagal mengirim penawaran koneksi."; endCall("failed") }
                     }
+                    override fun onSetFailure(error: String) { status.text = "Gagal menyiapkan koneksi: $error"; endCall("failed") }
                 }, desc)
             }
             override fun onSetSuccess() {}
@@ -285,7 +324,9 @@ class WebRtcCallActivity : Activity() {
                             peer?.setLocalDescription(object : SdpObserverAdapter() {
                                 override fun onSetSuccess() {
                                     callRef.update("answerSdp", mapOf("type" to answer.type.canonicalForm(), "sdp" to answer.description))
+                                        .addOnFailureListener { status.text = "Gagal mengirim jawaban koneksi."; endCall("failed") }
                                 }
+                                override fun onSetFailure(error: String) { status.text = "Jawaban koneksi gagal: $error"; endCall("failed") }
                             }, answer)
                         }
                         override fun onCreateFailure(error: String) { endCall("failed") }
@@ -296,7 +337,7 @@ class WebRtcCallActivity : Activity() {
     }
 
     private fun listenForAnswer() {
-        signalListener = callRef.addSnapshotListener { snap, error ->
+        answerListener = callRef.addSnapshotListener { snap, error ->
             val answer = snap?.get("answerSdp") as? Map<*, *> ?: return@addSnapshotListener
             if (error != null || peer?.remoteDescription != null) return@addSnapshotListener
             val desc = SessionDescription(SessionDescription.Type.fromCanonicalForm(answer["type"] as? String ?: "answer"),
@@ -330,32 +371,46 @@ class WebRtcCallActivity : Activity() {
     }
 
     private fun finishAfterDelay() {
+        mainHandler.removeCallbacks(connectionTimeout)
         status.postDelayed({ finish() }, 1400)
     }
 
     private fun endCall(state: String) {
-        if (isFinishing) return
+        if (isFinishing || ending) return
+        ending = true
+        mainHandler.removeCallbacks(connectionTimeout)
+        status.text = "Mengakhiri panggilan..."
         callRef.update(mapOf("status" to state, "endedAt" to FieldValue.serverTimestamp()))
             .addOnCompleteListener { finish() }
-        status.text = "Mengakhiri panggilan..."
+    }
+
+    @Deprecated("Deprecated in Android API")
+    override fun onBackPressed() {
+        endCall("ended")
     }
 
     override fun onDestroy() {
+        mainHandler.removeCallbacks(connectionTimeout)
         callListener?.remove()
         descriptionListener?.remove()
+        answerListener?.remove()
         candidateListener?.remove()
         try { cameraCapturer?.stopCapture() } catch (_: Exception) {}
         cameraCapturer?.dispose()
         localAudio?.dispose()
+        localAudioSource?.dispose()
         localVideo?.dispose()
         videoSource?.dispose()
+        surfaceTextureHelper?.dispose()
         peer?.close()
         peer?.dispose()
         factory?.dispose()
         localRenderer?.release()
         remoteRenderer?.release()
         egl?.release()
-        (getSystemService(AUDIO_SERVICE) as AudioManager).isSpeakerphoneOn = false
+        val audioManager = getSystemService(AUDIO_SERVICE) as AudioManager
+        audioManager.isSpeakerphoneOn = previousSpeakerphone
+        audioManager.mode = previousAudioMode
         super.onDestroy()
     }
 
