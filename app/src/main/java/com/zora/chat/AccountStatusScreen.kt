@@ -27,6 +27,7 @@ internal fun AccountStatusScreen(
     val muted = if (isDark) Color(0xFFB5C9C9) else Color(0xFF627789)
     var appealText by remember { mutableStateOf("") }
     var pending by remember { mutableStateOf(false) }
+    var sending by remember { mutableStateOf(false) }
     var latestStatus by remember { mutableStateOf("") }
     val blocked = me.accountStatus == "blocked"
 
@@ -36,8 +37,13 @@ internal fun AccountStatusScreen(
             .addSnapshotListener { snap, _ ->
                 latestStatus = snap?.documents?.firstOrNull()?.getString("status").orEmpty()
                 pending = latestStatus == "pending"
+                if (pending) sending = false
             }
         onDispose { reg.remove() }
+    }
+
+    LaunchedEffect(notice) {
+        if (notice.contains("berhasil", true) || notice.contains("gagal", true)) sending = false
     }
 
     Column(
@@ -72,11 +78,16 @@ internal fun AccountStatusScreen(
                 enabled = !blocked || latestStatus != "approved"
             )
             Button(
-                onClick = { if (appealText.trim().length >= 10) onAppeal(appealText) },
-                enabled = appealText.trim().length >= 10 && !pending,
+                onClick = {
+                    if (appealText.trim().length >= 10 && !pending && !sending) {
+                        sending = true
+                        onAppeal(appealText)
+                    }
+                },
+                enabled = appealText.trim().length >= 10 && !pending && !sending,
                 modifier = Modifier.fillMaxWidth().height(50.dp),
                 shape = RoundedCornerShape(15.dp)
-            ) { Text("KIRIM BANDING") }
+            ) { Text(if (sending) "MENGIRIM..." else "KIRIM BANDING") }
         }
         if (notice.isNotBlank()) Text(notice, color = muted, fontSize = 12.sp)
     }
