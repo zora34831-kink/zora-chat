@@ -676,6 +676,7 @@ private fun HomeScreen(
     var showFeedbackDialog by remember { mutableStateOf(false) }
     var feedbackText by remember { mutableStateOf("") }
     var feedbackSending by remember { mutableStateOf(false) }
+    val context = LocalContext.current
     var notificationsEnabled by remember(me.uid, me.notificationEnabled) { mutableStateOf(me.notificationEnabled) }
     var showLastSeen by remember(me.uid, me.showLastSeen) { mutableStateOf(me.showLastSeen) }
     var showOnline by remember(me.uid, me.showOnline) { mutableStateOf(me.showOnline) }
@@ -704,7 +705,6 @@ private fun HomeScreen(
             }.addOnFailureListener { photoUploading = false; photoMessage = zoraErrorMessage(it, "Upload foto gagal.") }
         }
     }
-    val context = LocalContext.current
     val statusPicker = rememberLauncherForActivityResult(ActivityResultContracts.GetContent()) { uri ->
         if (uri != null) {
             statusUploading = true
