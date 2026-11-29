@@ -841,7 +841,7 @@ private fun HomeScreen(
                 Text("ZORA CHAT", color = accent, fontSize = 11.sp, fontWeight = FontWeight.Bold, letterSpacing = 2.5.sp)
                 Text(when(selectedTab) { "calls" -> "Panggilan"; "status" -> "Status"; "profile" -> "Profil"; else -> "Pesan" }, color = main, fontSize = 27.sp, fontWeight = FontWeight.Bold)
             }
-            Box(Modifier.size(43.dp).clip(CircleShape).background(card), contentAlignment = Alignment.Center) {
+            Box(Modifier.size(43.dp).clip(CircleShape).background(Brush.linearGradient(if (isDark) listOf(Color(0xD923414B), Color(0xB9142938)) else listOf(Color(0xF7FFFFFF), Color(0xDDEAF5F7)))).border(1.dp, Color.White.copy(alpha = .24f), CircleShape), contentAlignment = Alignment.Center) {
                 Text(me.displayName.take(1).uppercase().ifBlank { "Z" }, color = accent, fontWeight = FontWeight.Bold)
             }
         }
@@ -851,7 +851,7 @@ private fun HomeScreen(
                 LazyColumn(Modifier.weight(1f), contentPadding = PaddingValues(horizontal = 18.dp, vertical = 8.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
                     item {
                         Column(Modifier.fillMaxWidth().zoraGlassSurface(isDark).padding(20.dp), horizontalAlignment = Alignment.CenterHorizontally) {
-                            Box(Modifier.size(82.dp).clip(CircleShape).background(if (isDark) Panel2 else Color(0xFFDCEBF1)), contentAlignment = Alignment.Center) {
+                            Box(Modifier.size(82.dp).clip(CircleShape).background(Brush.linearGradient(if (isDark) listOf(Color(0xD923414B), Color(0xB9142938)) else listOf(Color(0xF7FFFFFF), Color(0xDDEAF5F7)))).border(1.dp, Color.White.copy(alpha = .25f), CircleShape), contentAlignment = Alignment.Center) {
                                 if (me.photoUrl.isNotBlank()) coil.compose.AsyncImage(model = me.photoUrl, contentDescription = "Foto profil", modifier = Modifier.fillMaxSize().clip(CircleShape))
                                 else Text(me.displayName.take(1).uppercase().ifBlank { "Z" }, color = accent, fontSize = 32.sp, fontWeight = FontWeight.Bold)
                             }
@@ -915,7 +915,7 @@ private fun HomeScreen(
                             Text("PENGATURAN", color = accent, fontSize = 11.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.2.sp)
                             Text("Tampilan & Tema", color = main, fontWeight = FontWeight.SemiBold)
                             listOf("system" to "Ikuti perangkat", "light" to "Terang", "dark" to "Gelap").forEach { (key, label) ->
-                                Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(13.dp)).background(if (themeMode == key) (if (isDark) Panel2 else Color(0xFFE4F0F4)) else Color.Transparent).clickable { onTheme(key) }.padding(12.dp), verticalAlignment = Alignment.CenterVertically) {
+                                Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(15.dp)).background(if (themeMode == key) Brush.linearGradient(if (isDark) listOf(Color(0xAA3D7785), Color(0x88365D72)) else listOf(Color(0xFFD8F1F3), Color(0xFFEAF7F8))) else Brush.linearGradient(listOf(Color.Transparent, Color.Transparent))).border(1.dp, if (themeMode == key) Mint.copy(alpha = .32f) else Color.Transparent, RoundedCornerShape(15.dp)).clickable { onTheme(key) }.padding(12.dp), verticalAlignment = Alignment.CenterVertically) {
                                     Text(label, color = main, modifier = Modifier.weight(1f), fontSize = 14.sp)
                                     if (themeMode == key) Text("✓", color = accent, fontWeight = FontWeight.Bold)
                                 }
@@ -979,7 +979,7 @@ private fun HomeScreen(
                             val ownStart = statusItems.indexOfFirst { it.ownerUid == me.uid }
                             if (ownStart >= 0) statusViewerStart = ownStart else showStatusPicker = true
                         }, horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(7.dp)) {
-                            Box(Modifier.size(66.dp).clip(CircleShape).background(if (isDark) Panel2 else Color(0xFFDCEBF1)), contentAlignment = Alignment.Center) {
+                            Box(Modifier.size(66.dp).clip(CircleShape).background(Brush.linearGradient(if (isDark) listOf(Color(0xD923414B), Color(0xB9142938)) else listOf(Color(0xF7FFFFFF), Color(0xDDEAF5F7)))).border(1.dp, Color.White.copy(alpha = .25f), CircleShape), contentAlignment = Alignment.Center) {
                                 Text("+", color = accent, fontSize = 30.sp, fontWeight = FontWeight.Light)
                             }
                             Text("Status saya", color = main, fontSize = 11.sp, maxLines = 1)
@@ -991,7 +991,7 @@ private fun HomeScreen(
                                 statusViewerStart = start.coerceAtLeast(0)
                             }, horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(7.dp)) {
                                 Box(Modifier.size(66.dp).padding(3.dp).clip(CircleShape).background(Brush.linearGradient(listOf(accent, Color(0xFF4C8EA1)))), contentAlignment = Alignment.Center) {
-                                    Box(Modifier.fillMaxSize().padding(3.dp).clip(CircleShape).background(card), contentAlignment = Alignment.Center) {
+                                    Box(Modifier.fillMaxSize().padding(3.dp).clip(CircleShape).background(Brush.linearGradient(if (isDark) listOf(Color(0xD923414B), Color(0xB9142938)) else listOf(Color(0xF7FFFFFF), Color(0xDDEAF5F7)))), contentAlignment = Alignment.Center) {
                                         Text(owner.displayName.take(1).uppercase().ifBlank { "Z" }, color = accent, fontSize = 22.sp, fontWeight = FontWeight.Bold)
                                     }
                                 }
@@ -1007,7 +1007,7 @@ private fun HomeScreen(
                 Column(Modifier.fillMaxWidth().padding(horizontal = 18.dp).zoraGlassSurface(isDark).padding(4.dp)) {
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         listOf("chat" to "Pesan", "search" to "Cari").forEach { (key, label) ->
-                            Box(Modifier.weight(1f).clip(RoundedCornerShape(14.dp)).background(if (selectedTab == key) (if (isDark) Panel2 else Color(0xFFE4F0F4)) else Color.Transparent)
+                            Box(Modifier.weight(1f).clip(RoundedCornerShape(14.dp)).background(if (selectedTab == key) Brush.linearGradient(if (isDark) listOf(Color(0xAA3D7785), Color(0x88365D72)) else listOf(Color(0xFFD8F1F3), Color(0xFFEAF7F8))) else Brush.linearGradient(listOf(Color.Transparent, Color.Transparent)))
                                 .clickable { onTab(key) }.padding(vertical = 11.dp), contentAlignment = Alignment.Center) {
                                 Text(label, color = if (selectedTab == key) accent else muted, fontWeight = FontWeight.SemiBold, fontSize = 13.sp)
                             }
@@ -1659,7 +1659,7 @@ private fun ChatScreen(me: ZoraUser, chat: ChatPreview, isDark: Boolean, onBack:
                     contactError.isNotBlank() -> Text(contactError, color = Color(0xFFFFC4A8))
                     else -> LazyColumn(verticalArrangement = Arrangement.spacedBy(7.dp)) {
                         items(contacts.filter { it.username.contains(contactSearch.removePrefix("@"), true) || it.displayName.contains(contactSearch, true) }, key = { it.uid }) { user ->
-                            Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(14.dp)).background(chatPanel).clickable {
+                            Row(Modifier.fillMaxWidth().zoraGlassSurface(isDark).clickable {
                                 val members = listOf(me.uid, user.uid).sorted()
                                 val id = members.joinToString("_")
                                 val target = ChatPreview(id, members, "", "", null, user)
