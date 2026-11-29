@@ -1,0 +1,28 @@
+{
+  "project_info": {
+    "project_number": "391329836640",
+    "project_id": "zorachat-759a2",
+    "storage_bucket": "zorachat-759a2.firebasestorage.app"
+  },
+  "client": [
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:391329836640:android:348a12784461f9d5309d05",
+        "android_client_info": { "package_name": "com.zora.admin" }
+      },
+      "oauth_client": [],
+      "api_key": [{ "current_key": "AIzaSyDHKA5RW1SkrSvTUgCQ0PbAQ5VJfS-pSP4" }],
+      "services": { "appinvite_service": { "other_platform_oauth_client": [] } }
+    },
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:391329836640:android:16a36a5dfb5d2267309d05",
+        "android_client_info": { "package_name": "com.zora.chat" }
+      },
+      "oauth_client": [],
+      "api_key": [{ "current_key": "AIzaSyDHKA5RW1SkrSvTUgCQ0PbAQ5VJfS-pSP4" }],
+      "services": { "appinvite_service": { "other_platform_oauth_client": [] } }
+    }
+  ],
+  "configuration_version": "1"
+}
