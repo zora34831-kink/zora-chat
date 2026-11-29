@@ -23,6 +23,9 @@ import androidx.compose.foundation.gestures.detectHorizontalDragGestures
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.animation.animateContentSize
+import androidx.compose.animation.core.FastOutSlowInEasing
+import androidx.compose.animation.core.animateDpAsState
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
@@ -993,7 +996,13 @@ private fun HomeScreen(
             }
         }
 
-        Row(
+        val navItems = listOf(
+            Triple("chat", "CHAT", "💬"),
+            Triple("calls", "PANGGILAN", "📞"),
+            Triple("status", "STATUS", "🟣"),
+            Triple("profile", "PROFIL", "👤")
+        )
+        BoxWithConstraints(
             Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 9.dp)
                 .clip(RoundedCornerShape(28.dp))
                 .background(
@@ -1010,31 +1019,50 @@ private fun HomeScreen(
                     ),
                     RoundedCornerShape(28.dp)
                 )
-                .padding(horizontal = 5.dp, vertical = 6.dp),
-            horizontalArrangement = Arrangement.SpaceEvenly,
-            verticalAlignment = Alignment.CenterVertically
+                .padding(horizontal = 5.dp, vertical = 6.dp)
         ) {
-            listOf("chat" to "CHAT" to "💬", "calls" to "PANGGILAN" to "📞", "status" to "STATUS" to "🟣", "profile" to "PROFIL" to "👤").forEach { item ->
-                val key = item.first.first
-                val label = item.first.second
-                val icon = item.second
-                val active = selectedTab == key
-                Column(
-                    Modifier.weight(1f).clip(RoundedCornerShape(22.dp))
-                        .background(
-                            if (active) Brush.linearGradient(
-                                if (isDark) listOf(Color(0xAA3D7785), Color(0x88365D72))
-                                else listOf(Color(0xFFD8F1F3), Color(0xFFEAF7F8))
-                            ) else Brush.linearGradient(listOf(Color.Transparent, Color.Transparent))
+            val activeIndex = navItems.indexOfFirst { it.first == selectedTab }.coerceAtLeast(0)
+            val itemWidth = maxWidth / navItems.size
+            val indicatorOffset by animateDpAsState(
+                targetValue = itemWidth * activeIndex,
+                animationSpec = tween(durationMillis = 420, easing = FastOutSlowInEasing),
+                label = "zora-navigation-indicator"
+            )
+            Box(
+                Modifier.offset(x = indicatorOffset).width(itemWidth).height(54.dp)
+                    .padding(horizontal = 3.dp)
+                    .clip(RoundedCornerShape(22.dp))
+                    .background(
+                        Brush.linearGradient(
+                            if (isDark) listOf(Color(0xAA3D7785), Color(0x88365D72))
+                            else listOf(Color(0xFFD8F1F3), Color(0xFFEAF7F8))
                         )
-                        .clickable { onTab(key) }
-                        .padding(vertical = 9.dp),
-                    horizontalAlignment = Alignment.CenterHorizontally,
-                    verticalArrangement = Arrangement.spacedBy(3.dp)
-                ) {
-                    Text(icon, fontSize = 19.sp)
-                    Text(label, color = if (active) accent else muted, fontSize = 9.sp, fontWeight = FontWeight.Bold, letterSpacing = .3.sp)
-                    if (active) Box(Modifier.width(16.dp).height(2.dp).clip(CircleShape).background(accent))
+                    )
+            )
+            Row(Modifier.fillMaxWidth().height(54.dp), verticalAlignment = Alignment.CenterVertically) {
+                navItems.forEach { (key, label, icon) ->
+                    val active = selectedTab == key
+                    Column(
+                        Modifier.weight(1f).clip(RoundedCornerShape(22.dp))
+                            .clickable { onTab(key) }
+                            .padding(vertical = 7.dp),
+                        horizontalAlignment = Alignment.CenterHorizontally,
+                        verticalArrangement = Arrangement.spacedBy(2.dp)
+                    ) {
+                        Text(icon, fontSize = 19.sp)
+                        Text(
+                            label,
+                            color = if (active) accent else muted,
+                            fontSize = 9.sp,
+                            fontWeight = FontWeight.Bold,
+                            letterSpacing = .3.sp
+                        )
+                        Box(
+                            Modifier.width(if (active) 18.dp else 4.dp).height(2.dp)
+                                .clip(CircleShape)
+                                .background(if (active) accent else Color.Transparent)
+                        )
+                    }
                 }
             }
         }
