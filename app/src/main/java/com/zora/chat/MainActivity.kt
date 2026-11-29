@@ -457,6 +457,7 @@ private fun HomeScreen(
     var editUsername by remember(me.uid, me.username) { mutableStateOf(me.username) }
     var editBio by remember { mutableStateOf("") }
     var showLogout by remember { mutableStateOf(false) }
+    var showFriendStatus by remember { mutableStateOf(false) }
     var profileMessage by remember { mutableStateOf("") }
     val bg = if (isDark) Ink else Color(0xFFF3F7FA)
     val card = if (isDark) Panel else Color.White
@@ -599,7 +600,8 @@ private fun HomeScreen(
                     Text("Panggilan suara & video memerlukan layanan WebRTC dan signaling.", color = muted, fontSize = 12.sp)
                 }
             }
-            "status" -> LazyColumn(
+            "status" -> Box(Modifier.weight(1f).fillMaxWidth()) {
+                LazyColumn(
                 Modifier.weight(1f).fillMaxWidth(),
                 contentPadding = PaddingValues(bottom = 18.dp),
                 verticalArrangement = Arrangement.spacedBy(18.dp)
@@ -620,7 +622,7 @@ private fun HomeScreen(
                                 }
                                 Text("Status saya", color = main, fontSize = 11.sp, maxLines = 1)
                             }
-                            Column(Modifier.width(76.dp), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(7.dp)) {
+                            Column(Modifier.width(76.dp).clickable { showFriendStatus = true }, horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(7.dp)) {
                                 Box(Modifier.size(66.dp).padding(3.dp).clip(CircleShape).background(Brush.linearGradient(listOf(accent, Color(0xFF4C8EA1)))), contentAlignment = Alignment.Center) {
                                     Box(Modifier.fillMaxSize().padding(3.dp).clip(CircleShape).background(card), contentAlignment = Alignment.Center) {
                                         Text("Z", color = accent, fontSize = 22.sp, fontWeight = FontWeight.Bold)
@@ -651,6 +653,35 @@ private fun HomeScreen(
                         ) {
                             Text("Belum ada saluran", color = main, fontWeight = FontWeight.SemiBold, fontSize = 15.sp)
                             Text("Saluran yang kamu ikuti akan muncul di bagian ini, tepat di bawah Status.", color = muted, fontSize = 12.sp, lineHeight = 18.sp)
+                        }
+                    }
+                }
+                if (showFriendStatus) {
+                    LaunchedEffect(showFriendStatus) {
+                        kotlinx.coroutines.delay(5_000)
+                        showFriendStatus = false
+                    }
+                    androidx.compose.ui.window.Dialog(
+                        onDismissRequest = { showFriendStatus = false },
+                        properties = androidx.compose.ui.window.DialogProperties(usePlatformDefaultWidth = false)
+                    ) {
+                        Box(Modifier.fillMaxSize().background(Color.Black).clickable { showFriendStatus = false }, contentAlignment = Alignment.Center) {
+                            Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                                Box(Modifier.fillMaxWidth().padding(horizontal = 22.dp).height(3.dp).clip(CircleShape).background(Color.DarkGray)) {
+                                    var progress by remember { mutableFloatStateOf(0f) }
+                                    LaunchedEffect(Unit) {
+                                        val start = System.currentTimeMillis()
+                                        while (progress < 1f) {
+                                            progress = ((System.currentTimeMillis() - start) / 5_000f).coerceIn(0f, 1f)
+                                            kotlinx.coroutines.delay(50)
+                                        }
+                                    }
+                                    Box(Modifier.fillMaxWidth(progress).fillMaxHeight().clip(CircleShape).background(Mint))
+                                }
+                                Text("Status teman", color = Color.White, fontSize = 22.sp, fontWeight = FontWeight.Bold)
+                                Text("Status akan tertutup otomatis dalam 5 detik.", color = Color.LightGray, fontSize = 12.sp)
+                            }
+                            Text("×", color = Color.White, fontSize = 30.sp, modifier = Modifier.align(Alignment.TopEnd).padding(22.dp))
                         }
                     }
                 }
