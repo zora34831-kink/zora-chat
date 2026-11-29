@@ -137,7 +137,7 @@ private fun AdminApp(activity: ComponentActivity) {
         primary = Mint, onPrimary = Bg, background = Bg, surface = Panel,
         onBackground = Color.White, onSurface = Color.White, secondary = Soft
     )) {
-        Surface(Modifier.fillMaxSize(), color = Bg) {
+        Surface(Modifier.fillMaxSize().windowInsetsPadding(WindowInsets.safeDrawing).imePadding(), color = Bg) {
             if (!authorized) {
                 Column(
                     Modifier.fillMaxSize().background(Brush.verticalGradient(listOf(Color(0xFF142C38), Bg))).padding(24.dp),
