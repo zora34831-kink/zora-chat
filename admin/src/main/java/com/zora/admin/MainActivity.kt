@@ -123,12 +123,12 @@ private fun AdminApp(activity: ComponentActivity) {
                         }
                         .addOnFailureListener {
                             checking = false
-                            message = it.localizedMessage ?: "Login gagal."
+                            message = zoraErrorMessage(it, "Login gagal.")
                         }
                 }
             } catch (e: Exception) {
                 checking = false
-                message = e.localizedMessage ?: "Login Google gagal."
+                message = zoraErrorMessage(e, "Login Google gagal.")
             }
         }
     }
@@ -247,11 +247,11 @@ private fun AdminApp(activity: ComponentActivity) {
                                                         }
                                                     }.addOnFailureListener {
                                                         working = false
-                                                        message = it.localizedMessage ?: "Gagal memuat akun."
+                                                        message = zoraErrorMessage(it, "Gagal memuat akun.")
                                                     }
                                             }.addOnFailureListener {
                                                 working = false
-                                                message = it.localizedMessage ?: "Pencarian gagal."
+                                                message = zoraErrorMessage(it, "Pencarian gagal.")
                                             }
                                     }
                                 },
@@ -269,7 +269,7 @@ private fun AdminApp(activity: ComponentActivity) {
                                     usernameQuery = doc.getString("username").orEmpty()
                                     message = "Pengguna dipilih dari daftar."
                                 }
-                            }.addOnFailureListener { working = false; message = it.localizedMessage ?: "Gagal memuat pengguna." }
+                            }.addOnFailureListener { working = false; message = zoraErrorMessage(it, "Gagal memuat pengguna.") }
                         })
                         managedUser?.let { user ->
                             Column(Modifier.fillMaxWidth().background(Panel, RoundedCornerShape(20.dp)).padding(17.dp),
@@ -292,7 +292,7 @@ private fun AdminApp(activity: ComponentActivity) {
                                                 message = if (next) "Verified badge berhasil diaktifkan." else "Verified badge berhasil dicabut."
                                             }.addOnFailureListener {
                                                 working = false
-                                                message = it.localizedMessage ?: "Gagal mengubah verified badge."
+                                                message = zoraErrorMessage(it, "Gagal mengubah verified badge.")
                                             }
                                     },
                                     enabled = !working, modifier = Modifier.fillMaxWidth().height(47.dp),
@@ -346,7 +346,7 @@ private fun AdminApp(activity: ComponentActivity) {
                                                 message = "Pengaturan update berhasil disimpan dan disebarkan."
                                             }.addOnFailureListener {
                                                 working = false
-                                                message = it.localizedMessage ?: "Gagal menyimpan pengaturan."
+                                                message = zoraErrorMessage(it, "Gagal menyimpan pengaturan.")
                                             }
                                     }
                                 },
