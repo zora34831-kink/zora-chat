@@ -296,7 +296,9 @@ class WebRtcCallActivity : Activity() {
                     override fun onSetSuccess() {
                         callRef.update(mapOf("offerSdp" to mapOf("type" to desc.type.canonicalForm(), "sdp" to desc.description),
                             "mediaStartedAt" to FieldValue.serverTimestamp()))
+                            .addOnFailureListener { status.text = "Gagal mengirim penawaran koneksi."; endCall("failed") }
                     }
+                    override fun onSetFailure(error: String) { status.text = "Gagal menyiapkan koneksi: $error"; endCall("failed") }
                 }, desc)
             }
             override fun onSetSuccess() {}
@@ -322,7 +324,9 @@ class WebRtcCallActivity : Activity() {
                             peer?.setLocalDescription(object : SdpObserverAdapter() {
                                 override fun onSetSuccess() {
                                     callRef.update("answerSdp", mapOf("type" to answer.type.canonicalForm(), "sdp" to answer.description))
+                                        .addOnFailureListener { status.text = "Gagal mengirim jawaban koneksi."; endCall("failed") }
                                 }
+                                override fun onSetFailure(error: String) { status.text = "Jawaban koneksi gagal: $error"; endCall("failed") }
                             }, answer)
                         }
                         override fun onCreateFailure(error: String) { endCall("failed") }
