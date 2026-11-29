@@ -83,7 +83,7 @@ private fun AdminApp(activity: ComponentActivity) {
             val reg = db.collection("app_config").document("update").addSnapshotListener { doc, error ->
                 configLoading = false
                 if (error != null) {
-                    message = "Gagal memuat pengaturan: ${error.localizedMessage}"
+                    message = zoraErrorMessage(error, "Gagal memuat pengaturan.")
                 } else if (doc != null && doc.exists()) {
                     infoTitle = doc.getString("keterangan").orEmpty()
                     updateInfo = doc.getString("updateInfo").orEmpty()
@@ -120,7 +120,7 @@ private fun AdminApp(activity: ComponentActivity) {
                                 }
                                 .addOnFailureListener {
                                     checking = false
-                                    message = "Gagal memeriksa izin: ${it.localizedMessage}"
+                                    message = zoraErrorMessage(it, "Gagal memeriksa izin.")
                                     FirebaseAuth.getInstance().signOut()
                                 }
                         }
