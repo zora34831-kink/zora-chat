@@ -182,7 +182,7 @@ private fun AdminApp(activity: ComponentActivity) {
                     Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.fillMaxWidth()) {
                         Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
                             Text("ZORA ADMIN", color = Mint, fontSize = 12.sp, fontWeight = FontWeight.Bold, letterSpacing = 2.sp)
-                            Text(if (page == "users") "Kelola akun" else "Informasi & update", color = Color.White, fontSize = 25.sp, fontWeight = FontWeight.Bold)
+                            Text(when(page) { "users" -> "Kelola akun"; "moderation" -> "Moderasi & banding"; else -> "Informasi & update" }, color = Color.White, fontSize = 25.sp, fontWeight = FontWeight.Bold)
                         }
                         TextButton(onClick = {
                             FirebaseAuth.getInstance().signOut()
@@ -197,7 +197,7 @@ private fun AdminApp(activity: ComponentActivity) {
                         Modifier.fillMaxWidth().background(Panel, RoundedCornerShape(15.dp)).padding(4.dp),
                         horizontalArrangement = Arrangement.spacedBy(4.dp)
                     ) {
-                        listOf("users" to "PENGGUNA", "info" to "INFORMASI").forEach { (key, label) ->
+                        listOf("users" to "PENGGUNA", "moderation" to "MODERASI", "info" to "INFORMASI").forEach { (key, label) ->
                             TextButton(
                                 onClick = { page = key },
                                 modifier = Modifier.weight(1f),
@@ -288,7 +288,7 @@ private fun AdminApp(activity: ComponentActivity) {
                                 ) { Text(if (user.verified) "Cabut verified badge" else "Berikan verified badge") }
                             }
                         }
-                    } else {
+                    } else if (page == "info") {
                         Column(Modifier.fillMaxWidth().background(Panel, RoundedCornerShape(20.dp)).padding(16.dp),
                             verticalArrangement = Arrangement.spacedBy(11.dp)) {
                             Text("INFORMASI UPDATE APK", color = Mint, fontSize = 11.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.4.sp)
@@ -345,6 +345,7 @@ private fun AdminApp(activity: ComponentActivity) {
                             if (configLoading) LinearProgressIndicator(Modifier.fillMaxWidth(), color = Mint)
                         }
                     }
+                    if (page == "moderation") ModerationScreen(adminUid = adminUid, onMessage = { message = it })
                     Text(message, color = Soft, fontSize = 12.sp)
                     Text("ZORA CHAT • ADMIN TOOLS", color = Color(0xFF789196), fontSize = 10.sp, letterSpacing = 1.2.sp)
                 }
