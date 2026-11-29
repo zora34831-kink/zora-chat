@@ -213,10 +213,10 @@ private fun ZoraChatApp(activity: ComponentActivity) {
                     val credential = GoogleAuthProvider.getCredential(token, null)
                     auth.signInWithCredential(credential)
                         .addOnSuccessListener { signedUser = it.user; profileChecked = false; notice = "" }
-                        .addOnFailureListener { notice = it.localizedMessage ?: "Login gagal." }
+                        .addOnFailureListener { notice = zoraErrorMessage(it, "Login gagal.") }
                 }
             } catch (e: Exception) {
-                notice = e.localizedMessage ?: "Login Google gagal."
+                notice = zoraErrorMessage(e, "Login Google gagal.")
             }
         }
     }
@@ -381,7 +381,7 @@ private fun ZoraChatApp(activity: ComponentActivity) {
                             "uid" to uid, "username" to profile!!.username, "message" to appealText.trim(),
                             "status" to "pending", "createdAt" to FieldValue.serverTimestamp()
                         )).addOnSuccessListener { notice = "Banding berhasil dikirim. Tunggu pemeriksaan admin." }
-                            .addOnFailureListener { notice = it.localizedMessage ?: "Banding gagal dikirim." }
+                            .addOnFailureListener { notice = zoraErrorMessage(it, "Banding gagal dikirim.") }
                     },
                     notice = notice
                 )
@@ -461,7 +461,7 @@ private fun ZoraChatApp(activity: ComponentActivity) {
                                 activity.startActivity(Intent(activity, WebRtcCallActivity::class.java).apply {
                                     putExtra("callId", id); putExtra("caller", false); putExtra("type", type); putExtra("remoteUid", incomingCallerUid); putExtra("isDark", isDark)
                                 })
-                            }.addOnFailureListener { notice = it.localizedMessage ?: "Gagal menerima panggilan." }
+                            }.addOnFailureListener { notice = zoraErrorMessage(it, "Gagal menerima panggilan.") }
                             incomingCallId = null
                         }) { Text("TERIMA") }
                     },
@@ -667,8 +667,8 @@ private fun HomeScreen(
             }.addOnSuccessListener { download ->
                 db.collection("users").document(me.uid).update("photoUrl", download.toString())
                     .addOnSuccessListener { photoUploading = false; photoMessage = "Foto profil diperbarui." }
-                    .addOnFailureListener { photoUploading = false; photoMessage = it.localizedMessage ?: "Gagal menyimpan foto profil." }
-            }.addOnFailureListener { photoUploading = false; photoMessage = it.localizedMessage ?: "Upload foto gagal." }
+                    .addOnFailureListener { photoUploading = false; photoMessage = zoraErrorMessage(it, "Gagal menyimpan foto profil.") }
+            }.addOnFailureListener { photoUploading = false; photoMessage = zoraErrorMessage(it, "Upload foto gagal.") }
         }
     }
     val context = LocalContext.current
@@ -695,11 +695,11 @@ private fun HomeScreen(
                     )).addOnSuccessListener {
                         statusUploading = false; statusMessage = "Status berhasil dibagikan."
                     }.addOnFailureListener {
-                        statusUploading = false; statusMessage = it.localizedMessage ?: "Gagal menyimpan status."
+                        statusUploading = false; statusMessage = zoraErrorMessage(it, "Gagal menyimpan status.")
                     }
                 }
                 .addOnFailureListener {
-                    statusUploading = false; statusMessage = it.localizedMessage ?: "Upload status gagal."
+                    statusUploading = false; statusMessage = zoraErrorMessage(it, "Upload status gagal.")
                 }
         }
     }
@@ -831,7 +831,7 @@ private fun HomeScreen(
                                     val newRef = db.collection("usernames").document(clean)
                                     if (clean == me.username) userRef.update(mapOf("displayName" to editName.trim(), "bio" to editBio))
                                         .addOnSuccessListener { profileMessage = "Profil berhasil diperbarui." }
-                                        .addOnFailureListener { profileMessage = it.localizedMessage ?: "Gagal menyimpan profil." }
+                                        .addOnFailureListener { profileMessage = zoraErrorMessage(it, "Gagal menyimpan profil.") }
                                     else db.runTransaction { tx ->
                                         val exists = tx.get(newRef)
                                         if (exists.exists()) throw IllegalStateException("Username sudah digunakan.")
@@ -839,7 +839,7 @@ private fun HomeScreen(
                                         tx.delete(oldRef)
                                         tx.update(userRef, mapOf("username" to clean, "displayName" to editName.trim(), "bio" to editBio))
                                     }.addOnSuccessListener { profileMessage = "Profil berhasil diperbarui." }
-                                        .addOnFailureListener { profileMessage = it.localizedMessage ?: "Gagal menyimpan profil." }
+                                        .addOnFailureListener { profileMessage = zoraErrorMessage(it, "Gagal menyimpan profil.") }
                                 }
                             }, modifier = Modifier.fillMaxWidth(), shape = RoundedCornerShape(15.dp)) { Text("SIMPAN PROFIL") }
                             if (profileMessage.isNotBlank()) Text(profileMessage, color = accent, fontSize = 12.sp)
@@ -951,7 +951,7 @@ private fun HomeScreen(
                                             parseZoraUser(d)
                                         }
                                         searchMessage = if (results.isEmpty()) "Username tidak ditemukan." else ""
-                                    }.addOnFailureListener { searchMessage = it.localizedMessage ?: "Pencarian gagal." }
+                                    }.addOnFailureListener { searchMessage = zoraErrorMessage(it, "Pencarian gagal.") }
                             }.padding(8.dp)) })
                         if (searchMessage.isNotBlank()) Text(searchMessage, color = muted, fontSize = 12.sp)
                         LazyColumn(Modifier.weight(1f), contentPadding = PaddingValues(top = 10.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -962,7 +962,7 @@ private fun HomeScreen(
                                     val chat = ChatPreview(chatId, members, "", "", null, user)
                                     db.collection("chats").document(chatId).set(mapOf("memberIds" to members, "updatedAt" to FieldValue.serverTimestamp()),
                                         com.google.firebase.firestore.SetOptions.merge()).addOnSuccessListener { onOpenChat(chat) }
-                                        .addOnFailureListener { searchMessage = it.localizedMessage ?: "Tidak bisa membuka chat." }
+                                        .addOnFailureListener { searchMessage = zoraErrorMessage(it, "Tidak bisa membuka chat.") }
                                 }
                             }
                         }
@@ -1134,9 +1134,9 @@ private fun HomeScreen(
                                     "admins" to listOf(me.uid), "createdBy" to me.uid, "createdAt" to FieldValue.serverTimestamp(),
                                     "updatedAt" to FieldValue.serverTimestamp()))
                                     .addOnSuccessListener { groupCreating = false; showCreateGroup = false; groupName = ""; groupMembers = ""; onOpenChat(preview) }
-                                    .addOnFailureListener { groupCreating = false; profileMessage = it.localizedMessage ?: "Gagal membuat grup." }
+                                    .addOnFailureListener { groupCreating = false; profileMessage = zoraErrorMessage(it, "Gagal membuat grup.") }
                             }
-                        }.addOnFailureListener { groupCreating = false; profileMessage = it.localizedMessage ?: "Gagal mencari anggota." }
+                        }.addOnFailureListener { groupCreating = false; profileMessage = zoraErrorMessage(it, "Gagal mencari anggota.") }
                 }
             }) { Text(if (groupCreating) "MEMBUAT..." else "BUAT GRUP") }
         },
@@ -1299,7 +1299,7 @@ private fun ChatScreen(me: ZoraUser, chat: ChatPreview, isDark: Boolean, onBack:
         val reg = db.collection("chats").document(chat.id).collection("messages")
             .orderBy("createdAt", Query.Direction.ASCENDING)
             .addSnapshotListener { snap, e ->
-                if (e != null) error = e.localizedMessage ?: "Gagal memuat pesan."
+                if (e != null) error = zoraErrorMessage(e, "Gagal memuat pesan.")
                 else {
                     val incoming = snap?.documents.orEmpty().filter { it.getString("senderId") != me.uid }
                     incoming.forEach { doc ->
@@ -1352,7 +1352,7 @@ private fun ChatScreen(me: ZoraUser, chat: ChatPreview, isDark: Boolean, onBack:
                         })
                         callNotice = "Memanggil ${peer.displayName.ifBlank { peer.username }}..."
                     }
-                    .addOnFailureListener { callNotice = it.localizedMessage ?: "Panggilan gagal dibuat." }
+                    .addOnFailureListener { callNotice = zoraErrorMessage(it, "Panggilan gagal dibuat.") }
                 else callNotice = "Data kontak belum tersedia."
             }.padding(horizontal = 7.dp))
             if (!chat.isGroup) Text("▣", color = Mint, fontSize = 21.sp, modifier = Modifier.clickable {
@@ -1364,7 +1364,7 @@ private fun ChatScreen(me: ZoraUser, chat: ChatPreview, isDark: Boolean, onBack:
                         })
                         callNotice = "Memulai video call dengan ${peer.displayName.ifBlank { peer.username }}..."
                     }
-                    .addOnFailureListener { callNotice = it.localizedMessage ?: "Video call gagal dibuat." }
+                    .addOnFailureListener { callNotice = zoraErrorMessage(it, "Video call gagal dibuat.") }
                 else callNotice = "Data kontak belum tersedia."
             }.padding(horizontal = 7.dp))
             Box {
@@ -1381,7 +1381,7 @@ private fun ChatScreen(me: ZoraUser, chat: ChatPreview, isDark: Boolean, onBack:
                                 parseZoraUser(d)
                             }.sortedBy { it.username.lowercase() }
                             contactsLoading = false
-                        }.addOnFailureListener { contactError = it.localizedMessage ?: "Kontak gagal dimuat."; contactsLoading = false }
+                        }.addOnFailureListener { contactError = zoraErrorMessage(it, "Kontak gagal dimuat."); contactsLoading = false }
                     })
                 }
             }
@@ -1442,7 +1442,7 @@ private fun ChatScreen(me: ZoraUser, chat: ChatPreview, isDark: Boolean, onBack:
                             )
                             batch.update(chatRef, chatUpdates)
                         }.addOnSuccessListener { draft = ""; sending = false }
-                            .addOnFailureListener { error = it.localizedMessage ?: "Pesan gagal dikirim."; sending = false }
+                            .addOnFailureListener { error = zoraErrorMessage(it, "Pesan gagal dikirim."); sending = false }
                     }
                 },
                 enabled = draft.isNotBlank() && !sending, modifier = Modifier.height(52.dp), shape = RoundedCornerShape(18.dp)
@@ -1501,7 +1501,7 @@ private fun ChatScreen(me: ZoraUser, chat: ChatPreview, isDark: Boolean, onBack:
                                 val target = ChatPreview(id, members, "", "", null, user)
                                 db.collection("chats").document(id).set(mapOf("memberIds" to members, "updatedAt" to FieldValue.serverTimestamp()), com.google.firebase.firestore.SetOptions.merge())
                                     .addOnSuccessListener { showContacts = false; onOpenChat(target) }
-                                    .addOnFailureListener { contactError = it.localizedMessage ?: "Tidak bisa membuka chat." }
+                                    .addOnFailureListener { contactError = zoraErrorMessage(it, "Tidak bisa membuka chat.") }
                             }.padding(11.dp), verticalAlignment = Alignment.CenterVertically) {
                                 Avatar(user.displayName, user.online)
                                 Column(Modifier.weight(1f).padding(start = 10.dp)) {
@@ -1536,13 +1536,13 @@ private fun ChatScreen(me: ZoraUser, chat: ChatPreview, isDark: Boolean, onBack:
                         db.collection("chats").document(chat.id).collection("messages").document(target.id)
                             .update("deletedFor", FieldValue.arrayUnion(me.uid))
                             .addOnSuccessListener { showDeleteDialog = false; selectedMessage = null; deleteError = "" }
-                            .addOnFailureListener { deleteError = it.localizedMessage ?: "Gagal menghapus pesan."; showDeleteDialog = false; selectedMessage = null }
+                            .addOnFailureListener { deleteError = zoraErrorMessage(it, "Gagal menghapus pesan."); showDeleteDialog = false; selectedMessage = null }
                     }) { Text("Hapus untuk saya") }
                     if (isMine) TextButton(onClick = {
                         db.collection("chats").document(chat.id).collection("messages").document(target.id)
                             .delete()
                             .addOnSuccessListener { showDeleteDialog = false; selectedMessage = null; deleteError = "" }
-                            .addOnFailureListener { deleteError = it.localizedMessage ?: "Gagal menghapus untuk semua."; showDeleteDialog = false; selectedMessage = null }
+                            .addOnFailureListener { deleteError = zoraErrorMessage(it, "Gagal menghapus untuk semua."); showDeleteDialog = false; selectedMessage = null }
                     }) { Text("Hapus untuk semua", color = MaterialTheme.colorScheme.error) }
                     TextButton(onClick = { showDeleteDialog = false; selectedMessage = null }) { Text("Batal") }
                 }
