@@ -41,11 +41,29 @@ jobs:
           ZORA_STORE_PASSWORD: ${{ secrets.ZORA_STORE_PASSWORD }}
           ZORA_KEY_ALIAS: ${{ secrets.ZORA_KEY_ALIAS }}
         run: |
+          set +e
           test -n "$ZORA_STORE_PASSWORD" || { echo "Missing GitHub Secret: ZORA_STORE_PASSWORD"; exit 1; }
           test -n "$ZORA_KEY_ALIAS" || { echo "Missing GitHub Secret: ZORA_KEY_ALIAS"; exit 1; }
-          keytool -list -v -storetype PKCS12 -keystore zora-chat-release.jks -storepass "$ZORA_STORE_PASSWORD" -alias "$ZORA_KEY_ALIAS" > signing-key-check.txt
-          grep -E 'Alias name:|Entry type:|SHA1:' signing-key-check.txt
-          grep -q 'PrivateKeyEntry' signing-key-check.txt || { echo "The selected alias is not a private key entry"; exit 1; }
+
+          keytool -list -storetype PKCS12 -keystore zora-chat-release.jks -storepass:env ZORA_STORE_PASSWORD > signing-store-check.txt 2> signing-store-error.txt
+          STORE_STATUS=$?
+          if [ "$STORE_STATUS" -ne 0 ]; then
+            echo "Keystore could not be opened. Safe keytool diagnostic:"
+            cat signing-store-error.txt
+            exit "$STORE_STATUS"
+          fi
+          echo "Keystore password accepted."
+
+          keytool -list -v -storetype PKCS12 -keystore zora-chat-release.jks -storepass:env ZORA_STORE_PASSWORD -alias "$ZORA_KEY_ALIAS" > signing-key-check.txt 2> signing-key-error.txt
+          KEY_STATUS=$?
+          if [ "$KEY_STATUS" -ne 0 ]; then
+            echo "Keystore opened, but alias lookup failed. Safe keytool diagnostic:"
+            cat signing-key-error.txt
+            exit "$KEY_STATUS"
+          fi
+          grep -E 'Alias name:|Entry type:|SHA1:' signing-key-check.txt || true
+          grep -q 'PrivateKeyEntry' signing-key-check.txt || { echo "Alias is not a private key entry"; exit 1; }
+          echo "Signing key entry verified."
 
       - name: Build signed release APKs
         env:
