@@ -1067,15 +1067,19 @@ private fun HomeScreen(
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Text("Tampilkan status online", modifier = Modifier.weight(1f))
                     Switch(checked = showOnline, onCheckedChange = { value ->
+                        val previous = showOnline
                         showOnline = value
                         db.collection("users").document(me.uid).update("privacySettings", mapOf("showOnline" to value, "showLastSeen" to showLastSeen))
+                            .addOnFailureListener { showOnline = previous; profileMessage = zoraErrorMessage(it, "Gagal menyimpan pengaturan privasi.") }
                     })
                 }
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Text("Tampilkan terakhir dilihat", modifier = Modifier.weight(1f))
                     Switch(checked = showLastSeen, onCheckedChange = { value ->
+                        val previous = showLastSeen
                         showLastSeen = value
                         db.collection("users").document(me.uid).update("privacySettings", mapOf("showOnline" to showOnline, "showLastSeen" to value))
+                            .addOnFailureListener { showLastSeen = previous; profileMessage = zoraErrorMessage(it, "Gagal menyimpan pengaturan privasi.") }
                     })
                 }
             }
@@ -1092,8 +1096,10 @@ private fun HomeScreen(
                     Text("Izinkan notifikasi dari ZORA CHAT.", color = muted, fontSize = 11.sp)
                 }
                 Switch(checked = notificationsEnabled, onCheckedChange = { value ->
+                    val previous = notificationsEnabled
                     notificationsEnabled = value
                     db.collection("users").document(me.uid).update("notificationEnabled", value)
+                        .addOnFailureListener { notificationsEnabled = previous; profileMessage = zoraErrorMessage(it, "Gagal menyimpan pengaturan notifikasi.") }
                 })
             }
         },
