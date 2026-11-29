@@ -28,6 +28,10 @@ service cloud.firestore {
         && request.auth.uid == uid
         && request.resource.data.uid == resource.data.uid
         && request.resource.data.verified == resource.data.verified
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly([
+          'username', 'displayName', 'photoUrl', 'bio', 'online', 'lastSeen',
+          'notificationEnabled', 'privacySettings'
+        ])
       );
       allow delete: if isAdmin();
     }
@@ -94,6 +98,29 @@ service cloud.firestore {
         && request.auth.uid in resource.data.participants
         && request.resource.data.participants == resource.data.participants;
       allow delete: if isAdmin();
+    }
+
+    match /appeals/{appealId} {
+      allow create: if signedIn()
+        && request.resource.data.uid == request.auth.uid
+        && request.resource.data.status == 'pending'
+        && request.resource.data.message is string
+        && request.resource.data.message.size() >= 10
+        && request.resource.data.message.size() <= 1200;
+      allow read: if isAdmin() || (signedIn() && resource.data.uid == request.auth.uid);
+      allow update: if isAdmin();
+      allow delete: if isAdmin();
+    }
+
+    match /violations/{violationId} {
+      allow read: if signedIn();
+      allow create, update, delete: if isAdmin();
+    }
+
+    match /moderation_logs/{logId} {
+      allow read: if isAdmin();
+      allow create: if isAdmin() && request.resource.data.adminUid == request.auth.uid;
+      allow update, delete: if false;
     }
 
     match /app_config/{configId} {
