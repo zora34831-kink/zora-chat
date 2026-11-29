@@ -151,7 +151,9 @@ service cloud.firestore {
           && request.resource.data.text.size() > 0
           && request.resource.data.text.size() <= 4000
           && request.resource.data.readBy is list
-          && request.resource.data.readBy.hasOnly([request.auth.uid]);
+          && request.resource.data.readBy.hasOnly([request.auth.uid])
+          && request.resource.data.deliveredTo is list
+          && request.resource.data.deliveredTo.hasOnly([request.auth.uid]);
         allow update: if isChatMember(chatId) && (
           (
             request.resource.data.diff(resource.data).affectedKeys().hasOnly(['readBy'])
