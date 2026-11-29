@@ -42,7 +42,7 @@ service cloud.firestore {
         && request.resource.data.verified == resource.data.verified
         && request.resource.data.diff(resource.data).affectedKeys().hasOnly([
           'username', 'displayName', 'photoUrl', 'bio', 'online', 'lastSeen',
-          'notificationEnabled', 'privacySettings'
+          'notificationEnabled', 'privacySettings', 'fcmToken'
         ])
       ) || (
         signedIn()
