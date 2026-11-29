@@ -679,11 +679,15 @@ private fun HomeScreen(
     var showLastSeen by remember(me.uid, me.showLastSeen) { mutableStateOf(me.showLastSeen) }
     var showOnline by remember(me.uid, me.showOnline) { mutableStateOf(me.showOnline) }
     val notificationPermissionLauncher = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
-        if (!granted) {
-            notificationsEnabled = false
-            db.collection("users").document(me.uid).update("notificationEnabled", false)
-            profileMessage = "Izin notifikasi Android belum diberikan. Aktifkan melalui Pengaturan aplikasi."
-        }
+        notificationsEnabled = granted
+        db.collection("users").document(me.uid).update("notificationEnabled", granted)
+            .addOnSuccessListener {
+                profileMessage = if (granted) "Notifikasi ZORA CHAT berhasil diaktifkan." else "Izin notifikasi Android belum diberikan. Aktifkan melalui Pengaturan aplikasi."
+            }
+            .addOnFailureListener {
+                notificationsEnabled = me.notificationEnabled
+                profileMessage = zoraErrorMessage(it, "Gagal menyimpan pengaturan notifikasi.")
+            }
     }
     val profilePhotoPicker = rememberLauncherForActivityResult(ActivityResultContracts.GetContent()) { uri ->
         if (uri != null) {
