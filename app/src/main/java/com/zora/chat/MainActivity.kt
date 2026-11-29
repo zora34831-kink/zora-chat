@@ -6,6 +6,9 @@ import android.net.Uri
 import android.os.Build
 import android.os.Bundle
 import androidx.activity.ComponentActivity
+import androidx.lifecycle.DefaultLifecycleObserver
+import androidx.lifecycle.LifecycleOwner
+import androidx.lifecycle.ProcessLifecycleOwner
 import androidx.activity.compose.setContent
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
@@ -111,9 +114,34 @@ private data class AppUpdateConfig(
 )
 
 class MainActivity : ComponentActivity() {
+    private val presenceObserver = object : DefaultLifecycleObserver {
+        override fun onStart(owner: LifecycleOwner) { updatePresence(true) }
+        override fun onStop(owner: LifecycleOwner) { updatePresence(false) }
+    }
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        ProcessLifecycleOwner.get().lifecycle.addObserver(presenceObserver)
         setContent { ZoraChatApp(this) }
+    }
+
+    override fun onDestroy() {
+        ProcessLifecycleOwner.get().lifecycle.removeObserver(presenceObserver)
+        super.onDestroy()
+    }
+
+    private fun updatePresence(online: Boolean) {
+        val uid = FirebaseAuth.getInstance().currentUser?.uid ?: return
+        val ref = FirebaseFirestore.getInstance().collection("users").document(uid)
+        ref.get().addOnSuccessListener { doc ->
+            if (!doc.exists()) return@addOnSuccessListener
+            val privacy = doc.get("privacySettings") as? Map<*, *>
+            val showOnline = privacy?.get("showOnline") as? Boolean ?: true
+            val showLastSeen = privacy?.get("showLastSeen") as? Boolean ?: true
+            val values = mutableMapOf<String, Any>("online" to (online && showOnline))
+            if (showLastSeen) values["lastSeen"] = FieldValue.serverTimestamp()
+            ref.update(values)
+        }
     }
 }
 
