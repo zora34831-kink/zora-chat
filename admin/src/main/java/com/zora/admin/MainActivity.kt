@@ -11,6 +11,7 @@ import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
@@ -18,6 +19,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.google.android.gms.auth.api.signin.GoogleSignIn
@@ -25,7 +27,9 @@ import com.google.android.gms.auth.api.signin.GoogleSignInOptions
 import com.google.android.gms.common.api.ApiException
 import com.google.firebase.auth.FirebaseAuth
 import com.google.firebase.auth.GoogleAuthProvider
+import com.google.firebase.firestore.FieldValue
 import com.google.firebase.firestore.FirebaseFirestore
+import com.google.firebase.firestore.SetOptions
 
 private val Bg = Color(0xFF07131B)
 private val Panel = Color(0xFF132A35)
@@ -49,13 +53,47 @@ class MainActivity : ComponentActivity() {
 
 @Composable
 private fun AdminApp(activity: ComponentActivity) {
-    var message by remember { mutableStateOf("Masuk menggunakan akun yang sudah dimasukkan ke koleksi admins di Firestore.") }
+    var message by remember { mutableStateOf("Masuk menggunakan akun admin yang sudah diizinkan.") }
     var authorized by remember { mutableStateOf(false) }
     var checking by remember { mutableStateOf(false) }
     var usernameQuery by remember { mutableStateOf("") }
     var managedUser by remember { mutableStateOf<ManagedUser?>(null) }
     var working by remember { mutableStateOf(false) }
+    var page by remember { mutableStateOf("users") }
+
+    var infoTitle by remember { mutableStateOf("") }
+    var updateInfo by remember { mutableStateOf("") }
+    var updateLink by remember { mutableStateOf("") }
+    var minimumVersionName by remember { mutableStateOf("1.0.0") }
+    var minimumVersionCode by remember { mutableStateOf("1") }
+    var popupEnabled by remember { mutableStateOf(true) }
+    var chatLockEnabled by remember { mutableStateOf(true) }
+    var configLoading by remember { mutableStateOf(false) }
+    val adminUid = FirebaseAuth.getInstance().currentUser?.uid.orEmpty()
     val webClientIdRes = remember { activity.resources.getIdentifier("default_web_client_id", "string", activity.packageName) }
+
+    DisposableEffect(authorized) {
+        if (!authorized) {
+            onDispose { }
+        } else {
+            configLoading = true
+            val reg = db.collection("app_config").document("update").addSnapshotListener { doc, error ->
+                configLoading = false
+                if (error != null) {
+                    message = "Gagal memuat pengaturan: ${error.localizedMessage}"
+                } else if (doc != null && doc.exists()) {
+                    infoTitle = doc.getString("keterangan").orEmpty()
+                    updateInfo = doc.getString("updateInfo").orEmpty()
+                    updateLink = doc.getString("updateLink").orEmpty()
+                    minimumVersionName = doc.getString("minimumVersionName") ?: "1.0.0"
+                    minimumVersionCode = (doc.getLong("minimumVersionCode") ?: 1L).toString()
+                    popupEnabled = doc.getBoolean("popupEnabled") ?: true
+                    chatLockEnabled = doc.getBoolean("chatLockEnabled") ?: true
+                }
+            }
+            onDispose { reg.remove() }
+        }
+    }
 
     val launcher = rememberLauncherForActivityResult(ActivityResultContracts.StartActivityForResult()) { result ->
         if (result.resultCode == Activity.RESULT_OK && result.data != null) {
@@ -102,9 +140,7 @@ private fun AdminApp(activity: ComponentActivity) {
         Surface(Modifier.fillMaxSize(), color = Bg) {
             if (!authorized) {
                 Column(
-                    Modifier.fillMaxSize()
-                        .background(Brush.verticalGradient(listOf(Color(0xFF142C38), Bg)))
-                        .padding(24.dp),
+                    Modifier.fillMaxSize().background(Brush.verticalGradient(listOf(Color(0xFF142C38), Bg))).padding(24.dp),
                     verticalArrangement = Arrangement.SpaceBetween
                 ) {
                     Column(verticalArrangement = Arrangement.spacedBy(7.dp)) {
@@ -140,13 +176,13 @@ private fun AdminApp(activity: ComponentActivity) {
                     Modifier.fillMaxSize()
                         .background(Brush.verticalGradient(listOf(Color(0xFF102A34), Bg)))
                         .verticalScroll(rememberScrollState())
-                        .padding(horizontal = 20.dp, vertical = 22.dp),
-                    verticalArrangement = Arrangement.spacedBy(16.dp)
+                        .padding(horizontal = 18.dp, vertical = 18.dp),
+                    verticalArrangement = Arrangement.spacedBy(13.dp)
                 ) {
                     Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.fillMaxWidth()) {
                         Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
                             Text("ZORA ADMIN", color = Mint, fontSize = 12.sp, fontWeight = FontWeight.Bold, letterSpacing = 2.sp)
-                            Text("Kelola akun", color = Color.White, fontSize = 27.sp, fontWeight = FontWeight.Bold)
+                            Text(if (page == "users") "Kelola akun" else "Informasi & update", color = Color.White, fontSize = 25.sp, fontWeight = FontWeight.Bold)
                         }
                         TextButton(onClick = {
                             FirebaseAuth.getInstance().signOut()
@@ -157,110 +193,173 @@ private fun AdminApp(activity: ComponentActivity) {
                             message = "Sesi admin berakhir."
                         }) { Text("Keluar") }
                     }
-
-                    Column(
-                        Modifier.fillMaxWidth().background(Panel, RoundedCornerShape(22.dp)).padding(17.dp),
-                        verticalArrangement = Arrangement.spacedBy(12.dp)
+                    Row(
+                        Modifier.fillMaxWidth().background(Panel, RoundedCornerShape(15.dp)).padding(4.dp),
+                        horizontalArrangement = Arrangement.spacedBy(4.dp)
                     ) {
-                        Text("Pencarian pengguna", fontWeight = FontWeight.SemiBold, fontSize = 17.sp)
-                        OutlinedTextField(
-                            value = usernameQuery,
-                            onValueChange = { usernameQuery = it.lowercase().filter { c -> c.isLetterOrDigit() || c == '_' }.take(20) },
-                            modifier = Modifier.fillMaxWidth(),
-                            singleLine = true,
-                            label = { Text("Username") },
-                            leadingIcon = { Text("@", color = Mint) },
-                            shape = RoundedCornerShape(14.dp)
-                        )
-                        Button(
-                            onClick = {
-                                val name = usernameQuery.trim()
-                                if (name.length < 3) {
-                                    message = "Masukkan username minimal 3 karakter."
-                                    managedUser = null
-                                } else {
-                                    working = true
-                                    managedUser = null
-                                    message = "Mencari akun..."
-                                    db.collection("usernames").document(name).get()
-                                        .addOnSuccessListener { usernameDoc ->
-                                            val uid = usernameDoc.getString("uid")
-                                            if (uid.isNullOrBlank()) {
-                                                working = false
-                                                message = "Username @$name tidak ditemukan."
-                                            } else {
-                                                db.collection("users").document(uid).get()
-                                                    .addOnSuccessListener { userDoc ->
-                                                        working = false
-                                                        if (!userDoc.exists()) {
-                                                            message = "Data profil tidak ditemukan."
-                                                        } else {
-                                                            managedUser = ManagedUser(
-                                                                uid = uid,
-                                                                username = userDoc.getString("username").orEmpty(),
-                                                                displayName = userDoc.getString("displayName").orEmpty(),
-                                                                verified = userDoc.getBoolean("verified") == true
-                                                            )
-                                                            message = "Akun ditemukan."
-                                                        }
-                                                    }
-                                                    .addOnFailureListener {
-                                                        working = false
-                                                        message = it.localizedMessage ?: "Gagal memuat akun."
-                                                    }
-                                            }
-                                        }
-                                        .addOnFailureListener {
-                                            working = false
-                                            message = it.localizedMessage ?: "Pencarian gagal."
-                                        }
-                                }
-                            },
-                            enabled = !working,
-                            modifier = Modifier.fillMaxWidth().height(48.dp),
-                            shape = RoundedCornerShape(14.dp)
-                        ) { Text(if (working) "Memproses..." else "Cari pengguna") }
-                    }
-
-                    managedUser?.let { user ->
-                        Column(
-                            Modifier.fillMaxWidth().background(Panel, RoundedCornerShape(22.dp)).padding(18.dp),
-                            verticalArrangement = Arrangement.spacedBy(11.dp)
-                        ) {
-                            Text("HASIL PENCARIAN", color = Mint, fontSize = 10.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.5.sp)
-                            Text(user.displayName.ifBlank { user.username }, fontSize = 20.sp, fontWeight = FontWeight.Bold)
-                            Text("@${user.username}", color = Soft, fontSize = 13.sp)
-                            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                                Text("Verified badge", color = Color.White, modifier = Modifier.weight(1f))
-                                Text(if (user.verified) "Aktif" else "Nonaktif", color = if (user.verified) Mint else Soft, fontSize = 12.sp)
-                            }
-                            Button(
-                                onClick = {
-                                    working = true
-                                    val next = !user.verified
-                                    db.collection("users").document(user.uid)
-                                        .update("verified", next)
-                                        .addOnSuccessListener {
-                                            managedUser = user.copy(verified = next)
-                                            working = false
-                                            message = if (next) "Verified badge berhasil diaktifkan." else "Verified badge berhasil dicabut."
-                                        }
-                                        .addOnFailureListener {
-                                            working = false
-                                            message = it.localizedMessage ?: "Gagal mengubah verified badge."
-                                        }
-                                },
-                                enabled = !working,
-                                modifier = Modifier.fillMaxWidth().height(48.dp),
-                                shape = RoundedCornerShape(14.dp)
-                            ) { Text(if (user.verified) "Cabut verified badge" else "Berikan verified badge") }
+                        listOf("users" to "PENGGUNA", "info" to "INFORMASI").forEach { (key, label) ->
+                            TextButton(
+                                onClick = { page = key },
+                                modifier = Modifier.weight(1f),
+                                colors = ButtonDefaults.textButtonColors(
+                                    containerColor = if (page == key) Color(0xFF244451) else Color.Transparent,
+                                    contentColor = if (page == key) Mint else Soft
+                                )
+                            ) { Text(label, fontWeight = FontWeight.Bold, fontSize = 11.sp) }
                         }
                     }
 
+                    if (page == "users") {
+                        Column(
+                            Modifier.fillMaxWidth().background(Panel, RoundedCornerShape(20.dp)).padding(16.dp),
+                            verticalArrangement = Arrangement.spacedBy(11.dp)
+                        ) {
+                            Text("Pencarian pengguna", fontWeight = FontWeight.SemiBold, fontSize = 17.sp)
+                            OutlinedTextField(
+                                value = usernameQuery,
+                                onValueChange = { usernameQuery = it.lowercase().filter { c -> c.isLetterOrDigit() || c == '_' }.take(20) },
+                                modifier = Modifier.fillMaxWidth(), singleLine = true, label = { Text("Username") },
+                                leadingIcon = { Text("@", color = Mint) }, shape = RoundedCornerShape(14.dp)
+                            )
+                            Button(
+                                onClick = {
+                                    val name = usernameQuery.trim()
+                                    if (name.length < 3) {
+                                        message = "Masukkan username minimal 3 karakter."
+                                        managedUser = null
+                                    } else {
+                                        working = true
+                                        managedUser = null
+                                        db.collection("usernames").document(name).get()
+                                            .addOnSuccessListener { usernameDoc ->
+                                                val uid = usernameDoc.getString("uid")
+                                                if (uid.isNullOrBlank()) {
+                                                    working = false
+                                                    message = "Username @$name tidak ditemukan."
+                                                } else db.collection("users").document(uid).get()
+                                                    .addOnSuccessListener { userDoc ->
+                                                        working = false
+                                                        if (!userDoc.exists()) message = "Data profil tidak ditemukan."
+                                                        else {
+                                                            managedUser = ManagedUser(uid, userDoc.getString("username").orEmpty(),
+                                                                userDoc.getString("displayName").orEmpty(), userDoc.getBoolean("verified") == true)
+                                                            message = "Akun ditemukan."
+                                                        }
+                                                    }.addOnFailureListener {
+                                                        working = false
+                                                        message = it.localizedMessage ?: "Gagal memuat akun."
+                                                    }
+                                            }.addOnFailureListener {
+                                                working = false
+                                                message = it.localizedMessage ?: "Pencarian gagal."
+                                            }
+                                    }
+                                },
+                                enabled = !working, modifier = Modifier.fillMaxWidth().height(47.dp),
+                                shape = RoundedCornerShape(14.dp)
+                            ) { Text(if (working) "Memproses..." else "Cari pengguna") }
+                        }
+                        managedUser?.let { user ->
+                            Column(Modifier.fillMaxWidth().background(Panel, RoundedCornerShape(20.dp)).padding(17.dp),
+                                verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                                Text("HASIL PENCARIAN", color = Mint, fontSize = 10.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.5.sp)
+                                Text(user.displayName.ifBlank { user.username }, fontSize = 20.sp, fontWeight = FontWeight.Bold)
+                                Text("@${user.username}", color = Soft, fontSize = 13.sp)
+                                Row(verticalAlignment = Alignment.CenterVertically) {
+                                    Text("Verified badge", modifier = Modifier.weight(1f))
+                                    Text(if (user.verified) "Aktif" else "Nonaktif", color = if (user.verified) Mint else Soft, fontSize = 12.sp)
+                                }
+                                Button(
+                                    onClick = {
+                                        working = true
+                                        val next = !user.verified
+                                        db.collection("users").document(user.uid).update("verified", next)
+                                            .addOnSuccessListener {
+                                                managedUser = user.copy(verified = next)
+                                                working = false
+                                                message = if (next) "Verified badge berhasil diaktifkan." else "Verified badge berhasil dicabut."
+                                            }.addOnFailureListener {
+                                                working = false
+                                                message = it.localizedMessage ?: "Gagal mengubah verified badge."
+                                            }
+                                    },
+                                    enabled = !working, modifier = Modifier.fillMaxWidth().height(47.dp),
+                                    shape = RoundedCornerShape(14.dp)
+                                ) { Text(if (user.verified) "Cabut verified badge" else "Berikan verified badge") }
+                            }
+                        }
+                    } else {
+                        Column(Modifier.fillMaxWidth().background(Panel, RoundedCornerShape(20.dp)).padding(16.dp),
+                            verticalArrangement = Arrangement.spacedBy(11.dp)) {
+                            Text("INFORMASI UPDATE APK", color = Mint, fontSize = 11.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.4.sp)
+                            OutlinedTextField(value = infoTitle, onValueChange = { infoTitle = it.take(80) },
+                                modifier = Modifier.fillMaxWidth(), label = { Text("KETERANGAN") }, singleLine = true)
+                            OutlinedTextField(value = updateInfo, onValueChange = { updateInfo = it.take(1500) },
+                                modifier = Modifier.fillMaxWidth(), label = { Text("UPDATE VERSI / INFO LAINNYA") }, minLines = 3)
+                            OutlinedTextField(value = updateLink, onValueChange = { updateLink = it.take(500) },
+                                modifier = Modifier.fillMaxWidth(), label = { Text("LINK UPDATE") }, singleLine = true)
+                            Divider(color = Color(0xFF34505B))
+                            Text("PENGATURAN VERSI", fontWeight = FontWeight.Bold, color = Mint, fontSize = 11.sp)
+                            OutlinedTextField(value = minimumVersionName, onValueChange = { minimumVersionName = it.take(24) },
+                                modifier = Modifier.fillMaxWidth(), label = { Text("Nama versi minimum (contoh 1.5.0)") }, singleLine = true)
+                            OutlinedTextField(value = minimumVersionCode, onValueChange = { minimumVersionCode = it.filter(Char::isDigit).take(9) },
+                                modifier = Modifier.fillMaxWidth(), label = { Text("Kode versi minimum (versionCode)") },
+                                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number), singleLine = true)
+                            Divider(color = Color(0xFF34505B))
+                            SettingToggle("POPUP INFORMASI UPDATE", "Tampilkan popup pada pengguna versi lama.", popupEnabled) { popupEnabled = it }
+                            SettingToggle("KUNCI CHAT VERSI LAMA", "Pengguna di bawah versi minimum tidak bisa membuka chat.", chatLockEnabled) { chatLockEnabled = it }
+                            Button(
+                                onClick = {
+                                    val code = minimumVersionCode.toLongOrNull()
+                                    if (infoTitle.isBlank() || updateInfo.isBlank() || updateLink.isBlank() || minimumVersionName.isBlank() || code == null || code < 1) {
+                                        message = "Lengkapi keterangan, info, link, dan kode versi minimum yang valid."
+                                    } else if (!updateLink.startsWith("https://") && !updateLink.startsWith("http://")) {
+                                        message = "Link update harus diawali https:// atau http://."
+                                    } else {
+                                        working = true
+                                        val data = mapOf(
+                                            "keterangan" to infoTitle.trim(),
+                                            "updateInfo" to updateInfo.trim(),
+                                            "updateLink" to updateLink.trim(),
+                                            "minimumVersionName" to minimumVersionName.trim(),
+                                            "minimumVersionCode" to code,
+                                            "popupEnabled" to popupEnabled,
+                                            "chatLockEnabled" to chatLockEnabled,
+                                            "updatedAt" to FieldValue.serverTimestamp(),
+                                            "updatedBy" to adminUid
+                                        )
+                                        db.collection("app_config").document("update").set(data, SetOptions.merge())
+                                            .addOnSuccessListener {
+                                                working = false
+                                                message = "Pengaturan update berhasil disimpan dan disebarkan."
+                                            }.addOnFailureListener {
+                                                working = false
+                                                message = it.localizedMessage ?: "Gagal menyimpan pengaturan."
+                                            }
+                                    }
+                                },
+                                enabled = !working && !configLoading,
+                                modifier = Modifier.fillMaxWidth().height(50.dp),
+                                shape = RoundedCornerShape(15.dp)
+                            ) { Text(if (working) "Menyimpan..." else "SIMPAN PENGATURAN UPDATE") }
+                            if (configLoading) LinearProgressIndicator(Modifier.fillMaxWidth(), color = Mint)
+                        }
+                    }
                     Text(message, color = Soft, fontSize = 12.sp)
                     Text("ZORA CHAT • ADMIN TOOLS", color = Color(0xFF789196), fontSize = 10.sp, letterSpacing = 1.2.sp)
                 }
             }
         }
+    }
+}
+
+@Composable
+private fun SettingToggle(title: String, description: String, checked: Boolean, onCheckedChange: (Boolean) -> Unit) {
+    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
+            Text(title, fontWeight = FontWeight.SemiBold, fontSize = 13.sp)
+            Text(description, color = Soft, fontSize = 11.sp)
+        }
+        Switch(checked = checked, onCheckedChange = onCheckedChange)
     }
 }
