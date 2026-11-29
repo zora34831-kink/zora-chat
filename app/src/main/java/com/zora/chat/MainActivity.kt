@@ -653,6 +653,7 @@ private fun HomeScreen(
                         }
                     }
                 }
+            }
                 if (showFriendStatus) {
                     LaunchedEffect(showFriendStatus) {
                         kotlinx.coroutines.delay(5_000)
