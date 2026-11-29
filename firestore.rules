@@ -70,6 +70,12 @@ service cloud.firestore {
       }
     }
 
+
+    match /app_config/{configId} {
+      allow read: if signedIn();
+      allow write: if isAdmin();
+    }
+
     match /admins/{uid} {
       allow read: if signedIn() && (request.auth.uid == uid || isAdmin());
       allow write: if isAdmin();
