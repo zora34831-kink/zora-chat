@@ -1362,9 +1362,6 @@ private fun ChatScreen(me: ZoraUser, chat: ChatPreview, isDark: Boolean, onBack:
                                 "lastSenderId" to me.uid,
                                 "updatedAt" to FieldValue.serverTimestamp()
                             )
-                            currentMemberIds.filter { it != me.uid }.forEach { recipientUid ->
-                                chatUpdates["unreadCounts.$recipientUid"] = FieldValue.increment(1)
-                            }
                             batch.update(chatRef, chatUpdates)
                         }.addOnSuccessListener { draft = ""; sending = false }
                             .addOnFailureListener { error = it.localizedMessage ?: "Pesan gagal dikirim."; sending = false }
