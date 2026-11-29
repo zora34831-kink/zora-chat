@@ -186,6 +186,10 @@ service cloud.firestore {
         && request.resource.data.participants is list
         && request.resource.data.participants.size() == 2
         && request.resource.data.participants.hasAll([request.auth.uid, request.resource.data.receiverId])
+        && request.resource.data.chatId is string
+        && exists(/databases/$(database)/documents/chats/$(request.resource.data.chatId))
+        && get(/databases/$(database)/documents/chats/$(request.resource.data.chatId)).data.get('isGroup', false) == false
+        && get(/databases/$(database)/documents/chats/$(request.resource.data.chatId)).data.memberIds.toSet() == request.resource.data.participants.toSet()
         && request.resource.data.status == 'ringing'
         && request.resource.data.type in ['audio', 'video'];
       allow read: if signedIn() && (
