@@ -474,27 +474,33 @@ private fun ZoraChatApp(activity: ComponentActivity) {
                 )
             }
             if (signedUser != null && outdated && updateConfig?.popupEnabled == true && !updatePopupDismissed) {
-                AlertDialog(
+                Dialog(
                     onDismissRequest = { updatePopupDismissed = true },
-                    title = { Text(updateConfig?.keterangan?.ifBlank { "Update ZORA CHAT" } ?: "Update ZORA CHAT") },
-                    text = {
-                        Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                            Text("Versi terbaru: ${updateConfig?.minimumVersionName.orEmpty()}")
-                            Text(updateConfig?.updateInfo.orEmpty())
-                            if (updateConfig?.chatLockEnabled == true) {
-                                Text("Chat akan tetap terkunci sampai aplikasi diperbarui.")
-                            }
+                    properties = DialogProperties(usePlatformDefaultWidth = false)
+                ) {
+                    Column(
+                        Modifier.fillMaxWidth().padding(horizontal = 22.dp)
+                            .clip(RoundedCornerShape(28.dp))
+                            .background(Brush.verticalGradient(listOf(panelBg, pageBg)))
+                            .border(1.dp, MaterialTheme.colorScheme.primary.copy(alpha = .38f), RoundedCornerShape(28.dp))
+                            .padding(22.dp),
+                        verticalArrangement = Arrangement.spacedBy(13.dp)
+                    ) {
+                        Text("PEMBARUAN ZORA CHAT", color = MaterialTheme.colorScheme.primary, fontSize = 10.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.8.sp)
+                        Text(updateConfig?.keterangan?.ifBlank { "Update ZORA CHAT" } ?: "Update ZORA CHAT", color = textMain, fontSize = 22.sp, fontWeight = FontWeight.Bold)
+                        Text("Versi terbaru: ${updateConfig?.minimumVersionName.orEmpty()}", color = textMain, fontWeight = FontWeight.SemiBold)
+                        Text(updateConfig?.updateInfo.orEmpty(), color = textMuted, fontSize = 13.sp)
+                        if (updateConfig?.chatLockEnabled == true) {
+                            Text("Chat akan tetap terkunci sampai aplikasi diperbarui.", color = MaterialTheme.colorScheme.error, fontSize = 12.sp)
                         }
-                    },
-                    confirmButton = {
-                        TextButton(onClick = { openUpdateLink(activity, updateConfig?.updateLink.orEmpty()) }) {
+                        Button(onClick = { openUpdateLink(activity, updateConfig?.updateLink.orEmpty()) }, modifier = Modifier.fillMaxWidth(), shape = RoundedCornerShape(15.dp)) {
                             Text("UPDATE SEKARANG")
                         }
-                    },
-                    dismissButton = {
-                        TextButton(onClick = { updatePopupDismissed = true }) { Text("NANTI") }
+                        TextButton(onClick = { updatePopupDismissed = true }, modifier = Modifier.align(Alignment.CenterHorizontally)) {
+                            Text("NANTI", color = textMuted)
+                        }
                     }
-                )
+                }
             }
             }
         }
