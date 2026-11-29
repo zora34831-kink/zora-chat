@@ -31,6 +31,13 @@ service cloud.firestore {
         && request.auth.uid in get(/databases/$(database)/documents/chats/$(chatId)).data.memberIds;
     }
 
+    function canSubmitAppeal(uid) {
+      return signedIn()
+        && request.auth.uid == uid
+        && exists(/databases/$(database)/documents/users/$(uid))
+        && get(/databases/$(database)/documents/users/$(uid)).data.get('accountStatus', 'active') == 'suspended';
+    }
+
     match /users/{uid} {
       allow read: if signedIn();
       allow create: if signedIn()
@@ -348,7 +355,7 @@ service cloud.firestore {
     }
 
     match /appeals/{appealId} {
-      allow create: if signedIn()
+      allow create: if canSubmitAppeal(request.auth.uid)
         && appealId == request.auth.uid
         && request.resource.data.uid == request.auth.uid
         && request.resource.data.status == 'pending'
@@ -357,7 +364,7 @@ service cloud.firestore {
         && request.resource.data.message.size() <= 1200;
       allow read: if isAdmin() || (signedIn() && resource.data.uid == request.auth.uid);
       allow update: if isAdmin() || (
-        signedIn()
+        canSubmitAppeal(request.auth.uid)
         && appealId == request.auth.uid
         && resource.data.uid == request.auth.uid
         && resource.data.status != 'pending'
