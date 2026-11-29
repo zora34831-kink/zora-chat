@@ -82,7 +82,8 @@ data class ZoraUser(
     val lastSeen: Timestamp? = null,
     val accountStatus: String = "active",
     val suspensionReason: String = "",
-    val suspendedUntil: Timestamp? = null
+    val suspendedUntil: Timestamp? = null,
+    val restoredNotice: Boolean = false
 )
 
 data class ChatPreview(
@@ -120,7 +121,8 @@ private fun parseZoraUser(doc: DocumentSnapshot): ZoraUser {
         lastSeen = if (showLastSeen) doc.getTimestamp("lastSeen") else null,
         accountStatus = doc.getString("accountStatus") ?: "active",
         suspensionReason = doc.getString("suspensionReason").orEmpty(),
-        suspendedUntil = doc.getTimestamp("suspendedUntil")
+        suspendedUntil = doc.getTimestamp("suspendedUntil"),
+        restoredNotice = doc.getBoolean("restoredNotice") == true
     )
 }
 
@@ -348,6 +350,10 @@ private fun ZoraChatApp(activity: ComponentActivity) {
                     onUpdate = { openUpdateLink(activity, updateConfig?.updateLink.orEmpty()) }
                 )
                 !profileChecked -> LoadingScreen()
+                profile?.restoredNotice == true -> AccountRestoredScreen(
+                    isDark = isDark,
+                    onContinue = { db.collection("users").document(profile!!.uid).update("restoredNotice", false) }
+                )
                 profile != null && (profile!!.accountStatus == "blocked" || profile!!.accountStatus == "suspended") -> AccountStatusScreen(
                     me = profile!!,
                     isDark = isDark,
