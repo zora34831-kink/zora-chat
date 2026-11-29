@@ -1236,6 +1236,13 @@ private fun ChatScreen(me: ZoraUser, chat: ChatPreview, isDark: Boolean, onBack:
             .addSnapshotListener { snap, e ->
                 if (e != null) error = e.localizedMessage ?: "Gagal memuat pesan."
                 else {
+                    val incoming = snap?.documents.orEmpty().filter { it.getString("senderId") != me.uid }
+                    incoming.forEach { doc ->
+                        val delivered = (doc.get("deliveredTo") as? List<*>)?.filterIsInstance<String>().orEmpty()
+                        if (me.uid !in delivered) {
+                            doc.reference.update("deliveredTo", FieldValue.arrayUnion(me.uid))
+                        }
+                    }
                     messages = snap?.documents.orEmpty().map { d ->
                         ChatMessage(d.id, d.getString("text").orEmpty(), d.getString("senderId").orEmpty(),
                             d.getTimestamp("createdAt"), (d.get("readBy") as? List<*>)?.filterIsInstance<String>().orEmpty(),
