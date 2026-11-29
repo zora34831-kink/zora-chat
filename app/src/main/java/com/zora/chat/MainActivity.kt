@@ -444,7 +444,7 @@ private fun ZoraChatApp(activity: ComponentActivity) {
                 )
             }
             if (incomingCallId != null) {
-                AlertDialog(
+                ZoraAlertDialog(
                     onDismissRequest = {
                         incomingCallId?.let { db.collection("calls").document(it).update("status", "rejected") }
                         incomingCallId = null
@@ -1055,7 +1055,7 @@ private fun HomeScreen(
             }
         }
     }
-    if (showPrivacySettings) AlertDialog(
+    if (showPrivacySettings) ZoraAlertDialog(
         onDismissRequest = { showPrivacySettings = false },
         title = { Text("Privasi & keamanan") },
         text = {
@@ -1078,7 +1078,7 @@ private fun HomeScreen(
         },
         confirmButton = { TextButton(onClick = { showPrivacySettings = false }) { Text("SELESAI") } }
     )
-    if (showNotificationSettings) AlertDialog(
+    if (showNotificationSettings) ZoraAlertDialog(
         onDismissRequest = { showNotificationSettings = false },
         title = { Text("Notifikasi") },
         text = {
@@ -1095,7 +1095,7 @@ private fun HomeScreen(
         },
         confirmButton = { TextButton(onClick = { showNotificationSettings = false }) { Text("SELESAI") } }
     )
-    if (showStatusPicker) AlertDialog(
+    if (showStatusPicker) ZoraAlertDialog(
         onDismissRequest = { showStatusPicker = false },
         title = { Text("Buat status") },
         text = { Text("Pilih media yang ingin dibagikan. Status akan hilang otomatis setelah 24 jam.") },
@@ -1110,7 +1110,7 @@ private fun HomeScreen(
     statusViewerStart?.let { start ->
         StatusViewerDialog(statuses = statusItems, startIndex = start, viewerUid = me.uid, onClose = { statusViewerStart = null })
     }
-    if (showCreateGroup) AlertDialog(
+    if (showCreateGroup) ZoraAlertDialog(
         onDismissRequest = { if (!groupCreating) showCreateGroup = false },
         title = { Text("Buat grup baru") },
         text = {
@@ -1148,7 +1148,7 @@ private fun HomeScreen(
         },
         dismissButton = { TextButton(onClick = { showCreateGroup = false }) { Text("BATAL") } }
     )
-    if (showLogout) AlertDialog(
+    if (showLogout) ZoraAlertDialog(
         onDismissRequest = { showLogout = false },
         title = { Text("Keluar dari ZORA CHAT?") },
         text = { Text("Kamu perlu masuk kembali dengan Google untuk menggunakan akun ini.") },
@@ -1490,7 +1490,7 @@ private fun ChatScreen(me: ZoraUser, chat: ChatPreview, isDark: Boolean, onBack:
         currentUid = me.uid,
         onClose = { showGroupMembers = false }
     )
-    if (showContacts) AlertDialog(
+    if (showContacts) ZoraAlertDialog(
         onDismissRequest = { showContacts = false },
         title = { Text("Kontak", color = White) },
         text = {
@@ -1527,7 +1527,7 @@ private fun ChatScreen(me: ZoraUser, chat: ChatPreview, isDark: Boolean, onBack:
     if (showDeleteDialog && selectedMessage != null) {
         val target = selectedMessage!!
         val isMine = target.senderId == me.uid
-        AlertDialog(
+        ZoraAlertDialog(
             onDismissRequest = { showDeleteDialog = false; selectedMessage = null },
             title = { Text("Hapus pesan?", color = MaterialTheme.colorScheme.onSurface) },
             text = {
