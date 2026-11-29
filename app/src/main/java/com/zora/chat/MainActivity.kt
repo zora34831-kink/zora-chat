@@ -823,7 +823,7 @@ private fun HomeScreen(
                 OutlinedTextField(groupName, { groupName = it.take(60) }, modifier = Modifier.fillMaxWidth(), label = { Text("Nama grup") }, singleLine = true)
                 OutlinedTextField(groupMembers, { groupMembers = it.lowercase().take(500) }, modifier = Modifier.fillMaxWidth(),
                     label = { Text("Username anggota (pisahkan dengan koma)") }, minLines = 2)
-                Text("Masukkan minimal satu username teman selain akun lu.", color = textMuted, fontSize = 11.sp)
+                Text("Masukkan minimal satu username teman selain akun lu.", color = muted, fontSize = 11.sp)
             }
         },
         confirmButton = {
@@ -939,7 +939,7 @@ private fun UserRow(user: ZoraUser, onClick: () -> Unit) {
 private fun ChatRow(chat: ChatPreview, myUid: String, onClick: () -> Unit) {
     val user = chat.other
     if (!chat.isGroup && user == null) return
-    val label = if (chat.isGroup) chat.title.ifBlank { "Grup ZORA" } else user?.displayName?.ifBlank { user.username } ?: "Pengguna"
+    val label = if (chat.isGroup) chat.title.ifBlank { "Grup ZORA" } else user?.let { it.displayName.ifBlank { it.username } } ?: "Pengguna"
     Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(19.dp)).background(Panel).clickable { onClick() }.padding(14.dp), verticalAlignment = Alignment.CenterVertically) {
         Avatar(label, user?.online == true)
         Column(Modifier.weight(1f).padding(start = 12.dp)) {
