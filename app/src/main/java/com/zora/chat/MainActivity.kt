@@ -824,7 +824,7 @@ private fun HomeScreen(
         }
     )
     statusViewerStart?.let { start ->
-        StatusViewerDialog(statuses = statusItems, startIndex = start, onClose = { statusViewerStart = null })
+        StatusViewerDialog(statuses = statusItems, startIndex = start, viewerUid = me.uid, onClose = { statusViewerStart = null })
     }
     if (showCreateGroup) AlertDialog(
         onDismissRequest = { if (!groupCreating) showCreateGroup = false },
