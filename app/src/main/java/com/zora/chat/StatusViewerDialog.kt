@@ -1,0 +1,92 @@
+package com.zora.chat
+
+import android.widget.VideoView
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.material3.*
+import androidx.compose.runtime.*
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import androidx.compose.ui.viewinterop.AndroidView
+import androidx.compose.ui.window.Dialog
+import androidx.compose.ui.window.DialogProperties
+import coil.compose.AsyncImage
+import kotlinx.coroutines.delay
+
+internal data class ZoraStatus(
+    val id: String,
+    val ownerUid: String,
+    val username: String,
+    val displayName: String,
+    val mediaUrl: String,
+    val mediaType: String,
+    val createdAtMillis: Long
+)
+
+@Composable
+internal fun StatusViewerDialog(
+    statuses: List<ZoraStatus>,
+    startIndex: Int,
+    onClose: () -> Unit
+) {
+    var index by remember(statuses, startIndex) { mutableIntStateOf(startIndex.coerceIn(0, (statuses.size - 1).coerceAtLeast(0))) }
+    val current = statuses.getOrNull(index)
+    fun next() {
+        if (index + 1 < statuses.size) index++ else onClose()
+    }
+
+    LaunchedEffect(index, current?.mediaType) {
+        if (current?.mediaType != "video") {
+            delay(5_000)
+            next()
+        }
+    }
+
+    if (current != null) Dialog(
+        onDismissRequest = onClose,
+        properties = DialogProperties(usePlatformDefaultWidth = false)
+    ) {
+        Box(Modifier.fillMaxSize().background(Color.Black)) {
+            if (current.mediaType == "video") {
+                key(current.id) {
+                    AndroidView(
+                        modifier = Modifier.fillMaxSize(),
+                        factory = { context ->
+                            VideoView(context).apply {
+                                setVideoPath(current.mediaUrl)
+                                setOnPreparedListener { it.isLooping = false; start() }
+                                setOnCompletionListener { next() }
+                            }
+                        },
+                        update = { }
+                    )
+                }
+            } else {
+                AsyncImage(
+                    model = current.mediaUrl,
+                    contentDescription = "Status ${current.displayName}",
+                    modifier = Modifier.fillMaxSize(),
+                    contentScale = ContentScale.Fit
+                )
+            }
+            Row(Modifier.fillMaxWidth().align(Alignment.TopCenter).padding(horizontal = 14.dp, vertical = 20.dp), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                statuses.forEachIndexed { i, _ ->
+                    Box(Modifier.weight(1f).height(3.dp).background(if (i <= index) Color.White else Color.DarkGray, CircleShape))
+                }
+            }
+            Column(Modifier.align(Alignment.TopStart).padding(start = 18.dp, top = 34.dp)) {
+                Text(current.displayName.ifBlank { current.username }, color = Color.White, fontSize = 14.sp)
+                Text("@${current.username}", color = Color.LightGray, fontSize = 10.sp)
+            }
+            Text("×", color = Color.White, fontSize = 30.sp, modifier = Modifier.align(Alignment.TopEnd).padding(18.dp))
+            Box(Modifier.fillMaxSize().padding(top = 70.dp, bottom = 25.dp).align(Alignment.CenterEnd).width(72.dp)) {
+                androidx.compose.foundation.clickable(onClick = { next() })
+            }
+        }
+    }
+}
