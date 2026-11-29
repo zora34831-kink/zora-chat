@@ -12,6 +12,8 @@ import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.gestures.detectHorizontalDragGestures
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.animation.animateContentSize
@@ -597,10 +599,60 @@ private fun HomeScreen(
                     Text("Panggilan suara & video memerlukan layanan WebRTC dan signaling.", color = muted, fontSize = 12.sp)
                 }
             }
-            "status" -> Box(Modifier.weight(1f).fillMaxWidth().padding(25.dp), contentAlignment = Alignment.Center) {
-                Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                    Text("STATUS", color = accent, fontWeight = FontWeight.Bold, letterSpacing = 2.sp)
-                    Text("Status teman dan pembaruan kamu akan tampil di sini.", color = muted)
+            "status" -> LazyColumn(
+                Modifier.weight(1f).fillMaxWidth(),
+                contentPadding = PaddingValues(bottom = 18.dp),
+                verticalArrangement = Arrangement.spacedBy(18.dp)
+            ) {
+                item {
+                    Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                        Row(Modifier.fillMaxWidth().padding(horizontal = 18.dp), verticalAlignment = Alignment.CenterVertically) {
+                            Text("Status", color = main, fontSize = 17.sp, fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f))
+                            Text("Lihat semua", color = accent, fontSize = 12.sp)
+                        }
+                        Row(
+                            Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(horizontal = 18.dp),
+                            horizontalArrangement = Arrangement.spacedBy(16.dp)
+                        ) {
+                            Column(Modifier.width(76.dp), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(7.dp)) {
+                                Box(Modifier.size(66.dp).clip(CircleShape).background(if (isDark) Panel2 else Color(0xFFDCEBF1)), contentAlignment = Alignment.Center) {
+                                    Text("+", color = accent, fontSize = 30.sp, fontWeight = FontWeight.Light)
+                                }
+                                Text("Status saya", color = main, fontSize = 11.sp, maxLines = 1)
+                            }
+                            Column(Modifier.width(76.dp), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(7.dp)) {
+                                Box(Modifier.size(66.dp).padding(3.dp).clip(CircleShape).background(Brush.linearGradient(listOf(accent, Color(0xFF4C8EA1)))), contentAlignment = Alignment.Center) {
+                                    Box(Modifier.fillMaxSize().padding(3.dp).clip(CircleShape).background(card), contentAlignment = Alignment.Center) {
+                                        Text("Z", color = accent, fontSize = 22.sp, fontWeight = FontWeight.Bold)
+                                    }
+                                }
+                                Text("Teman", color = main, fontSize = 11.sp)
+                            }
+                            Column(Modifier.width(76.dp), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(7.dp)) {
+                                Box(Modifier.size(66.dp).padding(3.dp).clip(CircleShape).background(if (isDark) Panel2 else Color(0xFFDCEBF1)), contentAlignment = Alignment.Center) {
+                                    Text("…", color = muted, fontSize = 22.sp)
+                                }
+                                Text("Pembaruan", color = muted, fontSize = 11.sp)
+                            }
+                        }
+                        Text("Status ditampilkan menyamping. Geser ke kanan untuk melihat status lainnya.", color = muted, fontSize = 11.sp, modifier = Modifier.padding(horizontal = 18.dp))
+                    }
+                }
+                item {
+                    Column(Modifier.fillMaxWidth().padding(horizontal = 18.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                        HorizontalDivider(color = if (isDark) Panel2 else Color(0xFFDCE6EC))
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            Text("Saluran", color = main, fontSize = 19.sp, fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f))
+                            Text("Jelajahi", color = accent, fontSize = 12.sp)
+                        }
+                        Column(
+                            Modifier.fillMaxWidth().clip(RoundedCornerShape(20.dp)).background(card).padding(18.dp),
+                            verticalArrangement = Arrangement.spacedBy(7.dp)
+                        ) {
+                            Text("Belum ada saluran", color = main, fontWeight = FontWeight.SemiBold, fontSize = 15.sp)
+                            Text("Saluran yang kamu ikuti akan muncul di bagian ini, tepat di bawah Status.", color = muted, fontSize = 12.sp, lineHeight = 18.sp)
+                        }
+                    }
                 }
             }
             else -> {
