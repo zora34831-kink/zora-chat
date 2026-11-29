@@ -1281,7 +1281,7 @@ private fun ChatScreen(me: ZoraUser, chat: ChatPreview, isDark: Boolean, onBack:
                 }
                 Text(if (chat.isGroup) "${currentMemberIds.size} anggota" else if (other?.online == true) "online" else "@${other?.username.orEmpty()}", color = chatMuted, fontSize = 11.sp)
             }
-            if (!chat.isGroup) Text("☎", color = Mint, fontSize = 23.sp, modifier = Modifier.clickable {
+            if (!chat.isGroup) Text("☎", color = chatAccent, fontSize = 23.sp, modifier = Modifier.clickable {
                 val peer = other
                 if (peer != null) db.collection("calls").add(mapOf("chatId" to chat.id, "callerId" to me.uid, "receiverId" to peer.uid, "participants" to listOf(me.uid, peer.uid), "type" to "audio", "status" to "ringing", "createdAt" to FieldValue.serverTimestamp()))
                     .addOnSuccessListener { call ->
@@ -1306,7 +1306,7 @@ private fun ChatScreen(me: ZoraUser, chat: ChatPreview, isDark: Boolean, onBack:
                 else callNotice = "Data kontak belum tersedia."
             }.padding(horizontal = 7.dp))
             Box {
-                Text("⋮", color = White, fontSize = 25.sp, modifier = Modifier.clickable { showChatMenu = true }.padding(horizontal = 7.dp))
+                Text("⋮", color = chatText, fontSize = 25.sp, modifier = Modifier.clickable { showChatMenu = true }.padding(horizontal = 7.dp))
                 DropdownMenu(expanded = showChatMenu, onDismissRequest = { showChatMenu = false }) {
                     if (chat.isGroup) DropdownMenuItem(text = { Text("Anggota grup") }, onClick = {
                         showChatMenu = false
@@ -1324,12 +1324,12 @@ private fun ChatScreen(me: ZoraUser, chat: ChatPreview, isDark: Boolean, onBack:
                 }
             }
         }
-        HorizontalDivider(color = Panel2)
+        HorizontalDivider(color = if (isDark) Panel2 else Color(0xFFDCE6EC))
         LazyColumn(Modifier.weight(1f).fillMaxWidth(), state = listState, contentPadding = PaddingValues(16.dp), verticalArrangement = Arrangement.spacedBy(9.dp)) {
             items(messages, key = { it.id }) { msg ->
                 val mine = msg.senderId == me.uid
                 Row(Modifier.fillMaxWidth(), horizontalArrangement = if (mine) Arrangement.End else Arrangement.Start) {
-                    Column(Modifier.widthIn(max = 300.dp).clip(RoundedCornerShape(18.dp)).background(if (mine) Color(0xFF24564F) else Panel).pointerInput(msg.id) { detectTapGestures(onLongPress = { selectedMessage = msg; showDeleteDialog = true }) }.padding(horizontal = 14.dp, vertical = 10.dp)) {
+                    Column(Modifier.widthIn(max = 300.dp).clip(RoundedCornerShape(18.dp)).background(if (mine) Color(0xFF24564F) else chatPanel).pointerInput(msg.id) { detectTapGestures(onLongPress = { selectedMessage = msg; showDeleteDialog = true }) }.padding(horizontal = 14.dp, vertical = 10.dp)) {
                         Text(msg.text, color = White, fontSize = 14.sp)
                         if (mine) {
                             val peerIds = currentMemberIds.filter { it != me.uid }
@@ -1399,7 +1399,7 @@ private fun ChatScreen(me: ZoraUser, chat: ChatPreview, isDark: Boolean, onBack:
                     contactError.isNotBlank() -> Text(contactError, color = Color(0xFFFFC4A8))
                     else -> LazyColumn(verticalArrangement = Arrangement.spacedBy(7.dp)) {
                         items(contacts.filter { it.username.contains(contactSearch.removePrefix("@"), true) || it.displayName.contains(contactSearch, true) }, key = { it.uid }) { user ->
-                            Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(14.dp)).background(Panel).clickable {
+                            Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(14.dp)).background(chatPanel).clickable {
                                 val members = listOf(me.uid, user.uid).sorted()
                                 val id = members.joinToString("_")
                                 val target = ChatPreview(id, members, "", "", null, user)
@@ -1410,7 +1410,7 @@ private fun ChatScreen(me: ZoraUser, chat: ChatPreview, isDark: Boolean, onBack:
                                 Avatar(user.displayName, user.online)
                                 Column(Modifier.weight(1f).padding(start = 10.dp)) {
                                     Text(user.displayName.ifBlank { user.username }, color = White, fontWeight = FontWeight.SemiBold)
-                                    Text("@${user.username}", color = Soft, fontSize = 11.sp)
+                                    Text("@${user.username}", color = chatMuted, fontSize = 11.sp)
                                 }
                                 if (user.verified) VerifiedBadge()
                             }
@@ -1420,7 +1420,7 @@ private fun ChatScreen(me: ZoraUser, chat: ChatPreview, isDark: Boolean, onBack:
             }
         },
         confirmButton = { TextButton(onClick = { showContacts = false }) { Text("Tutup") } },
-        containerColor = Ink
+        containerColor = chatBg
     )
     if (showDeleteDialog && selectedMessage != null) {
         val target = selectedMessage!!
