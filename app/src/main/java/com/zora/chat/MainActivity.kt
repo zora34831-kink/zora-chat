@@ -252,7 +252,7 @@ private fun ZoraChatApp(activity: ComponentActivity) {
             profileChecked = false
             val registration = db.collection("users").document(uid).addSnapshotListener { snap, error ->
                 if (error != null) {
-                    notice = error.localizedMessage ?: "Gagal memuat profil."
+                    notice = zoraErrorMessage(error, "Gagal memuat profil.")
                     profileChecked = true
                 } else {
                     if (snap != null && snap.exists()) {
@@ -284,7 +284,7 @@ private fun ZoraChatApp(activity: ComponentActivity) {
             updateConfigChecked = false
             val registration = db.collection("app_config").document("update").addSnapshotListener { snap, error ->
                 if (error != null) {
-                    notice = error.localizedMessage ?: "Gagal memeriksa informasi update."
+                    notice = zoraErrorMessage(error, "Gagal memeriksa informasi update.")
                     updateConfig = null
                 } else {
                     updateConfig = if (snap != null && snap.exists()) {
@@ -730,7 +730,7 @@ private fun HomeScreen(
     DisposableEffect(me.uid) {
         val reg = db.collection("statuses").orderBy("createdAt", Query.Direction.DESCENDING).limit(100)
             .addSnapshotListener { snap, error ->
-                if (error != null) statusMessage = error.localizedMessage ?: "Gagal memuat status."
+                if (error != null) statusMessage = zoraErrorMessage(error, "Gagal memuat status.")
                 else {
                     val now = System.currentTimeMillis()
                     statusItems = snap?.documents.orEmpty().mapNotNull { d ->
@@ -750,7 +750,7 @@ private fun HomeScreen(
         val reg = db.collection("chats").whereArrayContains("memberIds", me.uid)
             .orderBy("updatedAt", Query.Direction.DESCENDING)
             .addSnapshotListener { snap, error ->
-                if (error != null) { searchMessage = error.localizedMessage ?: "Gagal memuat chat."; loading = false }
+                if (error != null) { searchMessage = zoraErrorMessage(error, "Gagal memuat chat."); loading = false }
                 else {
                     val docs = snap?.documents.orEmpty()
                     if (docs.isEmpty()) { chats = emptyList(); loading = false }
@@ -1167,7 +1167,7 @@ private fun CallHistoryScreen(me: ZoraUser, isDark: Boolean, accent: Color, mute
         val reg = db.collection("calls").whereArrayContains("participants", me.uid)
             .orderBy("createdAt", Query.Direction.DESCENDING).limit(50)
             .addSnapshotListener { snap, error ->
-                if (error != null) { message = error.localizedMessage ?: "Riwayat belum bisa dimuat."; loading = false }
+                if (error != null) { message = zoraErrorMessage(error, "Riwayat belum bisa dimuat."); loading = false }
                 else { calls = snap?.documents.orEmpty(); loading = false }
             }
         onDispose { reg.remove() }
