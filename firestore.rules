@@ -120,7 +120,7 @@ service cloud.firestore {
 
 
     match /calls/{callId} {
-      allow create: if signedIn()
+      allow create: if accountCanChat()
         && request.resource.data.callerId == request.auth.uid
         && request.resource.data.receiverId is string
         && request.resource.data.receiverId != request.auth.uid
@@ -137,12 +137,12 @@ service cloud.firestore {
 
     match /channels/{channelId} {
       allow read: if signedIn();
-      allow create: if signedIn() && request.resource.data.ownerUid == request.auth.uid;
+      allow create: if accountCanChat() && request.resource.data.ownerUid == request.auth.uid;
       allow update, delete: if isAdmin() || (signedIn() && resource.data.ownerUid == request.auth.uid);
 
       match /posts/{postId} {
         allow read: if signedIn();
-        allow create: if signedIn()
+        allow create: if accountCanChat()
           && request.resource.data.ownerUid == request.auth.uid
           && get(/databases/$(database)/documents/channels/$(channelId)).data.ownerUid == request.auth.uid;
         allow update, delete: if isAdmin()
@@ -152,7 +152,7 @@ service cloud.firestore {
 
     match /channel_follows/{followId} {
       allow read: if isAdmin() || (signedIn() && resource.data.uid == request.auth.uid);
-      allow create: if signedIn() && request.resource.data.uid == request.auth.uid
+      allow create: if accountCanChat() && request.resource.data.uid == request.auth.uid
         && request.resource.data.channelId is string;
       allow delete: if isAdmin() || (signedIn() && resource.data.uid == request.auth.uid);
       allow update: if false;
@@ -160,7 +160,7 @@ service cloud.firestore {
 
     match /statuses/{statusId} {
       allow read: if signedIn();
-      allow create: if signedIn()
+      allow create: if accountCanChat()
         && request.resource.data.ownerUid == request.auth.uid
         && request.resource.data.mediaUrl is string
         && request.resource.data.mediaType in ['image', 'video']
