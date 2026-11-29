@@ -9,7 +9,7 @@ const db = getFirestore();
 async function sendToUsers(uids, payload) {
   const unique = [...new Set(uids)].filter(Boolean);
   const docs = await Promise.all(unique.map((uid) => db.collection("users").doc(uid).get()));
-  const tokens = docs.map((doc) => doc.get("fcmToken")).filter((token) => typeof token === "string" && token.length > 10);
+  const tokens = docs.filter((doc) => doc.get("notificationEnabled") !== false).map((doc) => doc.get("fcmToken")).filter((token) => typeof token === "string" && token.length > 10);
   if (!tokens.length) return;
   await getMessaging().sendEachForMulticast({ tokens, ...payload });
 }
