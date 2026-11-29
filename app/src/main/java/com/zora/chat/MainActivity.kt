@@ -343,7 +343,7 @@ private fun ZoraChatApp(activity: ComponentActivity) {
         surface = panelBg, onBackground = textMain, onSurface = textMain,
         secondary = Color(0xFF527080)
     )) {
-        Surface(Modifier.fillMaxSize(), color = pageBg) {
+        Surface(Modifier.fillMaxSize().windowInsetsPadding(WindowInsets.safeDrawing).imePadding(), color = pageBg) {
             Box(Modifier.fillMaxSize()) {
             val outdated = updateConfig != null && currentVersionCode < updateConfig!!.minimumVersionCode
             when {
