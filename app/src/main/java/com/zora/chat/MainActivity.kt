@@ -16,6 +16,7 @@ import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.gestures.detectHorizontalDragGestures
 import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.animation.animateContentSize
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
@@ -101,38 +102,6 @@ class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         setContent { ZoraChatApp(this) }
-    }
-    if (showDeleteDialog && selectedMessage != null) {
-        val target = selectedMessage!!
-        val isMine = target.senderId == me.uid
-        AlertDialog(
-            onDismissRequest = { showDeleteDialog = false; selectedMessage = null },
-            title = { Text("Hapus pesan?", color = MaterialTheme.colorScheme.onSurface) },
-            text = {
-                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Text(target.text, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 3)
-                    Text("Pilih cara menghapus pesan ini.", color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = 12.sp)
-                }
-            },
-            confirmButton = {
-                Column(horizontalAlignment = Alignment.End) {
-                    TextButton(onClick = {
-                        db.collection("chats").document(chat.id).collection("messages").document(target.id)
-                            .update("deletedFor", FieldValue.arrayUnion(me.uid))
-                            .addOnSuccessListener { showDeleteDialog = false; selectedMessage = null; deleteError = "" }
-                            .addOnFailureListener { deleteError = it.localizedMessage ?: "Gagal menghapus pesan."; showDeleteDialog = false; selectedMessage = null }
-                    }) { Text("Hapus untuk saya") }
-                    if (isMine) TextButton(onClick = {
-                        db.collection("chats").document(chat.id).collection("messages").document(target.id)
-                            .delete()
-                            .addOnSuccessListener { showDeleteDialog = false; selectedMessage = null; deleteError = "" }
-                            .addOnFailureListener { deleteError = it.localizedMessage ?: "Gagal menghapus untuk semua."; showDeleteDialog = false; selectedMessage = null }
-                    }) { Text("Hapus untuk semua", color = MaterialTheme.colorScheme.error) }
-                    TextButton(onClick = { showDeleteDialog = false; selectedMessage = null }) { Text("Batal") }
-                }
-            },
-            containerColor = MaterialTheme.colorScheme.surface
-        )
     }
 }
 
@@ -963,5 +932,37 @@ private fun ChatScreen(me: ZoraUser, chat: ChatPreview, onBack: () -> Unit) {
                 enabled = draft.isNotBlank() && !sending, modifier = Modifier.height(52.dp), shape = RoundedCornerShape(18.dp)
             ) { Text(if (sending) "…" else "Kirim") }
         }
+    }
+    if (showDeleteDialog && selectedMessage != null) {
+        val target = selectedMessage!!
+        val isMine = target.senderId == me.uid
+        AlertDialog(
+            onDismissRequest = { showDeleteDialog = false; selectedMessage = null },
+            title = { Text("Hapus pesan?", color = MaterialTheme.colorScheme.onSurface) },
+            text = {
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Text(target.text, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 3)
+                    Text("Pilih cara menghapus pesan ini.", color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = 12.sp)
+                }
+            },
+            confirmButton = {
+                Column(horizontalAlignment = Alignment.End) {
+                    TextButton(onClick = {
+                        db.collection("chats").document(chat.id).collection("messages").document(target.id)
+                            .update("deletedFor", FieldValue.arrayUnion(me.uid))
+                            .addOnSuccessListener { showDeleteDialog = false; selectedMessage = null; deleteError = "" }
+                            .addOnFailureListener { deleteError = it.localizedMessage ?: "Gagal menghapus pesan."; showDeleteDialog = false; selectedMessage = null }
+                    }) { Text("Hapus untuk saya") }
+                    if (isMine) TextButton(onClick = {
+                        db.collection("chats").document(chat.id).collection("messages").document(target.id)
+                            .delete()
+                            .addOnSuccessListener { showDeleteDialog = false; selectedMessage = null; deleteError = "" }
+                            .addOnFailureListener { deleteError = it.localizedMessage ?: "Gagal menghapus untuk semua."; showDeleteDialog = false; selectedMessage = null }
+                    }) { Text("Hapus untuk semua", color = MaterialTheme.colorScheme.error) }
+                    TextButton(onClick = { showDeleteDialog = false; selectedMessage = null }) { Text("Batal") }
+                }
+            },
+            containerColor = MaterialTheme.colorScheme.surface
+        )
     }
 }
