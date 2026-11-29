@@ -1161,6 +1161,7 @@ private fun Avatar(name: String, online: Boolean, photoUrl: String = "") {
 @Composable
 private fun ChatScreen(me: ZoraUser, chat: ChatPreview, onBack: () -> Unit, onOpenChat: (ChatPreview) -> Unit) {
     var other by remember { mutableStateOf(chat.other) }
+    var currentMemberIds by remember(chat.id) { mutableStateOf(chat.memberIds) }
     var messages by remember { mutableStateOf<List<ChatMessage>>(emptyList()) }
     var draft by remember { mutableStateOf("") }
     var error by remember { mutableStateOf("") }
@@ -1178,9 +1179,15 @@ private fun ChatScreen(me: ZoraUser, chat: ChatPreview, onBack: () -> Unit, onOp
     var callNotice by remember { mutableStateOf("") }
     val listState = rememberLazyListState()
 
+    DisposableEffect(chat.id) {
+        val reg = db.collection("chats").document(chat.id).addSnapshotListener { doc, _ ->
+            if (doc != null && doc.exists()) currentMemberIds = (doc.get("memberIds") as? List<*>)?.filterIsInstance<String>().orEmpty()
+        }
+        onDispose { reg.remove() }
+    }
     LaunchedEffect(chat.id) {
         if (other == null) {
-            val otherId = chat.memberIds.firstOrNull { it != me.uid }
+            val otherId = currentMemberIds.firstOrNull { it != me.uid }
             if (otherId != null) db.collection("users").document(otherId).get().addOnSuccessListener { d ->
                 if (d.exists()) other = parseZoraUser(d)
             }
@@ -1290,7 +1297,7 @@ private fun ChatScreen(me: ZoraUser, chat: ChatPreview, onBack: () -> Unit, onOp
                         db.runBatch { batch ->
                             batch.set(messageRef, payload)
                             batch.set(chatRef, mapOf(
-                                "memberIds" to chat.memberIds,
+                                "memberIds" to currentMemberIds,
                                 "lastMessage" to text,
                                 "lastSenderId" to me.uid,
                                 "updatedAt" to FieldValue.serverTimestamp()
@@ -1305,7 +1312,7 @@ private fun ChatScreen(me: ZoraUser, chat: ChatPreview, onBack: () -> Unit, onOp
     }
     if (showGroupMembers) GroupMembersDialog(
         chatId = chat.id,
-        memberIds = chat.memberIds,
+        memberIds = currentMemberIds,
         admins = chat.admins,
         currentUid = me.uid,
         onClose = { showGroupMembers = false }
