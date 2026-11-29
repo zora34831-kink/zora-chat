@@ -571,6 +571,11 @@ private fun HomeScreen(
     var statusMessage by remember { mutableStateOf("") }
     var photoUploading by remember { mutableStateOf(false) }
     var photoMessage by remember { mutableStateOf("") }
+    var showPrivacySettings by remember { mutableStateOf(false) }
+    var showNotificationSettings by remember { mutableStateOf(false) }
+    var notificationsEnabled by remember { mutableStateOf(true) }
+    var showLastSeen by remember { mutableStateOf(true) }
+    var showOnline by remember { mutableStateOf(true) }
     val profilePhotoPicker = rememberLauncherForActivityResult(ActivityResultContracts.GetContent()) { uri ->
         if (uri != null) {
             photoUploading = true
@@ -622,6 +627,18 @@ private fun HomeScreen(
     val main = if (isDark) White else Color(0xFF14283B)
     val muted = if (isDark) Soft else Color(0xFF627789)
     val accent = if (isDark) Mint else Color(0xFF167F91)
+
+    DisposableEffect(me.uid) {
+        val reg = db.collection("users").document(me.uid).addSnapshotListener { doc, _ ->
+            if (doc != null && doc.exists()) {
+                notificationsEnabled = doc.getBoolean("notificationEnabled") != false
+                val privacy = doc.get("privacySettings") as? Map<*, *>
+                showLastSeen = privacy?.get("showLastSeen") as? Boolean ?: true
+                showOnline = privacy?.get("showOnline") as? Boolean ?: true
+            }
+        }
+        onDispose { reg.remove() }
+    }
 
     DisposableEffect(me.uid) {
         val reg = db.collection("statuses").orderBy("createdAt", Query.Direction.DESCENDING).limit(100)
@@ -762,7 +779,18 @@ private fun HomeScreen(
                             }
                             HorizontalDivider()
                             listOf("Privasi & keamanan", "Notifikasi", "Penyimpanan", "Info APK ZORA CHAT", "Info Developer", "Bantuan & masukan").forEach { label ->
-                                Row(Modifier.fillMaxWidth().padding(vertical = 5.dp), verticalAlignment = Alignment.CenterVertically) {
+                                Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp)).clickable {
+                                    when (label) {
+                                        "Privasi & keamanan" -> showPrivacySettings = true
+                                        "Notifikasi" -> showNotificationSettings = true
+                                        else -> profileMessage = when (label) {
+                                            "Penyimpanan" -> "Penyimpanan media dikelola melalui perangkat."
+                                            "Info APK ZORA CHAT" -> "ZORA CHAT • versi aplikasi terpasang."
+                                            "Info Developer" -> "Dikembangkan oleh tim ZORA."
+                                            else -> "Untuk bantuan, hubungi administrator ZORA."
+                                        }
+                                    }
+                                }.padding(vertical = 8.dp, horizontal = 4.dp), verticalAlignment = Alignment.CenterVertically) {
                                     Text(label, color = main, modifier = Modifier.weight(1f), fontSize = 14.sp)
                                     Text("›", color = muted, fontSize = 22.sp)
                                 }
@@ -885,6 +913,46 @@ private fun HomeScreen(
             }
         }
     }
+    if (showPrivacySettings) AlertDialog(
+        onDismissRequest = { showPrivacySettings = false },
+        title = { Text("Privasi & keamanan") },
+        text = {
+            Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Text("Tampilkan status online", modifier = Modifier.weight(1f))
+                    Switch(checked = showOnline, onCheckedChange = { value ->
+                        showOnline = value
+                        db.collection("users").document(me.uid).update("privacySettings", mapOf("showOnline" to value, "showLastSeen" to showLastSeen))
+                    })
+                }
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Text("Tampilkan terakhir dilihat", modifier = Modifier.weight(1f))
+                    Switch(checked = showLastSeen, onCheckedChange = { value ->
+                        showLastSeen = value
+                        db.collection("users").document(me.uid).update("privacySettings", mapOf("showOnline" to showOnline, "showLastSeen" to value))
+                    })
+                }
+            }
+        },
+        confirmButton = { TextButton(onClick = { showPrivacySettings = false }) { Text("SELESAI") } }
+    )
+    if (showNotificationSettings) AlertDialog(
+        onDismissRequest = { showNotificationSettings = false },
+        title = { Text("Notifikasi") },
+        text = {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Column(Modifier.weight(1f)) {
+                    Text("Pesan dan panggilan")
+                    Text("Izinkan notifikasi dari ZORA CHAT.", color = muted, fontSize = 11.sp)
+                }
+                Switch(checked = notificationsEnabled, onCheckedChange = { value ->
+                    notificationsEnabled = value
+                    db.collection("users").document(me.uid).update("notificationEnabled", value)
+                })
+            }
+        },
+        confirmButton = { TextButton(onClick = { showNotificationSettings = false }) { Text("SELESAI") } }
+    )
     if (showStatusPicker) AlertDialog(
         onDismissRequest = { showStatusPicker = false },
         title = { Text("Buat status") },
