@@ -15,6 +15,7 @@ import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.rememberScrollState
@@ -969,16 +970,48 @@ private fun HomeScreen(
             }
         }
 
-        Row(Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 9.dp).clip(RoundedCornerShape(28.dp))
-            .background(if (isDark) Color(0xCC183641) else Color(0xEFFFFFFF))
-            .padding(horizontal = 5.dp, vertical = 6.dp), horizontalArrangement = Arrangement.SpaceEvenly, verticalAlignment = Alignment.CenterVertically) {
-            listOf("chat" to "CHAT", "calls" to "PANGGILAN", "status" to "STATUS", "profile" to "PROFIL").forEach { (key, label) ->
+        Row(
+            Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 9.dp)
+                .clip(RoundedCornerShape(28.dp))
+                .background(
+                    Brush.linearGradient(
+                        if (isDark) listOf(Color(0xD923414B), Color(0xB9142938), Color(0xD91D3A45))
+                        else listOf(Color(0xEFFFFFFF), Color(0xCFEAF5F8), Color(0xEFFFFFFF))
+                    )
+                )
+                .border(
+                    1.dp,
+                    Brush.linearGradient(
+                        if (isDark) listOf(Color.White.copy(alpha = .34f), Mint.copy(alpha = .22f), Color.White.copy(alpha = .08f))
+                        else listOf(Color.White, Color(0xFF9BCBD1).copy(alpha = .65f), Color.White.copy(alpha = .8f))
+                    ),
+                    RoundedCornerShape(28.dp)
+                )
+                .padding(horizontal = 5.dp, vertical = 6.dp),
+            horizontalArrangement = Arrangement.SpaceEvenly,
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            listOf("chat" to "CHAT" to "💬", "calls" to "PANGGILAN" to "📞", "status" to "STATUS" to "🟣", "profile" to "PROFIL" to "👤").forEach { item ->
+                val key = item.first.first
+                val label = item.first.second
+                val icon = item.second
                 val active = selectedTab == key
-                val icon = when(key) { "chat" -> "●"; "calls" -> "☎"; "status" -> "◉"; else -> "●" }
-                Column(Modifier.weight(1f).clip(RoundedCornerShape(22.dp)).background(if (active) (if (isDark) Color(0xFF285568) else Color(0xFFDCEEF3)) else Color.Transparent)
-                    .clickable { onTab(key) }.padding(vertical = 9.dp), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(3.dp)) {
-                    Text(icon, color = if (active) accent else muted, fontSize = 17.sp, fontWeight = FontWeight.Bold)
+                Column(
+                    Modifier.weight(1f).clip(RoundedCornerShape(22.dp))
+                        .background(
+                            if (active) Brush.linearGradient(
+                                if (isDark) listOf(Color(0xAA3D7785), Color(0x88365D72))
+                                else listOf(Color(0xFFD8F1F3), Color(0xFFEAF7F8))
+                            ) else Brush.linearGradient(listOf(Color.Transparent, Color.Transparent))
+                        )
+                        .clickable { onTab(key) }
+                        .padding(vertical = 9.dp),
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                    verticalArrangement = Arrangement.spacedBy(3.dp)
+                ) {
+                    Text(icon, fontSize = 19.sp)
                     Text(label, color = if (active) accent else muted, fontSize = 9.sp, fontWeight = FontWeight.Bold, letterSpacing = .3.sp)
+                    if (active) Box(Modifier.width(16.dp).height(2.dp).clip(CircleShape).background(accent))
                 }
             }
         }
