@@ -78,6 +78,19 @@ private val Panel2 = Color(0xFF183641)
 private val Mint = Color(0xFF86E3CF)
 private val Soft = Color(0xFFB5C9C9)
 private val White = Color(0xFFF1F8F6)
+
+private fun Modifier.zoraGlassSurface(isDark: Boolean): Modifier {
+    val shape = RoundedCornerShape(20.dp)
+    val fill = Brush.linearGradient(
+        if (isDark) listOf(Color(0xD91B3542), Color(0xB8122937), Color(0xD91B3C47))
+        else listOf(Color(0xF7FFFFFF), Color(0xDDEAF5F7), Color(0xF7FFFFFF))
+    )
+    val edge = Brush.linearGradient(
+        if (isDark) listOf(Color.White.copy(alpha = .34f), Mint.copy(alpha = .22f), Color.White.copy(alpha = .08f))
+        else listOf(Color.White, Color(0xFF91C5CE).copy(alpha = .7f), Color.White.copy(alpha = .85f))
+    )
+    return this.clip(shape).background(fill).border(1.dp, edge, shape)
+}
 private val db get() = FirebaseFirestore.getInstance()
 
 data class ZoraUser(
@@ -491,25 +504,26 @@ private fun ZoraChatApp(activity: ComponentActivity) {
                     properties = DialogProperties(usePlatformDefaultWidth = false)
                 ) {
                     Column(
-                        Modifier.fillMaxWidth().padding(horizontal = 22.dp)
-                            .clip(RoundedCornerShape(28.dp))
-                            .background(Brush.verticalGradient(listOf(panelBg, pageBg)))
-                            .border(1.dp, MaterialTheme.colorScheme.primary.copy(alpha = .38f), RoundedCornerShape(28.dp))
-                            .padding(22.dp),
-                        verticalArrangement = Arrangement.spacedBy(13.dp)
+                        Modifier.fillMaxWidth().widthIn(max = 340.dp).padding(horizontal = 22.dp)
+                            .zoraGlassSurface(isDark)
+                            .padding(18.dp),
+                        verticalArrangement = Arrangement.spacedBy(9.dp)
                     ) {
-                        Text("PEMBARUAN ZORA CHAT", color = MaterialTheme.colorScheme.primary, fontSize = 10.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.8.sp)
-                        Text(updateConfig?.keterangan?.ifBlank { "Update ZORA CHAT" } ?: "Update ZORA CHAT", color = textMain, fontSize = 22.sp, fontWeight = FontWeight.Bold)
-                        Text("Versi terbaru: ${updateConfig?.minimumVersionName.orEmpty()}", color = textMain, fontWeight = FontWeight.SemiBold)
-                        Text(updateConfig?.updateInfo.orEmpty(), color = textMuted, fontSize = 13.sp)
-                        if (updateConfig?.chatLockEnabled == true) {
-                            Text("Chat akan tetap terkunci sampai aplikasi diperbarui.", color = MaterialTheme.colorScheme.error, fontSize = 12.sp)
+                        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                            Text("ⓘ", color = MaterialTheme.colorScheme.primary, fontSize = 18.sp, fontWeight = FontWeight.Bold)
+                            Text("INFORMASI ZORA CHAT", color = MaterialTheme.colorScheme.primary, fontSize = 10.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.2.sp)
                         }
-                        Button(onClick = { openUpdateLink(activity, updateConfig?.updateLink.orEmpty()) }, modifier = Modifier.fillMaxWidth(), shape = RoundedCornerShape(15.dp)) {
-                            Text("UPDATE SEKARANG")
+                        Text(updateConfig?.keterangan?.ifBlank { "Update ZORA CHAT" } ?: "Update ZORA CHAT", color = textMain, fontSize = 18.sp, fontWeight = FontWeight.Bold)
+                        Text("Versi terbaru: ${updateConfig?.minimumVersionName.orEmpty()}", color = textMain, fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
+                        Text(updateConfig?.updateInfo.orEmpty(), color = textMuted, fontSize = 12.sp, lineHeight = 17.sp)
+                        if (updateConfig?.chatLockEnabled == true) {
+                            Text("Chat terkunci sampai aplikasi diperbarui.", color = MaterialTheme.colorScheme.error, fontSize = 11.sp)
+                        }
+                        Button(onClick = { openUpdateLink(activity, updateConfig?.updateLink.orEmpty()) }, modifier = Modifier.fillMaxWidth().height(44.dp), shape = RoundedCornerShape(15.dp)) {
+                            Text("UPDATE SEKARANG", fontSize = 12.sp)
                         }
                         TextButton(onClick = { updatePopupDismissed = true }, modifier = Modifier.align(Alignment.CenterHorizontally)) {
-                            Text("NANTI", color = textMuted)
+                            Text("NANTI", color = textMuted, fontSize = 11.sp)
                         }
                     }
                 }
@@ -545,7 +559,7 @@ private fun UpdateRequiredScreen(
         Text(config.keterangan.ifBlank { "Versi aplikasi sudah tidak didukung." }, color = Soft, fontSize = 14.sp)
         Spacer(Modifier.height(18.dp))
         Column(
-            Modifier.fillMaxWidth().background(Panel, RoundedCornerShape(22.dp)).padding(20.dp),
+            Modifier.fillMaxWidth().zoraGlassSurface(true).padding(20.dp),
             verticalArrangement = Arrangement.spacedBy(10.dp)
         ) {
             Text("CHAT TERKUNCI", color = Color(0xFFFFC18B), fontWeight = FontWeight.Bold, fontSize = 13.sp)
@@ -834,7 +848,7 @@ private fun HomeScreen(
             "profile" -> {
                 LazyColumn(Modifier.weight(1f), contentPadding = PaddingValues(horizontal = 18.dp, vertical = 8.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
                     item {
-                        Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(25.dp)).background(card).padding(20.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+                        Column(Modifier.fillMaxWidth().zoraGlassSurface(isDark).padding(20.dp), horizontalAlignment = Alignment.CenterHorizontally) {
                             Box(Modifier.size(82.dp).clip(CircleShape).background(if (isDark) Panel2 else Color(0xFFDCEBF1)), contentAlignment = Alignment.Center) {
                                 if (me.photoUrl.isNotBlank()) coil.compose.AsyncImage(model = me.photoUrl, contentDescription = "Foto profil", modifier = Modifier.fillMaxSize().clip(CircleShape))
                                 else Text(me.displayName.take(1).uppercase().ifBlank { "Z" }, color = accent, fontSize = 32.sp, fontWeight = FontWeight.Bold)
@@ -851,7 +865,7 @@ private fun HomeScreen(
                         }
                     }
                     item {
-                        Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(22.dp)).background(card).padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                        Column(Modifier.fillMaxWidth().zoraGlassSurface(isDark).padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
                             Text("EDIT PROFIL", color = accent, fontSize = 11.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.2.sp)
                             OutlinedTextField(editName, { editName = it.take(32) }, modifier = Modifier.fillMaxWidth(), label = { Text("Nama tampilan") }, singleLine = true)
                             OutlinedTextField(editUsername, { editUsername = it.lowercase().filter { c -> c.isLetterOrDigit() || c == '_' }.take(20) }, modifier = Modifier.fillMaxWidth(), label = { Text("Username") }, leadingIcon = { Text("@") }, singleLine = true)
@@ -988,7 +1002,7 @@ private fun HomeScreen(
                 }
             }
             else -> {
-                Column(Modifier.fillMaxWidth().padding(horizontal = 18.dp).clip(RoundedCornerShape(18.dp)).background(card).padding(4.dp)) {
+                Column(Modifier.fillMaxWidth().padding(horizontal = 18.dp).zoraGlassSurface(isDark).padding(4.dp)) {
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         listOf("chat" to "Pesan", "search" to "Cari").forEach { (key, label) ->
                             Box(Modifier.weight(1f).clip(RoundedCornerShape(14.dp)).background(if (selectedTab == key) (if (isDark) Panel2 else Color(0xFFE4F0F4)) else Color.Transparent)
@@ -1325,7 +1339,7 @@ private fun CallHistoryScreen(me: ZoraUser, isDark: Boolean, accent: Color, mute
                 items(calls, key = { it.id }) { item ->
                     val outgoing = item.getString("callerId") == me.uid
                     val type = if (item.getString("type") == "video") "Video call" else "Panggilan suara"
-                    Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(17.dp)).background(if (isDark) Panel else Color.White).padding(14.dp), verticalAlignment = Alignment.CenterVertically) {
+                    Row(Modifier.fillMaxWidth().zoraGlassSurface(isDark).padding(14.dp), verticalAlignment = Alignment.CenterVertically) {
                         Text(if (item.getString("type") == "video") "▣" else "☎", color = accent, fontSize = 22.sp)
                         Column(Modifier.weight(1f).padding(start = 12.dp)) {
                             Text(type, color = if (isDark) White else Color(0xFF14283B), fontWeight = FontWeight.SemiBold)
@@ -1359,7 +1373,7 @@ private fun VerifiedBadge() {
 
 @Composable
 private fun UserRow(user: ZoraUser, onClick: () -> Unit) {
-    Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(18.dp)).background(Panel).clickable { onClick() }.padding(14.dp), verticalAlignment = Alignment.CenterVertically) {
+    Row(Modifier.fillMaxWidth().zoraGlassSurface(isDark).clickable { onClick() }.padding(14.dp), verticalAlignment = Alignment.CenterVertically) {
         Avatar(user.displayName, user.online, user.photoUrl)
         Column(Modifier.weight(1f).padding(start = 12.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
@@ -1377,7 +1391,7 @@ private fun ChatRow(chat: ChatPreview, myUid: String, onClick: () -> Unit) {
     val user = chat.other
     if (!chat.isGroup && user == null) return
     val label = if (chat.isGroup) chat.title.ifBlank { "Grup ZORA" } else user?.let { it.displayName.ifBlank { it.username } } ?: "Pengguna"
-    Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(19.dp)).background(Panel).clickable { onClick() }.padding(14.dp), verticalAlignment = Alignment.CenterVertically) {
+    Row(Modifier.fillMaxWidth().zoraGlassSurface(isDark).clickable { onClick() }.padding(14.dp), verticalAlignment = Alignment.CenterVertically) {
         Avatar(label, user?.online == true)
         Column(Modifier.weight(1f).padding(start = 12.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
