@@ -5,6 +5,8 @@ import android.app.Activity
 import android.content.pm.PackageManager
 import android.media.AudioManager
 import android.os.Bundle
+import android.os.Handler
+import android.os.Looper
 import android.view.Gravity
 import android.view.View
 import android.widget.Button
@@ -38,6 +40,8 @@ class WebRtcCallActivity : Activity() {
     private var cameraCapturer: CameraVideoCapturer? = null
     private var videoSource: VideoSource? = null
     private var localAudio: AudioTrack? = null
+    private var localAudioSource: AudioSource? = null
+    private var surfaceTextureHelper: SurfaceTextureHelper? = null
     private var localVideo: VideoTrack? = null
     private var callListener: com.google.firebase.firestore.ListenerRegistration? = null
     private var descriptionListener: com.google.firebase.firestore.ListenerRegistration? = null
@@ -49,6 +53,11 @@ class WebRtcCallActivity : Activity() {
     private var cameraEnabled = true
     private var speakerEnabled = true
     private var started = false
+    private var connected = false
+    private val mainHandler = Handler(Looper.getMainLooper())
+    private val connectionTimeout = Runnable { if (!connected && !isFinishing) endCall("failed") }
+    private var previousAudioMode = AudioManager.MODE_NORMAL
+    private var previousSpeakerphone = false
     private lateinit var status: TextView
     private lateinit var controls: LinearLayout
 
@@ -107,6 +116,16 @@ class WebRtcCallActivity : Activity() {
             localVideo?.setEnabled(cameraEnabled)
             (it as Button).text = if (cameraEnabled) "Kamera" else "Kamera mati"
         }
+        if (videoCall) addControl("Balik kamera") {
+            cameraCapturer?.switchCamera(object : CameraSwitchHandler {
+                override fun onCameraSwitchDone(isFrontCamera: Boolean) {
+                    runOnUiThread { status.text = if (isFrontCamera) "Kamera depan" else "Kamera belakang" }
+                }
+                override fun onCameraSwitchError(errorDescription: String) {
+                    runOnUiThread { status.text = "Gagal mengganti kamera: $errorDescription" }
+                }
+            })
+        }
         addControl("Speaker") {
             speakerEnabled = !speakerEnabled
             (getSystemService(AUDIO_SERVICE) as AudioManager).isSpeakerphoneOn = speakerEnabled
@@ -132,6 +151,12 @@ class WebRtcCallActivity : Activity() {
         if (started) return
         started = true
         status.text = "Menyiapkan koneksi aman..."
+        val audioManager = getSystemService(AUDIO_SERVICE) as AudioManager
+        previousAudioMode = audioManager.mode
+        previousSpeakerphone = audioManager.isSpeakerphoneOn
+        audioManager.mode = AudioManager.MODE_IN_COMMUNICATION
+        audioManager.isSpeakerphoneOn = speakerEnabled
+        mainHandler.postDelayed(connectionTimeout, 45_000)
         egl = EglBase.create()
         PeerConnectionFactory.initialize(
             PeerConnectionFactory.InitializationOptions.builder(this).createInitializationOptions()
@@ -149,7 +174,7 @@ class WebRtcCallActivity : Activity() {
         callRef.addSnapshotListener { snap, error ->
             if (error != null || snap == null || !snap.exists()) { endCall("failed"); return@addSnapshotListener }
             val state = snap.getString("status").orEmpty()
-            if (state in listOf("ended", "rejected", "missed", "failed")) {
+            if (state in listOf("ended", "rejected", "missed", "failed", "permission_denied")) {
                 status.text = when (state) { "rejected" -> "Panggilan ditolak"; "missed" -> "Tidak terjawab"; else -> "Panggilan berakhir" }
                 finishAfterDelay()
             }
@@ -185,7 +210,11 @@ class WebRtcCallActivity : Activity() {
             override fun onIceConnectionChange(state: PeerConnection.IceConnectionState) {
                 runOnUiThread {
                     status.text = when (state) {
-                        PeerConnection.IceConnectionState.CONNECTED, PeerConnection.IceConnectionState.COMPLETED -> "Terhubung"
+                        PeerConnection.IceConnectionState.CONNECTED, PeerConnection.IceConnectionState.COMPLETED -> {
+                            connected = true
+                            mainHandler.removeCallbacks(connectionTimeout)
+                            "Terhubung"
+                        }
                         PeerConnection.IceConnectionState.CHECKING -> "Menghubungkan..."
                         PeerConnection.IceConnectionState.DISCONNECTED -> "Koneksi terputus, mencoba kembali..."
                         PeerConnection.IceConnectionState.FAILED -> "Koneksi gagal. Periksa jaringan/TURN."
@@ -227,8 +256,8 @@ class WebRtcCallActivity : Activity() {
         val f = factory ?: return
         val connection = peer ?: return
         val audioConstraints = MediaConstraints()
-        val audioSource = f.createAudioSource(audioConstraints)
-        localAudio = f.createAudioTrack("zora_audio_$callId", audioSource)
+        localAudioSource = f.createAudioSource(audioConstraints)
+        localAudio = f.createAudioTrack("zora_audio_$callId", localAudioSource)
         connection.addTrack(localAudio, listOf("zora_stream"))
         if (videoCall) {
             val enumerator = Camera2Enumerator(this)
@@ -237,8 +266,9 @@ class WebRtcCallActivity : Activity() {
             if (camera != null) {
                 cameraCapturer = enumerator.createCapturer(camera, null) as? CameraVideoCapturer
                 videoSource = f.createVideoSource(false)
+                surfaceTextureHelper = SurfaceTextureHelper.create("ZoraCamera", egl!!.eglBaseContext)
                 cameraCapturer?.initialize(
-                    SurfaceTextureHelper.create("ZoraCamera", egl!!.eglBaseContext),
+                    surfaceTextureHelper,
                     this, videoSource!!.capturerObserver
                 )
                 cameraCapturer?.startCapture(640, 480, 24)
@@ -331,6 +361,7 @@ class WebRtcCallActivity : Activity() {
     }
 
     private fun finishAfterDelay() {
+        mainHandler.removeCallbacks(connectionTimeout)
         status.postDelayed({ finish() }, 1400)
     }
 
@@ -342,6 +373,7 @@ class WebRtcCallActivity : Activity() {
     }
 
     override fun onDestroy() {
+        mainHandler.removeCallbacks(connectionTimeout)
         callListener?.remove()
         descriptionListener?.remove()
         answerListener?.remove()
@@ -349,15 +381,19 @@ class WebRtcCallActivity : Activity() {
         try { cameraCapturer?.stopCapture() } catch (_: Exception) {}
         cameraCapturer?.dispose()
         localAudio?.dispose()
+        localAudioSource?.dispose()
         localVideo?.dispose()
         videoSource?.dispose()
+        surfaceTextureHelper?.dispose()
         peer?.close()
         peer?.dispose()
         factory?.dispose()
         localRenderer?.release()
         remoteRenderer?.release()
         egl?.release()
-        (getSystemService(AUDIO_SERVICE) as AudioManager).isSpeakerphoneOn = false
+        val audioManager = getSystemService(AUDIO_SERVICE) as AudioManager
+        audioManager.isSpeakerphoneOn = previousSpeakerphone
+        audioManager.mode = previousAudioMode
         super.onDestroy()
     }
 
