@@ -52,6 +52,7 @@ import com.google.android.gms.common.api.ApiException
 import com.google.firebase.Timestamp
 import com.google.firebase.auth.FirebaseAuth
 import com.google.firebase.auth.GoogleAuthProvider
+import com.google.firebase.firestore.DocumentSnapshot
 import com.google.firebase.firestore.FieldValue
 import com.google.firebase.firestore.FirebaseFirestore
 import com.google.firebase.firestore.ListenerRegistration
@@ -103,6 +104,24 @@ data class ChatMessage(
     val readBy: List<String>,
     val deletedFor: List<String> = emptyList()
 )
+
+private fun parseZoraUser(doc: DocumentSnapshot): ZoraUser {
+    val privacy = doc.get("privacySettings") as? Map<*, *>
+    val showOnline = privacy?.get("showOnline") as? Boolean ?: true
+    val showLastSeen = privacy?.get("showLastSeen") as? Boolean ?: true
+    return ZoraUser(
+        uid = doc.id,
+        username = doc.getString("username").orEmpty(),
+        displayName = doc.getString("displayName").orEmpty(),
+        photoUrl = doc.getString("photoUrl").orEmpty(),
+        verified = doc.getBoolean("verified") == true,
+        online = doc.getBoolean("online") == true && showOnline,
+        lastSeen = if (showLastSeen) doc.getTimestamp("lastSeen") else null,
+        accountStatus = doc.getString("accountStatus") ?: "active",
+        suspensionReason = doc.getString("suspensionReason").orEmpty(),
+        suspendedUntil = doc.getTimestamp("suspendedUntil")
+    )
+}
 
 private data class AppUpdateConfig(
     val keterangan: String,
@@ -224,18 +243,7 @@ private fun ZoraChatApp(activity: ComponentActivity) {
                         }
                     }
                     profile = if (snap != null && snap.exists()) {
-                        ZoraUser(
-                            uid = uid,
-                            username = snap.getString("username").orEmpty(),
-                            displayName = snap.getString("displayName").orEmpty(),
-                            photoUrl = snap.getString("photoUrl").orEmpty(),
-                            verified = snap.getBoolean("verified") == true,
-                            online = snap.getBoolean("online") == true,
-                            lastSeen = snap.getTimestamp("lastSeen"),
-                            accountStatus = snap.getString("accountStatus") ?: "active",
-                            suspensionReason = snap.getString("suspensionReason").orEmpty(),
-                            suspendedUntil = snap.getTimestamp("suspendedUntil")
-                        )
+                        parseZoraUser(snap)
                     } else null
                     profileChecked = true
                 }
@@ -715,11 +723,7 @@ private fun HomeScreen(
                                     val otherId = members.firstOrNull { it != me.uid }.orEmpty()
                                     val u = map[otherId]
                                     ChatPreview(d.id, members, d.getString("lastMessage").orEmpty(), d.getString("lastSenderId").orEmpty(),
-                                        d.getTimestamp("updatedAt"), if (u != null && u.exists()) ZoraUser(
-                                            u.id, u.getString("username").orEmpty(), u.getString("displayName").orEmpty(),
-                                            u.getString("photoUrl").orEmpty(), u.getBoolean("verified") == true,
-                                            u.getBoolean("online") == true, u.getTimestamp("lastSeen")
-                                        ) else null,
+                                        d.getTimestamp("updatedAt"), if (u != null && u.exists()) parseZoraUser(u) else null,
                                         d.getString("title").orEmpty(), d.getBoolean("isGroup") == true)
                                 }
                                 loading = false
@@ -900,8 +904,7 @@ private fun HomeScreen(
                                 else db.collection("users").whereEqualTo("username", q).limit(10).get()
                                     .addOnSuccessListener { snap ->
                                         results = snap.documents.filter { it.id != me.uid }.map { d ->
-                                            ZoraUser(d.id, d.getString("username").orEmpty(), d.getString("displayName").orEmpty(), d.getString("photoUrl").orEmpty(),
-                                                d.getBoolean("verified") == true, d.getBoolean("online") == true, d.getTimestamp("lastSeen"))
+                                            parseZoraUser(d)
                                         }
                                         searchMessage = if (results.isEmpty()) "Username tidak ditemukan." else ""
                                     }.addOnFailureListener { searchMessage = it.localizedMessage ?: "Pencarian gagal." }
@@ -1177,8 +1180,7 @@ private fun ChatScreen(me: ZoraUser, chat: ChatPreview, onBack: () -> Unit, onOp
         if (other == null) {
             val otherId = chat.memberIds.firstOrNull { it != me.uid }
             if (otherId != null) db.collection("users").document(otherId).get().addOnSuccessListener { d ->
-                if (d.exists()) other = ZoraUser(d.id, d.getString("username").orEmpty(), d.getString("displayName").orEmpty(),
-                    d.getString("photoUrl").orEmpty(), d.getBoolean("verified") == true, d.getBoolean("online") == true, d.getTimestamp("lastSeen"))
+                if (d.exists()) other = parseZoraUser(d)
             }
         }
     }
@@ -1240,7 +1242,7 @@ private fun ChatScreen(me: ZoraUser, chat: ChatPreview, onBack: () -> Unit, onOp
                         showChatMenu = false; showContacts = true; contactsLoading = true; contactError = ""
                         db.collection("users").limit(100).get().addOnSuccessListener { snap ->
                             contacts = snap.documents.filter { it.id != me.uid }.map { d ->
-                                ZoraUser(d.id, d.getString("username").orEmpty(), d.getString("displayName").orEmpty(), d.getString("photoUrl").orEmpty(), d.getBoolean("verified") == true, d.getBoolean("online") == true, d.getTimestamp("lastSeen"))
+                                parseZoraUser(d)
                             }.sortedBy { it.username.lowercase() }
                             contactsLoading = false
                         }.addOnFailureListener { contactError = it.localizedMessage ?: "Kontak gagal dimuat."; contactsLoading = false }
