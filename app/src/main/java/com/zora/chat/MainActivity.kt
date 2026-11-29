@@ -7,6 +7,7 @@ import android.os.Build
 import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.lifecycle.DefaultLifecycleObserver
+import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleOwner
 import androidx.lifecycle.ProcessLifecycleOwner
 import androidx.activity.compose.setContent
@@ -214,6 +215,14 @@ private fun ZoraChatApp(activity: ComponentActivity) {
                     notice = error.localizedMessage ?: "Gagal memuat profil."
                     profileChecked = true
                 } else {
+                    if (snap != null && snap.exists()) {
+                        val privacy = snap.get("privacySettings") as? Map<*, *>
+                        val showOnline = privacy?.get("showOnline") as? Boolean ?: true
+                        val foreground = ProcessLifecycleOwner.get().lifecycle.currentState.isAtLeast(Lifecycle.State.STARTED)
+                        if (foreground && showOnline && snap.getBoolean("online") != true) {
+                            db.collection("users").document(uid).update("online", true)
+                        }
+                    }
                     profile = if (snap != null && snap.exists()) {
                         ZoraUser(
                             uid = uid,
