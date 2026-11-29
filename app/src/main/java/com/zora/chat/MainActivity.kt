@@ -636,6 +636,9 @@ private fun HomeScreen(
     var showLogout by remember { mutableStateOf(false) }
     var showFriendStatus by remember { mutableStateOf(false) }
     var profileMessage by remember { mutableStateOf("") }
+    var showProfileInfo by remember { mutableStateOf(false) }
+    var profileInfoTitle by remember { mutableStateOf("") }
+    var profileInfoBody by remember { mutableStateOf("") }
     var showCreateGroup by remember { mutableStateOf(false) }
     var groupName by remember { mutableStateOf("") }
     var groupMembers by remember { mutableStateOf("") }
