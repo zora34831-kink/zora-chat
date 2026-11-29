@@ -21,7 +21,7 @@ android {
         create("zoraUpload") {
             storeFile = rootProject.file("zora-upload.jks")
             storePassword = System.getenv("ZORA_STORE_PASSWORD") ?: ""
-            keyAlias = System.getenv("ZORA_KEY_ALIAS") ?: "zora-upload"
+            keyAlias = System.getenv("ZORA_KEY_ALIAS") ?: "zora-chat"
             keyPassword = System.getenv("ZORA_KEY_PASSWORD") ?: ""
         }
     }
