@@ -254,6 +254,7 @@ private fun ZoraChatApp(activity: ComponentActivity) {
                 !profileChecked -> LoadingScreen()
                 profile != null && (profile!!.accountStatus == "blocked" || profile!!.accountStatus == "suspended") -> AccountStatusScreen(
                     me = profile!!,
+                    isDark = isDark,
                     onAppeal = { appealText ->
                         val uid = profile!!.uid
                         db.collection("appeals").add(mapOf(
