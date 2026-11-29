@@ -41,7 +41,7 @@ internal fun AccountRestoredScreen(isDark: Boolean, onContinue: () -> Unit) {
         Spacer(Modifier.height(28.dp))
         Box(
             Modifier.size(104.dp).clip(CircleShape)
-                .background(Color(0xFF39B99A).copy(alpha = .16f))
+                .background(Brush.linearGradient(if (isDark) listOf(Color(0xAA235B59), Color(0x8820444A)) else listOf(Color(0xDFFFFFFF), Color(0xDDE6F5F2))))
                 .border(1.dp, Color(0xFF6CE0BF).copy(alpha = .55f), CircleShape),
             contentAlignment = Alignment.Center
         ) {
