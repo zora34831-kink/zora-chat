@@ -25,6 +25,8 @@ jobs:
           gradle-version: "8.13"
       - name: Build both APKs
         run: gradle :app:assembleDebug :admin:assembleDebug
+      - name: Show debug signing fingerprints
+        run: gradle :app:signingReport :admin:signingReport
       - name: Upload ZORA CHAT APK
         uses: actions/upload-artifact@v4
         with:
