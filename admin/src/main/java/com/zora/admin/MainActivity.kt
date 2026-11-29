@@ -368,6 +368,26 @@ private fun AdminApp(activity: ComponentActivity) {
                     Text("ZORA CHAT • ADMIN TOOLS", color = Color(0xFF789196), fontSize = 10.sp, letterSpacing = 1.2.sp)
                 }
             }
+            if (authorized && showPreviewPopup) Dialog(
+                onDismissRequest = { showPreviewPopup = false },
+                properties = DialogProperties(usePlatformDefaultWidth = false)
+            ) {
+                Column(
+                    Modifier.fillMaxWidth().padding(horizontal = 22.dp)
+                        .background(Brush.verticalGradient(listOf(Panel, Bg)), RoundedCornerShape(26.dp))
+                        .padding(22.dp),
+                    verticalArrangement = Arrangement.spacedBy(12.dp)
+                ) {
+                    Text("ZORA CHAT • INFORMASI", color = Mint, fontSize = 10.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.6.sp)
+                    Text(infoTitle.ifBlank { "Judul informasi update" }, color = Color.White, fontSize = 21.sp, fontWeight = FontWeight.Bold)
+                    Text("Versi minimum: " + minimumVersionName.ifBlank { "—" }, color = Mint, fontWeight = FontWeight.SemiBold)
+                    Text(updateInfo.ifBlank { "Isi informasi update akan tampil di sini." }, color = Soft, fontSize = 13.sp)
+                    if (chatLockEnabled) Text("Chat dikunci sampai aplikasi diperbarui.", color = Color(0xFFFFB0A8), fontSize = 12.sp)
+                    Button(onClick = { showPreviewPopup = false }, modifier = Modifier.fillMaxWidth(), shape = RoundedCornerShape(14.dp)) {
+                        Text("TUTUP PRATINJAU")
+                    }
+                }
+            }
         }
     }
 }
