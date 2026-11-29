@@ -9,9 +9,35 @@ const db = getFirestore();
 async function sendToUsers(uids, payload) {
   const unique = [...new Set(uids)].filter(Boolean);
   const docs = await Promise.all(unique.map((uid) => db.collection("users").doc(uid).get()));
-  const tokens = docs.filter((doc) => doc.get("notificationEnabled") !== false).map((doc) => doc.get("fcmToken")).filter((token) => typeof token === "string" && token.length > 10);
-  if (!tokens.length) return;
-  await getMessaging().sendEachForMulticast({ tokens, ...payload });
+  const now = Date.now();
+  const recipients = docs.filter((doc) => {
+    if (!doc.exists || doc.get("notificationEnabled") === false) return false;
+    const status = doc.get("accountStatus") || "active";
+    if (status === "active") return true;
+    if (status !== "suspended") return false;
+    const until = doc.get("suspendedUntil");
+    return Boolean(until && typeof until.toMillis === "function" && until.toMillis() <= now);
+  }).map((doc) => ({ uid: doc.id, token: doc.get("fcmToken") }))
+    .filter((item) => typeof item.token === "string" && item.token.length > 10);
+  if (!recipients.length) return;
+
+  const result = await getMessaging().sendEachForMulticast({
+    tokens: recipients.map((item) => item.token),
+    ...payload
+  });
+  const batch = db.batch();
+  let cleanupCount = 0;
+  result.responses.forEach((response, index) => {
+    const code = response.error?.code || "";
+    if (!response.success && (
+      code === "messaging/registration-token-not-registered"
+      || code === "messaging/invalid-registration-token"
+    )) {
+      batch.update(db.collection("users").doc(recipients[index].uid), { fcmToken: "" });
+      cleanupCount += 1;
+    }
+  });
+  if (cleanupCount > 0) await batch.commit();
 }
 
 exports.notifyNewChatMessage = onDocumentCreated("chats/{chatId}/messages/{messageId}", async (event) => {
