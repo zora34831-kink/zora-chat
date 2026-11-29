@@ -106,6 +106,21 @@ internal fun GroupMembersDialog(
                 if (message.isNotBlank()) Text(message, color = Color(0xFF7CE6D2), fontSize = 11.sp)
             }
         },
+        dismissButton = {
+            if (currentUid in liveIds && currentUid != creatorUid) {
+                TextButton(enabled = !working, onClick = {
+                    working = true
+                    val updates = mutableMapOf<String, Any>(
+                        "memberIds" to FieldValue.arrayRemove(currentUid)
+                    )
+                    if (currentUid in admins) updates["admins"] = FieldValue.arrayRemove(currentUid)
+                    FirebaseFirestore.getInstance().collection("chats").document(chatId)
+                        .update(updates)
+                        .addOnSuccessListener { working = false; onClose() }
+                        .addOnFailureListener { working = false; message = it.localizedMessage ?: "Gagal keluar dari grup." }
+                }) { Text("KELUAR GRUP", color = Color(0xFFFFA5A5)) }
+            }
+        },
         confirmButton = { TextButton(onClick = onClose) { Text("SELESAI") } }
     )
 }
