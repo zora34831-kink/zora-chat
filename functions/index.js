@@ -52,19 +52,29 @@ exports.notifyNewChatMessage = onDocumentCreated("chats/{chatId}/messages/{messa
   if (!message || !message.senderId) return;
   const chatSnap = await db.collection("chats").doc(event.params.chatId).get();
   if (!chatSnap.exists) return;
-  const members = chatSnap.get("memberIds") || [];
-  const recipients = members.filter((uid) => uid !== message.senderId);
-  const latestMessage = await db.collection("chats").doc(event.params.chatId)
-    .collection("messages").doc(event.params.messageId).get();
-  const readBy = latestMessage.get("readBy") || [];
-  const unreadRecipients = recipients.filter((uid) => !readBy.includes(uid));
-  if (unreadRecipients.length) {
-    const unreadUpdates = {};
-    unreadRecipients.forEach((uid) => {
-      unreadUpdates[`unreadCounts.${uid}`] = FieldValue.increment(1);
-    });
-    await db.collection("chats").doc(event.params.chatId).update(unreadUpdates);
-  }
+  const chatRef = db.collection("chats").doc(event.params.chatId);
+  const messageRef = chatRef.collection("messages").doc(event.params.messageId);
+  const unreadRecipients = await db.runTransaction(async (transaction) => {
+    const [latestMessage, currentChat] = await Promise.all([
+      transaction.get(messageRef),
+      transaction.get(chatRef)
+    ]);
+    if (!latestMessage.exists || !currentChat.exists) return [];
+    const recipients = (currentChat.get("memberIds") || []).filter((uid) => uid !== message.senderId);
+    const readBy = latestMessage.get("readBy") || [];
+    const unread = recipients.filter((uid) => !readBy.includes(uid));
+    if (latestMessage.get("unreadCounted") !== true) {
+      if (unread.length) {
+        const updates = {};
+        unread.forEach((uid) => {
+          updates[`unreadCounts.${uid}`] = FieldValue.increment(1);
+        });
+        transaction.update(chatRef, updates);
+      }
+      transaction.update(messageRef, { unreadCounted: true });
+    }
+    return unread;
+  });
   const body = String(message.text || "Pesan baru").slice(0, 180);
   await sendToUsers(unreadRecipients, {
     // High-priority data delivery lets Android wake the messaging service promptly.
