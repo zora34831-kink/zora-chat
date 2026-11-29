@@ -153,8 +153,10 @@ service cloud.firestore {
         && request.resource.data.mediaType in ['image', 'video']
         && request.resource.data.expiresAt is timestamp;
       allow update: if signedIn()
-        && resource.data.ownerUid == request.auth.uid
-        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['viewedBy']);
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['viewedBy'])
+        && request.resource.data.viewedBy is list
+        && request.resource.data.viewedBy.hasAll(resource.data.get('viewedBy', []))
+        && request.auth.uid in request.resource.data.viewedBy;
       allow delete: if isAdmin() || (signedIn() && resource.data.ownerUid == request.auth.uid);
     }
 
