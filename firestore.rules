@@ -129,6 +129,16 @@ service cloud.firestore {
             && request.auth.uid in request.resource.data.memberIds
             && resource.data.get('createdBy', '') in request.resource.data.memberIds
             && request.resource.data.admins == resource.data.admins
+            && (
+              (
+                request.resource.data.memberIds.size() == resource.data.memberIds.size() + 1
+                && request.resource.data.memberIds.hasAll(resource.data.memberIds)
+              )
+              || (
+                request.resource.data.memberIds.size() == resource.data.memberIds.size() - 1
+                && resource.data.memberIds.hasAll(request.resource.data.memberIds)
+              )
+            )
             && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['memberIds'])
           )
           || (
@@ -137,12 +147,16 @@ service cloud.firestore {
             && request.auth.uid in resource.data.memberIds
             && request.resource.data.memberIds is list
             && request.resource.data.memberIds.size() >= 1
-            && request.resource.data.memberIds.toSet() == resource.data.memberIds.toSet().difference([request.auth.uid].toSet())
+            && request.resource.data.memberIds.size() == resource.data.memberIds.size() - 1
+            && resource.data.memberIds.hasAll(request.resource.data.memberIds)
+            && !(request.auth.uid in request.resource.data.memberIds)
             && (
               (
                 request.auth.uid in resource.data.get('admins', [])
                 && request.resource.data.admins is list
-                && request.resource.data.admins.toSet() == resource.data.get('admins', []).toSet().difference([request.auth.uid].toSet())
+                && request.resource.data.admins.size() == resource.data.get('admins', []).size() - 1
+                && resource.data.get('admins', []).hasAll(request.resource.data.admins)
+                && !(request.auth.uid in request.resource.data.admins)
               )
               || (
                 !(request.auth.uid in resource.data.get('admins', []))
@@ -168,13 +182,17 @@ service cloud.firestore {
         allow update: if isChatMember(chatId) && (
           (
             request.resource.data.diff(resource.data).affectedKeys().hasOnly(['readBy'])
+            && resource.data.senderId != request.auth.uid
             && request.resource.data.readBy is list
             && request.resource.data.readBy.hasAll(resource.data.readBy)
+            && request.resource.data.readBy.size() <= resource.data.readBy.size() + 1
             && request.auth.uid in request.resource.data.readBy
           ) || (
             request.resource.data.diff(resource.data).affectedKeys().hasOnly(['deliveredTo'])
+            && resource.data.senderId != request.auth.uid
             && request.resource.data.deliveredTo is list
             && request.resource.data.deliveredTo.hasAll(resource.data.get('deliveredTo', []))
+            && request.resource.data.deliveredTo.size() <= resource.data.get('deliveredTo', []).size() + 1
             && request.auth.uid in request.resource.data.deliveredTo
           ) || (
             request.resource.data.diff(resource.data).affectedKeys().hasOnly(['deletedFor'])
@@ -200,7 +218,9 @@ service cloud.firestore {
         && request.resource.data.chatId is string
         && exists(/databases/$(database)/documents/chats/$(request.resource.data.chatId))
         && get(/databases/$(database)/documents/chats/$(request.resource.data.chatId)).data.get('isGroup', false) == false
-        && get(/databases/$(database)/documents/chats/$(request.resource.data.chatId)).data.memberIds.toSet() == request.resource.data.participants.toSet()
+        && get(/databases/$(database)/documents/chats/$(request.resource.data.chatId)).data.memberIds.size() == 2
+        && get(/databases/$(database)/documents/chats/$(request.resource.data.chatId)).data.memberIds.hasAll(request.resource.data.participants)
+        && request.resource.data.participants.hasAll(get(/databases/$(database)/documents/chats/$(request.resource.data.chatId)).data.memberIds)
         && request.resource.data.status == 'ringing'
         && request.resource.data.type in ['audio', 'video'];
       allow read: if signedIn() && (
@@ -227,7 +247,7 @@ service cloud.firestore {
       match /callerCandidates/{candidateId} {
         allow read: if signedIn()
           && request.auth.uid in get(/databases/$(database)/documents/calls/$(callId)).data.participants;
-        allow create: if signedIn()
+        allow create: if accountCanChat()
           && request.auth.uid == get(/databases/$(database)/documents/calls/$(callId)).data.callerId
           && request.resource.data.fromUid == request.auth.uid
           && request.resource.data.candidate is string
@@ -238,7 +258,7 @@ service cloud.firestore {
       match /receiverCandidates/{candidateId} {
         allow read: if signedIn()
           && request.auth.uid in get(/databases/$(database)/documents/calls/$(callId)).data.participants;
-        allow create: if signedIn()
+        allow create: if accountCanChat()
           && request.auth.uid == get(/databases/$(database)/documents/calls/$(callId)).data.receiverId
           && request.resource.data.fromUid == request.auth.uid
           && request.resource.data.candidate is string
