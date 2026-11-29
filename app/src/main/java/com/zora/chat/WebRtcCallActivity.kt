@@ -30,6 +30,7 @@ class WebRtcCallActivity : Activity() {
     private var callId = ""
     private var caller = false
     private var videoCall = false
+    private var isDark = true
     private var localUid = ""
     private var remoteUid = ""
     private var factory: PeerConnectionFactory? = null
@@ -67,12 +68,14 @@ class WebRtcCallActivity : Activity() {
         callId = intent.getStringExtra("callId").orEmpty()
         caller = intent.getBooleanExtra("caller", false)
         videoCall = intent.getStringExtra("type") == "video"
+        isDark = intent.getBooleanExtra("isDark", true)
         localUid = com.google.firebase.auth.FirebaseAuth.getInstance().currentUser?.uid.orEmpty()
         remoteUid = intent.getStringExtra("remoteUid").orEmpty()
         if (callId.isBlank() || localUid.isBlank() || remoteUid.isBlank()) { finish(); return }
         callRef = db.collection("calls").document(callId)
-        window.statusBarColor = android.graphics.Color.rgb(7, 21, 28)
-        window.navigationBarColor = android.graphics.Color.rgb(7, 21, 28)
+        val pageColor = if (isDark) android.graphics.Color.rgb(7, 21, 28) else android.graphics.Color.rgb(243, 247, 250)
+        window.statusBarColor = pageColor
+        window.navigationBarColor = pageColor
         buildUi()
         val needed = mutableListOf(Manifest.permission.RECORD_AUDIO)
         if (videoCall) needed += Manifest.permission.CAMERA
@@ -86,12 +89,12 @@ class WebRtcCallActivity : Activity() {
             orientation = LinearLayout.VERTICAL
             gravity = Gravity.CENTER
             setPadding(18, 18, 18, 24)
-            setBackgroundColor(android.graphics.Color.rgb(7, 21, 28))
+            setBackgroundColor(if (isDark) android.graphics.Color.rgb(7, 21, 28) else android.graphics.Color.rgb(243, 247, 250))
         }
         status = TextView(this).apply {
             text = if (videoCall) "Menghubungkan video..." else "Menghubungkan panggilan..."
             textSize = 18f
-            setTextColor(android.graphics.Color.WHITE)
+            setTextColor(if (isDark) android.graphics.Color.WHITE else android.graphics.Color.rgb(20, 40, 59))
             gravity = Gravity.CENTER
         }
         root.addView(status, LinearLayout.LayoutParams(-1, 56))
