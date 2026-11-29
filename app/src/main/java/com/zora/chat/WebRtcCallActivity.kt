@@ -147,7 +147,11 @@ class WebRtcCallActivity : Activity() {
         super.onRequestPermissionsResult(requestCode, permissions, grantResults)
         if (requestCode == 71) {
             if (grantResults.isNotEmpty() && grantResults.all { it == PackageManager.PERMISSION_GRANTED }) startCall()
-            else { status.text = "Izin mikrofon/kamera diperlukan untuk panggilan."; callRef.update("status", "permission_denied"); finish() }
+            else {
+                status.text = "Izin mikrofon/kamera diperlukan untuk panggilan."
+                callRef.update("status", if (caller) "failed" else "permission_denied")
+                finish()
+            }
         }
     }
 
