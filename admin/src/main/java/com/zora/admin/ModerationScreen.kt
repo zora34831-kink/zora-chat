@@ -45,17 +45,17 @@ internal fun ModerationScreen(adminUid: String, onMessage: (String) -> Unit) {
     DisposableEffect(Unit) {
         val a = modDb.collection("appeals").whereEqualTo("status", "pending").limit(50)
             .addSnapshotListener { snap, error ->
-                if (error != null) onMessage("Banding: ${error.localizedMessage}")
+                if (error != null) onMessage("Banding: " + zoraErrorMessage(error, "Gagal memuat banding."))
                 else appeals = snap?.documents.orEmpty()
             }
         val l = modDb.collection("moderation_logs").orderBy("createdAt", Query.Direction.DESCENDING).limit(100)
             .addSnapshotListener { snap, error ->
-                if (error != null) onMessage("Riwayat: ${error.localizedMessage}")
+                if (error != null) onMessage("Riwayat: " + zoraErrorMessage(error, "Gagal memuat riwayat."))
                 else logItems = snap?.documents.orEmpty()
             }
         val v = modDb.collection("violations").orderBy("createdAt", Query.Direction.DESCENDING).limit(100)
             .addSnapshotListener { snap, error ->
-                if (error != null) onMessage("Aturan: ${error.localizedMessage}")
+                if (error != null) onMessage("Aturan: " + zoraErrorMessage(error, "Gagal memuat aturan."))
                 else violations = snap?.documents.orEmpty()
             }
         onDispose { a.remove(); v.remove(); l.remove() }
