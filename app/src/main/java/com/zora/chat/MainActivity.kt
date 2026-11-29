@@ -890,7 +890,10 @@ private fun HomeScreen(
                         if (statusUploading) CircularProgressIndicator(Modifier.size(18.dp), strokeWidth = 2.dp, color = accent)
                     }
                     Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(horizontal = 18.dp), horizontalArrangement = Arrangement.spacedBy(16.dp)) {
-                        Column(Modifier.width(76.dp).clickable { showStatusPicker = true }, horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(7.dp)) {
+                        Column(Modifier.width(76.dp).clickable {
+                            val ownStart = statusItems.indexOfFirst { it.ownerUid == me.uid }
+                            if (ownStart >= 0) statusViewerStart = ownStart else showStatusPicker = true
+                        }, horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(7.dp)) {
                             Box(Modifier.size(66.dp).clip(CircleShape).background(if (isDark) Panel2 else Color(0xFFDCEBF1)), contentAlignment = Alignment.Center) {
                                 Text("+", color = accent, fontSize = 30.sp, fontWeight = FontWeight.Light)
                             }
