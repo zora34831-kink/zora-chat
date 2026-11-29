@@ -82,7 +82,9 @@ data class ChatPreview(
     val lastMessage: String,
     val lastSenderId: String,
     val updatedAt: Timestamp?,
-    val other: ZoraUser?
+    val other: ZoraUser?,
+    val title: String = "",
+    val isGroup: Boolean = false
 )
 
 data class ChatMessage(
@@ -484,6 +486,10 @@ private fun HomeScreen(
     var showLogout by remember { mutableStateOf(false) }
     var showFriendStatus by remember { mutableStateOf(false) }
     var profileMessage by remember { mutableStateOf("") }
+    var showCreateGroup by remember { mutableStateOf(false) }
+    var groupName by remember { mutableStateOf("") }
+    var groupMembers by remember { mutableStateOf("") }
+    var groupCreating by remember { mutableStateOf(false) }
     var statusItems by remember { mutableStateOf<List<ZoraStatus>>(emptyList()) }
     var showStatusPicker by remember { mutableStateOf(false) }
     var statusViewerStart by remember { mutableStateOf<Int?>(null) }
@@ -569,7 +575,8 @@ private fun HomeScreen(
                                             u.id, u.getString("username").orEmpty(), u.getString("displayName").orEmpty(),
                                             u.getString("photoUrl").orEmpty(), u.getBoolean("verified") == true,
                                             u.getBoolean("online") == true, u.getTimestamp("lastSeen")
-                                        ) else null)
+                                        ) else null,
+                                        d.getString("title").orEmpty(), d.getBoolean("isGroup") == true)
                                 }
                                 loading = false
                             }.addOnFailureListener { loading = false }
@@ -727,6 +734,11 @@ private fun HomeScreen(
                         }
                     }
                 }
+                if (selectedTab == "chat") {
+                    OutlinedButton(onClick = { showCreateGroup = true }, modifier = Modifier.fillMaxWidth().padding(horizontal = 18.dp, vertical = 6.dp)) {
+                        Text("＋  BUAT GRUP")
+                    }
+                }
                 if (selectedTab == "search") {
                     Column(Modifier.weight(1f).fillMaxWidth().padding(horizontal = 18.dp, vertical = 16.dp)) {
                         OutlinedTextField(value = search, onValueChange = { search = it.removePrefix("@").take(20); searchMessage = "" },
@@ -803,6 +815,44 @@ private fun HomeScreen(
     statusViewerStart?.let { start ->
         StatusViewerDialog(statuses = statusItems, startIndex = start, onClose = { statusViewerStart = null })
     }
+    if (showCreateGroup) AlertDialog(
+        onDismissRequest = { if (!groupCreating) showCreateGroup = false },
+        title = { Text("Buat grup baru") },
+        text = {
+            Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                OutlinedTextField(groupName, { groupName = it.take(60) }, modifier = Modifier.fillMaxWidth(), label = { Text("Nama grup") }, singleLine = true)
+                OutlinedTextField(groupMembers, { groupMembers = it.lowercase().take(500) }, modifier = Modifier.fillMaxWidth(),
+                    label = { Text("Username anggota (pisahkan dengan koma)") }, minLines = 2)
+                Text("Masukkan minimal satu username teman selain akun lu.", color = textMuted, fontSize = 11.sp)
+            }
+        },
+        confirmButton = {
+            TextButton(enabled = !groupCreating, onClick = {
+                val names = groupMembers.split(",").map { it.trim().removePrefix("@") }.filter { it.length >= 3 }.distinct()
+                if (groupName.isBlank() || names.isEmpty()) profileMessage = "Isi nama grup dan minimal satu username."
+                else {
+                    groupCreating = true
+                    val lookups = names.map { db.collection("usernames").document(it).get() }
+                    com.google.android.gms.tasks.Tasks.whenAllSuccess<com.google.firebase.firestore.DocumentSnapshot>(lookups)
+                        .addOnSuccessListener { docs ->
+                            val ids = (listOf(me.uid) + docs.mapNotNull { it.getString("uid") }).distinct()
+                            if (ids.size < 2 || docs.any { !it.exists() }) {
+                                groupCreating = false; profileMessage = "Ada username yang tidak ditemukan."
+                            } else {
+                                val ref = db.collection("chats").document()
+                                val preview = ChatPreview(ref.id, ids, "", "", null, null, groupName.trim(), true)
+                                ref.set(mapOf("memberIds" to ids, "isGroup" to true, "title" to groupName.trim(),
+                                    "admins" to listOf(me.uid), "createdBy" to me.uid, "createdAt" to FieldValue.serverTimestamp(),
+                                    "updatedAt" to FieldValue.serverTimestamp()))
+                                    .addOnSuccessListener { groupCreating = false; showCreateGroup = false; groupName = ""; groupMembers = ""; onOpenChat(preview) }
+                                    .addOnFailureListener { groupCreating = false; profileMessage = it.localizedMessage ?: "Gagal membuat grup." }
+                            }
+                        }.addOnFailureListener { groupCreating = false; profileMessage = it.localizedMessage ?: "Gagal mencari anggota." }
+                }
+            }) { Text(if (groupCreating) "MEMBUAT..." else "BUAT GRUP") }
+        },
+        dismissButton = { TextButton(onClick = { showCreateGroup = false }) { Text("BATAL") } }
+    )
     if (showLogout) AlertDialog(
         onDismissRequest = { showLogout = false },
         title = { Text("Keluar dari ZORA CHAT?") },
@@ -887,15 +937,17 @@ private fun UserRow(user: ZoraUser, onClick: () -> Unit) {
 
 @Composable
 private fun ChatRow(chat: ChatPreview, myUid: String, onClick: () -> Unit) {
-    val user = chat.other ?: return
+    val user = chat.other
+    if (!chat.isGroup && user == null) return
+    val label = if (chat.isGroup) chat.title.ifBlank { "Grup ZORA" } else user?.displayName?.ifBlank { user.username } ?: "Pengguna"
     Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(19.dp)).background(Panel).clickable { onClick() }.padding(14.dp), verticalAlignment = Alignment.CenterVertically) {
-        Avatar(user.displayName, user.online)
+        Avatar(label, user?.online == true)
         Column(Modifier.weight(1f).padding(start = 12.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
-                Text(user.displayName.ifBlank { user.username }, color = White, fontWeight = FontWeight.SemiBold)
-                if (user.verified) VerifiedBadge()
+                Text(label, color = White, fontWeight = FontWeight.SemiBold)
+                if (user?.verified == true) VerifiedBadge()
             }
-            Text(if (chat.lastMessage.isBlank()) "Mulai percakapan" else chat.lastMessage, color = Soft, fontSize = 12.sp, maxLines = 1)
+            Text(if (chat.lastMessage.isBlank()) if (chat.isGroup) "${chat.memberIds.size} anggota" else "Mulai percakapan" else chat.lastMessage, color = Soft, fontSize = 12.sp, maxLines = 1)
         }
         if (chat.lastSenderId == myUid && chat.lastMessage.isNotBlank()) Text("✓", color = Mint, fontSize = 12.sp)
     }
@@ -968,22 +1020,22 @@ private fun ChatScreen(me: ZoraUser, chat: ChatPreview, onBack: () -> Unit, onOp
     Column(Modifier.fillMaxSize().background(Brush.verticalGradient(listOf(Color(0xFF102B31), Ink)))) {
         Row(Modifier.fillMaxWidth().padding(horizontal = 10.dp, vertical = 12.dp), verticalAlignment = Alignment.CenterVertically) {
             Text("‹", color = Mint, fontSize = 32.sp, modifier = Modifier.clickable { onBack() }.padding(horizontal = 7.dp))
-            Avatar(other?.displayName.orEmpty(), other?.online == true)
+            Avatar(if (chat.isGroup) chat.title else other?.displayName.orEmpty(), other?.online == true)
             Column(Modifier.weight(1f).padding(start = 10.dp)) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
-                    Text(other?.displayName?.ifBlank { other?.username ?: "Percakapan" } ?: "Percakapan", color = White, fontWeight = FontWeight.Bold, maxLines = 1)
+                    Text(if (chat.isGroup) chat.title.ifBlank { "Grup ZORA" } else other?.displayName?.ifBlank { other?.username ?: "Percakapan" } ?: "Percakapan", color = White, fontWeight = FontWeight.Bold, maxLines = 1)
                     if (other?.verified == true) VerifiedBadge()
                 }
-                Text(if (other?.online == true) "online" else "@${other?.username.orEmpty()}", color = Soft, fontSize = 11.sp)
+                Text(if (chat.isGroup) "${chat.memberIds.size} anggota" else if (other?.online == true) "online" else "@${other?.username.orEmpty()}", color = Soft, fontSize = 11.sp)
             }
-            Text("☎", color = Mint, fontSize = 23.sp, modifier = Modifier.clickable {
+            if (!chat.isGroup) Text("☎", color = Mint, fontSize = 23.sp, modifier = Modifier.clickable {
                 val peer = other
                 if (peer != null) db.collection("calls").add(mapOf("chatId" to chat.id, "callerId" to me.uid, "receiverId" to peer.uid, "participants" to listOf(me.uid, peer.uid), "type" to "audio", "status" to "ringing", "createdAt" to FieldValue.serverTimestamp()))
                     .addOnSuccessListener { callNotice = "Permintaan panggilan suara dikirim." }
                     .addOnFailureListener { callNotice = it.localizedMessage ?: "Panggilan gagal dibuat." }
                 else callNotice = "Data kontak belum tersedia."
             }.padding(horizontal = 7.dp))
-            Text("▣", color = Mint, fontSize = 21.sp, modifier = Modifier.clickable {
+            if (!chat.isGroup) Text("▣", color = Mint, fontSize = 21.sp, modifier = Modifier.clickable {
                 val peer = other
                 if (peer != null) db.collection("calls").add(mapOf("chatId" to chat.id, "callerId" to me.uid, "receiverId" to peer.uid, "participants" to listOf(me.uid, peer.uid), "type" to "video", "status" to "ringing", "createdAt" to FieldValue.serverTimestamp()))
                     .addOnSuccessListener { callNotice = "Permintaan video call dikirim." }
