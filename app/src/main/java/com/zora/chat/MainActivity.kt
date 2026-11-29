@@ -53,6 +53,10 @@ import com.google.firebase.firestore.FirebaseFirestore
 import com.google.firebase.firestore.ListenerRegistration
 import com.google.firebase.firestore.Query
 import com.google.firebase.storage.FirebaseStorage
+import com.google.firebase.messaging.FirebaseMessaging
+import android.Manifest
+import android.content.pm.PackageManager
+import androidx.core.content.ContextCompat
 import java.util.Date
 
 private val Ink = Color(0xFF07151C)
@@ -136,6 +140,7 @@ private fun ZoraChatApp(activity: ComponentActivity) {
         } catch (_: Exception) { 1L }
     }
     val webClientIdRes = remember { activity.resources.getIdentifier("default_web_client_id", "string", activity.packageName) }
+    val notificationPermissionLauncher = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { }
 
     val signInLauncher = rememberLauncherForActivityResult(ActivityResultContracts.StartActivityForResult()) { result ->
         if (result.resultCode == Activity.RESULT_OK && result.data != null) {
@@ -152,6 +157,18 @@ private fun ZoraChatApp(activity: ComponentActivity) {
                 }
             } catch (e: Exception) {
                 notice = e.localizedMessage ?: "Login Google gagal."
+            }
+        }
+    }
+
+    LaunchedEffect(signedUser?.uid) {
+        if (signedUser != null && Build.VERSION.SDK_INT >= 33
+            && ContextCompat.checkSelfPermission(activity, Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED) {
+            notificationPermissionLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)
+        }
+        signedUser?.uid?.let { uid ->
+            FirebaseMessaging.getInstance().token.addOnSuccessListener { token ->
+                db.collection("users").document(uid).update("fcmToken", token)
             }
         }
     }
