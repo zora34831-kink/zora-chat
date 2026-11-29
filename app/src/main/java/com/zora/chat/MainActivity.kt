@@ -41,6 +41,7 @@ import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.compose.ui.platform.LocalContext
 import com.google.android.gms.auth.api.signin.GoogleSignIn
 import com.google.android.gms.auth.api.signin.GoogleSignInOptions
 import com.google.android.gms.common.api.ApiException
@@ -51,6 +52,8 @@ import com.google.firebase.firestore.FieldValue
 import com.google.firebase.firestore.FirebaseFirestore
 import com.google.firebase.firestore.ListenerRegistration
 import com.google.firebase.firestore.Query
+import com.google.firebase.storage.FirebaseStorage
+import java.util.Date
 
 private val Ink = Color(0xFF07151C)
 private val Panel = Color(0xFF102630)
@@ -481,11 +484,67 @@ private fun HomeScreen(
     var showLogout by remember { mutableStateOf(false) }
     var showFriendStatus by remember { mutableStateOf(false) }
     var profileMessage by remember { mutableStateOf("") }
+    var statusItems by remember { mutableStateOf<List<ZoraStatus>>(emptyList()) }
+    var showStatusPicker by remember { mutableStateOf(false) }
+    var statusViewerStart by remember { mutableStateOf<Int?>(null) }
+    var statusUploading by remember { mutableStateOf(false) }
+    var statusMessage by remember { mutableStateOf("") }
+    val context = LocalContext.current
+    val statusPicker = rememberLauncherForActivityResult(ActivityResultContracts.GetContent()) { uri ->
+        if (uri != null) {
+            statusUploading = true
+            statusMessage = "Mengunggah status..."
+            val mediaType = if (context.contentResolver.getType(uri)?.startsWith("video/") == true) "video" else "image"
+            val fileName = "${System.currentTimeMillis()}_${java.util.UUID.randomUUID()}"
+            val ref = FirebaseStorage.getInstance().reference.child("statuses/${me.uid}/$fileName")
+            ref.putFile(uri)
+                .continueWithTask { task ->
+                    if (!task.isSuccessful) throw task.exception ?: IllegalStateException("Upload gagal.")
+                    ref.downloadUrl
+                }
+                .addOnSuccessListener { download ->
+                    val now = System.currentTimeMillis()
+                    db.collection("statuses").add(mapOf(
+                        "ownerUid" to me.uid, "username" to me.username, "displayName" to me.displayName,
+                        "mediaUrl" to download.toString(), "mediaType" to mediaType,
+                        "createdAt" to FieldValue.serverTimestamp(),
+                        "expiresAt" to com.google.firebase.Timestamp(Date(now + 24L * 60L * 60L * 1000L)),
+                        "viewedBy" to listOf(me.uid)
+                    )).addOnSuccessListener {
+                        statusUploading = false; statusMessage = "Status berhasil dibagikan."
+                    }.addOnFailureListener {
+                        statusUploading = false; statusMessage = it.localizedMessage ?: "Gagal menyimpan status."
+                    }
+                }
+                .addOnFailureListener {
+                    statusUploading = false; statusMessage = it.localizedMessage ?: "Upload status gagal."
+                }
+        }
+    }
     val bg = if (isDark) Ink else Color(0xFFF3F7FA)
     val card = if (isDark) Panel else Color.White
     val main = if (isDark) White else Color(0xFF14283B)
     val muted = if (isDark) Soft else Color(0xFF627789)
     val accent = if (isDark) Mint else Color(0xFF167F91)
+
+    DisposableEffect(me.uid) {
+        val reg = db.collection("statuses").orderBy("createdAt", Query.Direction.DESCENDING).limit(100)
+            .addSnapshotListener { snap, error ->
+                if (error != null) statusMessage = error.localizedMessage ?: "Gagal memuat status."
+                else {
+                    val now = System.currentTimeMillis()
+                    statusItems = snap?.documents.orEmpty().mapNotNull { d ->
+                        val expiry = d.getTimestamp("expiresAt")?.toDate()?.time ?: 0L
+                        if (expiry <= now) null else ZoraStatus(
+                            d.id, d.getString("ownerUid").orEmpty(), d.getString("username").orEmpty(),
+                            d.getString("displayName").orEmpty(), d.getString("mediaUrl").orEmpty(),
+                            d.getString("mediaType").orEmpty(), d.getTimestamp("createdAt")?.toDate()?.time ?: 0L
+                        )
+                    }
+                }
+            }
+        onDispose { reg.remove() }
+    }
 
     DisposableEffect(me.uid) {
         val reg = db.collection("chats").whereArrayContains("memberIds", me.uid)
@@ -617,90 +676,42 @@ private fun HomeScreen(
             }
             "calls" -> CallHistoryScreen(me = me, isDark = isDark, accent = accent, muted = muted)
             "status" -> {
-                Box(Modifier.weight(1f).fillMaxWidth()) {
-                    LazyColumn(
-                        Modifier.fillMaxSize(),
-                        contentPadding = PaddingValues(bottom = 18.dp),
-                        verticalArrangement = Arrangement.spacedBy(18.dp)
-                    ) {
-                item {
-                    Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                        Row(Modifier.fillMaxWidth().padding(horizontal = 18.dp), verticalAlignment = Alignment.CenterVertically) {
-                            Text("Status", color = main, fontSize = 17.sp, fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f))
-                            Text("Lihat semua", color = accent, fontSize = 12.sp)
-                        }
-                        Row(
-                            Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(horizontal = 18.dp),
-                            horizontalArrangement = Arrangement.spacedBy(16.dp)
-                        ) {
-                            Column(Modifier.width(76.dp), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(7.dp)) {
-                                Box(Modifier.size(66.dp).clip(CircleShape).background(if (isDark) Panel2 else Color(0xFFDCEBF1)), contentAlignment = Alignment.Center) {
-                                    Text("+", color = accent, fontSize = 30.sp, fontWeight = FontWeight.Light)
-                                }
-                                Text("Status saya", color = main, fontSize = 11.sp, maxLines = 1)
+                Column(Modifier.weight(1f).fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(16.dp)) {
+                    Row(Modifier.fillMaxWidth().padding(horizontal = 18.dp), verticalAlignment = Alignment.CenterVertically) {
+                        Text("Status", color = main, fontSize = 17.sp, fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f))
+                        if (statusUploading) CircularProgressIndicator(Modifier.size(18.dp), strokeWidth = 2.dp, color = accent)
+                    }
+                    Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(horizontal = 18.dp), horizontalArrangement = Arrangement.spacedBy(16.dp)) {
+                        Column(Modifier.width(76.dp).clickable { showStatusPicker = true }, horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(7.dp)) {
+                            Box(Modifier.size(66.dp).clip(CircleShape).background(if (isDark) Panel2 else Color(0xFFDCEBF1)), contentAlignment = Alignment.Center) {
+                                Text("+", color = accent, fontSize = 30.sp, fontWeight = FontWeight.Light)
                             }
-                            Column(Modifier.width(76.dp).clickable { showFriendStatus = true }, horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(7.dp)) {
+                            Text("Status saya", color = main, fontSize = 11.sp, maxLines = 1)
+                        }
+                        statusItems.distinctBy { it.ownerUid }.filter { it.ownerUid != me.uid }.forEach { owner ->
+                            Column(Modifier.width(76.dp).clickable {
+                                val start = statusItems.indexOfFirst { it.ownerUid == owner.ownerUid }
+                                statusViewerStart = start.coerceAtLeast(0)
+                            }, horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(7.dp)) {
                                 Box(Modifier.size(66.dp).padding(3.dp).clip(CircleShape).background(Brush.linearGradient(listOf(accent, Color(0xFF4C8EA1)))), contentAlignment = Alignment.Center) {
                                     Box(Modifier.fillMaxSize().padding(3.dp).clip(CircleShape).background(card), contentAlignment = Alignment.Center) {
-                                        Text("Z", color = accent, fontSize = 22.sp, fontWeight = FontWeight.Bold)
+                                        Text(owner.displayName.take(1).uppercase().ifBlank { "Z" }, color = accent, fontSize = 22.sp, fontWeight = FontWeight.Bold)
                                     }
                                 }
-                                Text("Teman", color = main, fontSize = 11.sp)
-                            }
-                            Column(Modifier.width(76.dp), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(7.dp)) {
-                                Box(Modifier.size(66.dp).padding(3.dp).clip(CircleShape).background(if (isDark) Panel2 else Color(0xFFDCEBF1)), contentAlignment = Alignment.Center) {
-                                    Text("…", color = muted, fontSize = 22.sp)
-                                }
-                                Text("Pembaruan", color = muted, fontSize = 11.sp)
+                                Text(owner.displayName.ifBlank { owner.username }, color = main, fontSize = 11.sp, maxLines = 1)
                             }
                         }
-                        Text("Status ditampilkan menyamping. Geser ke kanan untuk melihat status lainnya.", color = muted, fontSize = 11.sp, modifier = Modifier.padding(horizontal = 18.dp))
                     }
-                }
-                item {
+                    if (statusMessage.isNotBlank()) Text(statusMessage, color = muted, fontSize = 11.sp, modifier = Modifier.padding(horizontal = 18.dp))
                     Column(Modifier.fillMaxWidth().padding(horizontal = 18.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
                         HorizontalDivider(color = if (isDark) Panel2 else Color(0xFFDCE6EC))
                         Row(verticalAlignment = Alignment.CenterVertically) {
                             Text("Saluran", color = main, fontSize = 19.sp, fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f))
                             Text("Jelajahi", color = accent, fontSize = 12.sp)
                         }
-                        Column(
-                            Modifier.fillMaxWidth().clip(RoundedCornerShape(20.dp)).background(card).padding(18.dp),
-                            verticalArrangement = Arrangement.spacedBy(7.dp)
-                        ) {
+                        Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(20.dp)).background(card).padding(18.dp), verticalArrangement = Arrangement.spacedBy(7.dp)) {
                             Text("Belum ada saluran", color = main, fontWeight = FontWeight.SemiBold, fontSize = 15.sp)
                             Text("Saluran yang kamu ikuti akan muncul di bagian ini, tepat di bawah Status.", color = muted, fontSize = 12.sp, lineHeight = 18.sp)
-                        }
-                    }
-                }
-            }
-                    }
-                if (showFriendStatus) {
-                    LaunchedEffect(showFriendStatus) {
-                        kotlinx.coroutines.delay(5_000)
-                        showFriendStatus = false
-                    }
-                    androidx.compose.ui.window.Dialog(
-                        onDismissRequest = { showFriendStatus = false },
-                        properties = androidx.compose.ui.window.DialogProperties(usePlatformDefaultWidth = false)
-                    ) {
-                        Box(Modifier.fillMaxSize().background(Color.Black).clickable { showFriendStatus = false }, contentAlignment = Alignment.Center) {
-                            Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                                Box(Modifier.fillMaxWidth().padding(horizontal = 22.dp).height(3.dp).clip(CircleShape).background(Color.DarkGray)) {
-                                    var progress by remember { mutableFloatStateOf(0f) }
-                                    LaunchedEffect(Unit) {
-                                        val start = System.currentTimeMillis()
-                                        while (progress < 1f) {
-                                            progress = ((System.currentTimeMillis() - start) / 5_000f).coerceIn(0f, 1f)
-                                            kotlinx.coroutines.delay(50)
-                                        }
-                                    }
-                                    Box(Modifier.fillMaxWidth(progress).fillMaxHeight().clip(CircleShape).background(Mint))
-                                }
-                                Text("Status teman", color = Color.White, fontSize = 22.sp, fontWeight = FontWeight.Bold)
-                                Text("Status akan tertutup otomatis dalam 5 detik.", color = Color.LightGray, fontSize = 12.sp)
-                            }
-                            Text("×", color = Color.White, fontSize = 30.sp, modifier = Modifier.align(Alignment.TopEnd).padding(22.dp))
                         }
                     }
                 }
@@ -776,6 +787,21 @@ private fun HomeScreen(
                 }
             }
         }
+    }
+    if (showStatusPicker) AlertDialog(
+        onDismissRequest = { showStatusPicker = false },
+        title = { Text("Buat status") },
+        text = { Text("Pilih media yang ingin dibagikan. Status akan hilang otomatis setelah 24 jam.") },
+        confirmButton = {
+            Column(horizontalAlignment = Alignment.End) {
+                TextButton(onClick = { showStatusPicker = false; statusPicker.launch("image/*") }) { Text("FOTO") }
+                TextButton(onClick = { showStatusPicker = false; statusPicker.launch("video/*") }) { Text("VIDEO") }
+                TextButton(onClick = { showStatusPicker = false }) { Text("BATAL") }
+            }
+        }
+    )
+    statusViewerStart?.let { start ->
+        StatusViewerDialog(statuses = statusItems, startIndex = start, onClose = { statusViewerStart = null })
     }
     if (showLogout) AlertDialog(
         onDismissRequest = { showLogout = false },
