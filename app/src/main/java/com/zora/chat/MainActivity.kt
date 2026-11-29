@@ -220,7 +220,11 @@ private fun ZoraChatApp(activity: ComponentActivity) {
             && ContextCompat.checkSelfPermission(activity, Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED) {
             notificationPermissionLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)
         }
-        signedUser?.uid?.let { uid ->
+    }
+
+    LaunchedEffect(signedUser?.uid, profile?.uid) {
+        val uid = signedUser?.uid
+        if (uid != null && profile?.uid == uid) {
             FirebaseMessaging.getInstance().token.addOnSuccessListener { token ->
                 db.collection("users").document(uid).update("fcmToken", token)
             }
@@ -420,7 +424,11 @@ private fun ZoraChatApp(activity: ComponentActivity) {
                     onOpenChat = { selectedChat = it },
                     onSignOut = {
                         db.collection("users").document(profile!!.uid).update(
-                            mapOf("online" to false, "lastSeen" to FieldValue.serverTimestamp())
+                            mapOf(
+                                "online" to false,
+                                "lastSeen" to FieldValue.serverTimestamp(),
+                                "fcmToken" to ""
+                            )
                         )
                         auth.signOut()
                         GoogleSignIn.getClient(activity, GoogleSignInOptions.DEFAULT_SIGN_IN).signOut()
