@@ -88,7 +88,7 @@ internal fun AccountStatusScreen(
         Spacer(Modifier.height(22.dp))
         Box(
             Modifier.size(82.dp).clip(CircleShape)
-                .background(statusColor.copy(alpha = .15f))
+                .background(Brush.linearGradient(listOf(statusColor.copy(alpha = .24f), statusColor.copy(alpha = .08f), panel.copy(alpha = .45f))))
                 .border(1.dp, statusColor.copy(alpha = .55f), CircleShape),
             contentAlignment = Alignment.Center
         ) {
