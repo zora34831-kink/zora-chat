@@ -17,6 +17,8 @@ import androidx.compose.ui.viewinterop.AndroidView
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
 import coil.compose.AsyncImage
+import com.google.firebase.firestore.FieldValue
+import com.google.firebase.firestore.FirebaseFirestore
 import kotlinx.coroutines.delay
 
 internal data class ZoraStatus(
@@ -33,12 +35,17 @@ internal data class ZoraStatus(
 internal fun StatusViewerDialog(
     statuses: List<ZoraStatus>,
     startIndex: Int,
+    viewerUid: String,
     onClose: () -> Unit
 ) {
     var index by remember(statuses, startIndex) { mutableIntStateOf(startIndex.coerceIn(0, (statuses.size - 1).coerceAtLeast(0))) }
     val current = statuses.getOrNull(index)
     fun next() {
         if (index + 1 < statuses.size) index++ else onClose()
+    }
+
+    LaunchedEffect(index, current?.id) {
+        current?.let { FirebaseFirestore.getInstance().collection("statuses").document(it.id).update("viewedBy", FieldValue.arrayUnion(viewerUid)) }
     }
 
     LaunchedEffect(index, current?.mediaType) {
@@ -84,7 +91,7 @@ internal fun StatusViewerDialog(
                 Text(current.displayName.ifBlank { current.username }, color = Color.White, fontSize = 14.sp)
                 Text("@${current.username}", color = Color.LightGray, fontSize = 10.sp)
             }
-            Text("×", color = Color.White, fontSize = 30.sp, modifier = Modifier.align(Alignment.TopEnd).padding(18.dp))
+            Text("×", color = Color.White, fontSize = 30.sp, modifier = Modifier.align(Alignment.TopEnd).padding(18.dp).clickable { onClose() })
             Box(Modifier.fillMaxHeight().padding(top = 70.dp, bottom = 25.dp).align(Alignment.CenterEnd).width(72.dp).clickable { next() })
         }
     }
