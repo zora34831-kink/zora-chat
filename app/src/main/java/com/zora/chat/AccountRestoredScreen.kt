@@ -61,7 +61,7 @@ internal fun AccountRestoredScreen(isDark: Boolean, onContinue: () -> Unit) {
         Spacer(Modifier.height(22.dp))
         Column(
             Modifier.fillMaxWidth().clip(RoundedCornerShape(25.dp))
-                .background(panel)
+                .background(Brush.linearGradient(if (isDark) listOf(Color(0xD923414B), Color(0xB9142938), Color(0xD91D3A45)) else listOf(Color(0xF7FFFFFF), Color(0xDDEAF5F7), Color(0xF7FFFFFF))))
                 .border(1.dp, if (isDark) Color.White.copy(alpha = .12f) else Color(0xFFB8D2D9).copy(alpha = .6f), RoundedCornerShape(25.dp))
                 .padding(20.dp),
             verticalArrangement = Arrangement.spacedBy(11.dp)
