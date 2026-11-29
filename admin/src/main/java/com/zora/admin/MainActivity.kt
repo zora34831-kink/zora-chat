@@ -1,4 +1,4 @@
-package com.zora.admin
+package com.zora.adminchat
 
 import android.app.Activity
 import android.os.Bundle
