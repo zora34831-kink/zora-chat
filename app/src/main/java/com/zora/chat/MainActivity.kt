@@ -374,7 +374,7 @@ private fun ZoraChatApp(activity: ComponentActivity) {
                     isDark = isDark,
                     onAppeal = { appealText ->
                         val uid = profile!!.uid
-                        db.collection("appeals").add(mapOf(
+                        db.collection("appeals").document(uid).set(mapOf(
                             "uid" to uid, "username" to profile!!.username, "message" to appealText.trim(),
                             "status" to "pending", "createdAt" to FieldValue.serverTimestamp()
                         )).addOnSuccessListener { notice = "Banding berhasil dikirim. Tunggu pemeriksaan admin." }
