@@ -23,6 +23,9 @@ exports.notifyNewChatMessage = onDocumentCreated("chats/{chatId}/messages/{messa
   const recipients = members.filter((uid) => uid !== message.senderId);
   const body = String(message.text || "Pesan baru").slice(0, 180);
   await sendToUsers(recipients, {
+    // High-priority data delivery lets Android wake the messaging service promptly.
+    // The app records deliveredTo only after the recipient device receives this message.
+    android: { priority: "high", ttl: 60 * 60 * 1000 },
     data: { type: "chat", chatId: event.params.chatId, messageId: event.params.messageId, title: "Pesan baru", body }
   });
 });
