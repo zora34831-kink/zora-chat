@@ -731,17 +731,7 @@ private fun HomeScreen(
                         }
                     }
                     if (statusMessage.isNotBlank()) Text(statusMessage, color = muted, fontSize = 11.sp, modifier = Modifier.padding(horizontal = 18.dp))
-                    Column(Modifier.fillMaxWidth().padding(horizontal = 18.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                        HorizontalDivider(color = if (isDark) Panel2 else Color(0xFFDCE6EC))
-                        Row(verticalAlignment = Alignment.CenterVertically) {
-                            Text("Saluran", color = main, fontSize = 19.sp, fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f))
-                            Text("Jelajahi", color = accent, fontSize = 12.sp)
-                        }
-                        Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(20.dp)).background(card).padding(18.dp), verticalArrangement = Arrangement.spacedBy(7.dp)) {
-                            Text("Belum ada saluran", color = main, fontWeight = FontWeight.SemiBold, fontSize = 15.sp)
-                            Text("Saluran yang kamu ikuti akan muncul di bagian ini, tepat di bawah Status.", color = muted, fontSize = 12.sp, lineHeight = 18.sp)
-                        }
-                    }
+                    ChannelsSection(me = me, isDark = isDark, main = main, muted = muted, card = card)
                 }
             }
             else -> {
