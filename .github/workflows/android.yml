@@ -26,7 +26,15 @@ jobs:
       - name: Build both APKs
         run: gradle :app:assembleDebug :admin:assembleDebug
       - name: Show debug signing fingerprints
-        run: gradle :app:signingReport :admin:signingReport
+        shell: bash
+        run: |
+          gradle :app:signingReport :admin:signingReport | tee signing-report.txt
+          {
+            echo "## Debug signing fingerprints"
+            echo '```text'
+            cat signing-report.txt
+            echo '```'
+          } >> "$GITHUB_STEP_SUMMARY"
       - name: Upload ZORA CHAT APK
         uses: actions/upload-artifact@v4
         with:
