@@ -2,6 +2,7 @@ package com.zora.chat
 
 import android.widget.VideoView
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.*
@@ -84,7 +85,7 @@ internal fun StatusViewerDialog(
                 Text("@${current.username}", color = Color.LightGray, fontSize = 10.sp)
             }
             Text("×", color = Color.White, fontSize = 30.sp, modifier = Modifier.align(Alignment.TopEnd).padding(18.dp))
-            Box(Modifier.fillMaxSize().padding(top = 70.dp, bottom = 25.dp).align(Alignment.CenterEnd).width(72.dp)) {
+            Box(Modifier.fillMaxHeight().padding(top = 70.dp, bottom = 25.dp).align(Alignment.CenterEnd).width(72.dp).clickable { next() }) {
                 androidx.compose.foundation.clickable(onClick = { next() })
             }
         }
