@@ -944,7 +944,7 @@ private fun HomeScreen(
                             Text("TEMUKAN TEMAN", color = accent, fontSize = 11.sp, fontWeight = FontWeight.Bold, modifier = Modifier.clickable { onTab("search") }.padding(10.dp))
                         }
                     } else LazyColumn(Modifier.weight(1f), contentPadding = PaddingValues(horizontal = 18.dp, vertical = 14.dp), verticalArrangement = Arrangement.spacedBy(9.dp)) {
-                        items(chats, key = { it.id }) { chat -> if (chat.other != null) ChatRow(chat, me.uid) { onOpenChat(chat) } }
+                        items(chats, key = { it.id }) { chat -> if (chat.other != null || chat.isGroup) ChatRow(chat, me.uid) { onOpenChat(chat) } }
                     }
                 }
             }
