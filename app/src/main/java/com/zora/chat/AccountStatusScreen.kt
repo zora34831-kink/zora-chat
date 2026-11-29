@@ -29,7 +29,6 @@ internal fun AccountStatusScreen(
     var pending by remember { mutableStateOf(false) }
     var latestStatus by remember { mutableStateOf("") }
     val blocked = me.accountStatus == "blocked"
-    val expired = me.suspendedUntil?.toDate()?.time?.let { it <= System.currentTimeMillis() } == true
 
     DisposableEffect(me.uid) {
         val reg = FirebaseFirestore.getInstance().collection("appeals")
@@ -39,13 +38,6 @@ internal fun AccountStatusScreen(
                 pending = latestStatus == "pending"
             }
         onDispose { reg.remove() }
-    }
-
-    LaunchedEffect(me.uid, me.accountStatus, me.suspendedUntil) {
-        if (me.accountStatus == "suspended" && expired) {
-            FirebaseFirestore.getInstance().collection("users").document(me.uid)
-                .update(mapOf("accountStatus" to "active", "suspensionReason" to "", "suspendedUntil" to null))
-        }
     }
 
     Column(
@@ -81,7 +73,7 @@ internal fun AccountStatusScreen(
             )
             Button(
                 onClick = { if (appealText.trim().length >= 10) onAppeal(appealText) },
-                enabled = appealText.trim().length >= 10,
+                enabled = appealText.trim().length >= 10 && !pending,
                 modifier = Modifier.fillMaxWidth().height(50.dp),
                 shape = RoundedCornerShape(15.dp)
             ) { Text("KIRIM BANDING") }
