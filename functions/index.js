@@ -10,15 +10,20 @@ async function sendToUsers(uids, payload) {
   const unique = [...new Set(uids)].filter(Boolean);
   const docs = await Promise.all(unique.map((uid) => db.collection("users").doc(uid).get()));
   const now = Date.now();
-  const recipients = docs.filter((doc) => {
+  const eligibleDocs = docs.filter((doc) => {
     if (!doc.exists || doc.get("notificationEnabled") === false) return false;
     const status = doc.get("accountStatus") || "active";
     if (status === "active") return true;
     if (status !== "suspended") return false;
     const until = doc.get("suspendedUntil");
     return Boolean(until && typeof until.toMillis === "function" && until.toMillis() <= now);
-  }).map((doc) => ({ uid: doc.id, token: doc.get("fcmToken") }))
-    .filter((item) => typeof item.token === "string" && item.token.length > 10);
+  });
+  const tokenRecords = await Promise.all(eligibleDocs.map(async (doc) => {
+    const tokenRef = doc.ref.collection("private").doc("device");
+    const tokenDoc = await tokenRef.get();
+    return { uid: doc.id, tokenRef, token: tokenDoc.get("fcmToken") };
+  }));
+  const recipients = tokenRecords.filter((item) => typeof item.token === "string" && item.token.length > 10);
   if (!recipients.length) return;
 
   const result = await getMessaging().sendEachForMulticast({
@@ -33,7 +38,7 @@ async function sendToUsers(uids, payload) {
       code === "messaging/registration-token-not-registered"
       || code === "messaging/invalid-registration-token"
     )) {
-      batch.update(db.collection("users").doc(recipients[index].uid), { fcmToken: "" });
+      batch.update(recipients[index].tokenRef, { fcmToken: "" });
       cleanupCount += 1;
     }
   });
