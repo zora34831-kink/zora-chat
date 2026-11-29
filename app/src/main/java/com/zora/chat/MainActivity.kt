@@ -241,6 +241,15 @@ private fun ZoraChatApp(activity: ComponentActivity) {
                     profileChecked = true
                 } else {
                     if (snap != null && snap.exists()) {
+                        val expiry = snap.getTimestamp("suspendedUntil")
+                        if (snap.getString("accountStatus") == "suspended"
+                            && expiry != null && expiry.toDate().time <= System.currentTimeMillis()) {
+                            snap.reference.update(mapOf(
+                                "accountStatus" to "active",
+                                "suspensionReason" to "",
+                                "suspendedUntil" to null
+                            ))
+                        }
                         val privacy = snap.get("privacySettings") as? Map<*, *>
                         val showOnline = privacy?.get("showOnline") as? Boolean ?: true
                         val foreground = ProcessLifecycleOwner.get().lifecycle.currentState.isAtLeast(Lifecycle.State.STARTED)
