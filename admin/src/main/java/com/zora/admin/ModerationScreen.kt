@@ -121,7 +121,7 @@ internal fun ModerationScreen(adminUid: String, onMessage: (String) -> Unit) {
                 OutlinedButton(onClick = {
                     working = true
                     modDb.collection("users").document(selectedUid).update(mapOf(
-                        "accountStatus" to "active", "suspensionReason" to "", "suspendedUntil" to null,
+                        "accountStatus" to "active", "suspensionReason" to "", "suspendedUntil" to null, "restoredNotice" to true,
                         "moderatedAt" to FieldValue.serverTimestamp(), "moderatedBy" to adminUid
                     )).addOnSuccessListener {
                         modDb.collection("moderation_logs").add(mapOf("uid" to selectedUid, "action" to "restore", "adminUid" to adminUid,
@@ -142,7 +142,7 @@ internal fun ModerationScreen(adminUid: String, onMessage: (String) -> Unit) {
                     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         Button(onClick = {
                             val uid = appeal.getString("uid").orEmpty()
-                            modDb.collection("users").document(uid).update(mapOf("accountStatus" to "active", "suspensionReason" to "", "suspendedUntil" to null))
+                            modDb.collection("users").document(uid).update(mapOf("accountStatus" to "active", "suspensionReason" to "", "suspendedUntil" to null, "restoredNotice" to true))
                                 .addOnSuccessListener {
                                     appeal.reference.update(mapOf("status" to "approved", "reviewedBy" to adminUid, "reviewedAt" to FieldValue.serverTimestamp()))
                                     modDb.collection("moderation_logs").add(mapOf("uid" to uid, "action" to "appeal_approved", "adminUid" to adminUid, "createdAt" to FieldValue.serverTimestamp()))
