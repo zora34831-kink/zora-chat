@@ -1,6 +1,6 @@
 package com.zora.chat
 
-import android.content.Intent
+import android.app.Activity
 import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
@@ -92,7 +92,7 @@ private fun ZoraChatApp(activity: ComponentActivity) {
     val webClientIdRes = remember { activity.resources.getIdentifier("default_web_client_id", "string", activity.packageName) }
 
     val signInLauncher = rememberLauncherForActivityResult(ActivityResultContracts.StartActivityForResult()) { result ->
-        if (result.resultCode == ComponentActivity.RESULT_OK && result.data != null) {
+        if (result.resultCode == Activity.RESULT_OK && result.data != null) {
             try {
                 val account = GoogleSignIn.getSignedInAccountFromIntent(result.data).getResult(ApiException::class.java)
                 val token = account.idToken
