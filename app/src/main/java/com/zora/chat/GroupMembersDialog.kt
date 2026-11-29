@@ -17,6 +17,7 @@ import com.google.firebase.firestore.FirebaseFirestore
 
 @Composable
 internal fun GroupMembersDialog(
+    isDark: Boolean,
     chatId: String,
     memberIds: List<String>,
     admins: List<String>,
@@ -30,6 +31,10 @@ internal fun GroupMembersDialog(
     var message by remember { mutableStateOf("") }
     var working by remember { mutableStateOf(false) }
     val isAdmin = currentUid in admins
+    val panel = if (isDark) Color(0xFF102630) else Color.White
+    val bg = if (isDark) Color(0xFF07151C) else Color(0xFFF3F7FA)
+    val main = if (isDark) Color.White else Color(0xFF14283B)
+    val muted = if (isDark) Color(0xFFB3C8CA) else Color(0xFF627789)
 
     DisposableEffect(chatId) {
         val reg = FirebaseFirestore.getInstance().collection("chats").document(chatId)
@@ -85,13 +90,13 @@ internal fun GroupMembersDialog(
                     }, enabled = !working, modifier = Modifier.fillMaxWidth()) { Text(if (working) "MEMPROSES..." else "TAMBAH ANGGOTA") }
                 }
                 members.forEach { user ->
-                    Row(Modifier.fillMaxWidth().background(Color(0xFF102630), RoundedCornerShape(13.dp)).padding(10.dp), verticalAlignment = Alignment.CenterVertically) {
-                        Box(Modifier.size(38.dp).background(Color(0xFF24434A), CircleShape), contentAlignment = Alignment.Center) {
-                            Text(user.displayName.take(1).uppercase().ifBlank { "Z" }, color = Color(0xFF7CE6D2), fontWeight = FontWeight.Bold)
+                    Row(Modifier.fillMaxWidth().background(panel, RoundedCornerShape(13.dp)).padding(10.dp), verticalAlignment = Alignment.CenterVertically) {
+                        Box(Modifier.size(38.dp).background(if (isDark) Color(0xFF24434A) else Color(0xFFDCEEF0), CircleShape), contentAlignment = Alignment.Center) {
+                            Text(user.displayName.take(1).uppercase().ifBlank { "Z" }, color = if (isDark) Color(0xFF7CE6D2) else Color(0xFF167F91), fontWeight = FontWeight.Bold)
                         }
                         Column(Modifier.weight(1f).padding(start = 9.dp)) {
-                            Text(user.displayName.ifBlank { user.username }, color = Color.White, fontWeight = FontWeight.SemiBold, fontSize = 13.sp)
-                            Text("@${user.username}${if (user.uid in admins) " • Admin" else ""}", color = Color(0xFFB3C8CA), fontSize = 10.sp)
+                            Text(user.displayName.ifBlank { user.username }, color = main, fontWeight = FontWeight.SemiBold, fontSize = 13.sp)
+                            Text("@${user.username}${if (user.uid in admins) " • Admin" else ""}", color = muted, fontSize = 10.sp)
                         }
                         if (isAdmin && user.uid != creatorUid && user.uid != currentUid) {
                             TextButton(onClick = {
@@ -103,7 +108,7 @@ internal fun GroupMembersDialog(
                         }
                     }
                 }
-                if (message.isNotBlank()) Text(message, color = Color(0xFF7CE6D2), fontSize = 11.sp)
+                if (message.isNotBlank()) Text(message, color = if (isDark) Color(0xFF7CE6D2) else Color(0xFF167F91), fontSize = 11.sp)
             }
         },
         dismissButton = {
