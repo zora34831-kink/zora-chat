@@ -32,7 +32,7 @@ internal fun AccountStatusScreen(
     val panel = if (isDark) Color(0xE6152B35) else Color(0xF7FFFFFF)
     val main = if (isDark) Color(0xFFF1F8F6) else Color(0xFF14283B)
     val muted = if (isDark) Color(0xFFB5C9C9) else Color(0xFF627789)
-    val accent = Color(0xFF57D7C3)
+    val accent = Color(0xFF83B8AC)
     val blocked = me.accountStatus == "blocked"
     var appealText by remember(me.uid) { mutableStateOf("") }
     var pending by remember(me.uid) { mutableStateOf(false) }
@@ -71,14 +71,14 @@ internal fun AccountStatusScreen(
         else -> "Akses ZORA CHAT untuk sementara dibatasi sampai masa penangguhan berakhir."
     }
     val statusColor = when {
-        blocked -> Color(0xFFFF8D95)
-        pending -> Color(0xFF69C8F4)
-        else -> Color(0xFFE9BE65)
+        blocked -> Color(0xFFB9787B)
+        pending -> Color(0xFF729AA8)
+        else -> Color(0xFFB89562)
     }
 
     Column(
         Modifier.fillMaxSize()
-            .background(Brush.verticalGradient(if (isDark) listOf(Color(0xFF15313A), bg) else listOf(Color(0xFFE1F0F3), bg)))
+            .background(Brush.verticalGradient(if (isDark) listOf(Color(0xFF26363A), bg) else listOf(Color(0xFFE9ECE8), bg)))
             .verticalScroll(rememberScrollState())
             .padding(horizontal = 20.dp, vertical = 24.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
@@ -113,8 +113,8 @@ internal fun AccountStatusScreen(
 
         Column(
             Modifier.fillMaxWidth().clip(RoundedCornerShape(24.dp))
-                .background(Brush.linearGradient(if (isDark) listOf(Color(0xD923414B), Color(0xB9142938), Color(0xD91D3A45)) else listOf(Color(0xF7FFFFFF), Color(0xDDEAF5F7), Color(0xF7FFFFFF))))
-                .border(1.dp, if (isDark) Color.White.copy(alpha = .10f) else Color(0xFFB8D2D9).copy(alpha = .55f), RoundedCornerShape(24.dp))
+                .background(Brush.linearGradient(if (isDark) listOf(Color(0xE51F3035), Color(0xE51B292E), Color(0xE5223438)) else listOf(Color(0xF7FFFFFF), Color(0xFFF0F2EF), Color(0xF7FFFFFF))))
+                .border(1.dp, if (isDark) Color.White.copy(alpha = .10f) else Color(0xFFD9E0DB).copy(alpha = .55f), RoundedCornerShape(24.dp))
                 .padding(18.dp),
             verticalArrangement = Arrangement.spacedBy(11.dp)
         ) {
@@ -139,8 +139,8 @@ internal fun AccountStatusScreen(
         Spacer(Modifier.height(16.dp))
         Column(
             Modifier.fillMaxWidth().clip(RoundedCornerShape(24.dp))
-                .background(Brush.linearGradient(if (isDark) listOf(Color(0xD923414B), Color(0xB9142938), Color(0xD91D3A45)) else listOf(Color(0xF7FFFFFF), Color(0xDDEAF5F7), Color(0xF7FFFFFF))))
-                .border(1.dp, if (isDark) Color.White.copy(alpha = .10f) else Color(0xFFB8D2D9).copy(alpha = .55f), RoundedCornerShape(24.dp))
+                .background(Brush.linearGradient(if (isDark) listOf(Color(0xE51F3035), Color(0xE51B292E), Color(0xE5223438)) else listOf(Color(0xF7FFFFFF), Color(0xFFF0F2EF), Color(0xF7FFFFFF))))
+                .border(1.dp, if (isDark) Color.White.copy(alpha = .10f) else Color(0xFFD9E0DB).copy(alpha = .55f), RoundedCornerShape(24.dp))
                 .padding(18.dp),
             verticalArrangement = Arrangement.spacedBy(11.dp)
         ) {
@@ -155,8 +155,8 @@ internal fun AccountStatusScreen(
                 }
                 pending -> {
                     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(9.dp)) {
-                        CircularProgressIndicator(modifier = Modifier.size(20.dp), color = Color(0xFF69C8F4), strokeWidth = 2.dp)
-                        Text("BANDING SEDANG DIPERIKSA", color = Color(0xFF69C8F4), fontWeight = FontWeight.ExtraBold, fontSize = 13.sp)
+                        CircularProgressIndicator(modifier = Modifier.size(20.dp), color = Color(0xFF729AA8), strokeWidth = 2.dp)
+                        Text("BANDING SEDANG DIPERIKSA", color = Color(0xFF729AA8), fontWeight = FontWeight.ExtraBold, fontSize = 13.sp)
                     }
                     Text(
                         "Banding lu sudah diterima. Tunggu hasil pemeriksaan administrator; status akun akan diperbarui setelah ada keputusan.",
@@ -193,7 +193,7 @@ internal fun AccountStatusScreen(
                 }
             }
             if (notice.isNotBlank()) {
-                Text(notice, color = if (notice.contains("gagal", true)) Color(0xFFFF8D95) else accent, fontSize = 12.sp)
+                Text(notice, color = if (notice.contains("gagal", true)) Color(0xFFB9787B) else accent, fontSize = 12.sp)
             }
         }
         Spacer(Modifier.height(18.dp))
