@@ -827,7 +827,7 @@ private fun HomeScreen(
     DisposableEffect(me.uid) {
         val reg = db.collection("statuses").orderBy("createdAt", Query.Direction.DESCENDING).limit(100)
             .addSnapshotListener { snap, error ->
-                if (error != null) statusMessage = zoraErrorMessage(error, "Gagal memuat status.")
+                if (error != null) statusMessage = "Status: " + zoraErrorMessage(error, "Gagal memuat status.")
                 else {
                     val now = System.currentTimeMillis()
                     statusItems = snap?.documents.orEmpty().mapNotNull { d ->
@@ -1120,10 +1120,10 @@ private fun HomeScreen(
         }
 
         val navItems = listOf(
-            Triple("chat", "CHAT", "💬"),
-            Triple("calls", "PANGGILAN", "📞"),
-            Triple("status", "STATUS", "🟣"),
-            Triple("profile", "PROFIL", "👤")
+            Triple("chat", "CHAT", "chat"),
+            Triple("calls", "PANGGILAN", "call"),
+            Triple("status", "STATUS", "status"),
+            Triple("profile", "PROFIL", "profile")
         )
         BoxWithConstraints(
             Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 9.dp)
@@ -1172,7 +1172,7 @@ private fun HomeScreen(
                         horizontalAlignment = Alignment.CenterHorizontally,
                         verticalArrangement = Arrangement.spacedBy(2.dp)
                     ) {
-                        Text(icon, fontSize = 19.sp)
+                        ZoraNavigationGlyph(icon, active, if (active) accent else muted)
                         Text(
                             label,
                             color = if (active) accent else muted,
@@ -1767,5 +1767,66 @@ private fun ChatScreen(me: ZoraUser, chat: ChatPreview, isDark: Boolean, onBack:
             },
             containerColor = MaterialTheme.colorScheme.surface
         )
+    }
+}
+
+
+@Composable
+private fun ZoraNavigationGlyph(name: String, active: Boolean, tint: Color) {
+    val stroke = if (active) 2.15.dp else 1.8.dp
+    Canvas(Modifier.size(22.dp)) {
+        val w = size.width
+        val h = size.height
+        val sw = stroke.toPx()
+        when (name) {
+            "chat" -> {
+                val bubble = Path().apply {
+                    moveTo(w * .18f, h * .20f)
+                    cubicTo(w * .18f, h * .12f, w * .27f, h * .08f, w * .36f, h * .08f)
+                    lineTo(w * .68f, h * .08f)
+                    cubicTo(w * .78f, h * .08f, w * .86f, h * .16f, w * .86f, h * .26f)
+                    lineTo(w * .86f, h * .61f)
+                    cubicTo(w * .86f, h * .71f, w * .78f, h * .79f, w * .68f, h * .79f)
+                    lineTo(w * .43f, h * .79f)
+                    lineTo(w * .23f, h * .94f)
+                    lineTo(w * .27f, h * .77f)
+                    cubicTo(w * .21f, h * .73f, w * .18f, h * .67f, w * .18f, h * .59f)
+                    close()
+                }
+                drawPath(bubble, tint, style = Stroke(sw, cap = StrokeCap.Round, join = StrokeJoin.Round))
+                for (i in 0..2) drawCircle(tint, radius = sw * .75f, center = androidx.compose.ui.geometry.Offset(w * (.39f + i * .12f), h * .43f))
+            }
+            "call" -> {
+                val handset = Path().apply {
+                    moveTo(w * .29f, h * .12f)
+                    cubicTo(w * .22f, h * .13f, w * .16f, h * .20f, w * .18f, h * .29f)
+                    cubicTo(w * .25f, h * .56f, w * .45f, h * .76f, w * .71f, h * .83f)
+                    cubicTo(w * .80f, h * .85f, w * .87f, h * .78f, w * .88f, h * .70f)
+                    lineTo(w * .73f, h * .58f)
+                    lineTo(w * .61f, h * .68f)
+                    cubicTo(w * .47f, h * .61f, w * .38f, h * .51f, w * .32f, h * .37f)
+                    lineTo(w * .42f, h * .25f)
+                    close()
+                }
+                drawPath(handset, tint, style = Stroke(sw, cap = StrokeCap.Round, join = StrokeJoin.Round))
+            }
+            "status" -> {
+                drawCircle(tint, radius = w * .37f, style = Stroke(sw))
+                drawCircle(tint, radius = w * .12f)
+                drawArc(tint, 205f, 130f, false,
+                    topLeft = androidx.compose.ui.geometry.Offset(w * .12f, h * .12f),
+                    size = androidx.compose.ui.geometry.Size(w * .76f, h * .76f),
+                    style = Stroke(sw, cap = StrokeCap.Round))
+            }
+            else -> {
+                drawCircle(tint, radius = w * .16f, center = androidx.compose.ui.geometry.Offset(w * .5f, h * .29f), style = Stroke(sw))
+                val shoulders = Path().apply {
+                    moveTo(w * .18f, h * .88f)
+                    cubicTo(w * .20f, h * .65f, w * .35f, h * .56f, w * .5f, h * .56f)
+                    cubicTo(w * .65f, h * .56f, w * .80f, h * .65f, w * .82f, h * .88f)
+                }
+                drawPath(shoulders, tint, style = Stroke(sw, cap = StrokeCap.Round, join = StrokeJoin.Round))
+            }
+        }
     }
 }
