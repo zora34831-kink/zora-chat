@@ -390,6 +390,7 @@ private fun ZoraChatApp(activity: ComponentActivity) {
                 signedUser != null && outdated && updateConfig?.chatLockEnabled == true -> UpdateRequiredScreen(
                     config = updateConfig!!,
                     currentVersionCode = currentVersionCode,
+                    isDark = isDark,
                     onUpdate = { openUpdateLink(activity, updateConfig?.updateLink.orEmpty()) }
                 )
                 !profileChecked -> LoadingScreen()
@@ -543,36 +544,45 @@ private fun openUpdateLink(activity: ComponentActivity, link: String) {
 private fun UpdateRequiredScreen(
     config: AppUpdateConfig,
     currentVersionCode: Long,
+    isDark: Boolean,
     onUpdate: () -> Unit
 ) {
+    val screenBackground = if (isDark) {
+        Brush.verticalGradient(listOf(Color(0xFF15333D), Ink))
+    } else {
+        Brush.verticalGradient(listOf(Color(0xFFE9F5F6), Color(0xFFF4F7FA)))
+    }
+    val mainText = if (isDark) White else Color(0xFF14283B)
+    val mutedText = if (isDark) Soft else Color(0xFF627789)
     Column(
         Modifier.fillMaxSize()
-            .background(Brush.verticalGradient(listOf(Color(0xFF15333D), Ink)))
-            .padding(26.dp),
+            .background(screenBackground)
+            .windowInsetsPadding(WindowInsets.safeDrawing)
+            .padding(horizontal = 24.dp, vertical = 28.dp),
         verticalArrangement = Arrangement.Center,
         horizontalAlignment = Alignment.CenterHorizontally
     ) {
-        Text("ZORA CHAT", color = Mint, fontSize = 12.sp, fontWeight = FontWeight.Bold, letterSpacing = 3.sp)
+        Text("ZORA CHAT", color = MaterialTheme.colorScheme.primary, fontSize = 12.sp, fontWeight = FontWeight.Bold, letterSpacing = 3.sp)
         Spacer(Modifier.height(22.dp))
-        Text("UPDATE DIPERLUKAN", color = White, fontSize = 25.sp, fontWeight = FontWeight.ExtraBold)
+        Text("UPDATE DIPERLUKAN", color = mainText, fontSize = 25.sp, fontWeight = FontWeight.ExtraBold)
         Spacer(Modifier.height(10.dp))
-        Text(config.keterangan.ifBlank { "Versi aplikasi sudah tidak didukung." }, color = Soft, fontSize = 14.sp)
+        Text(config.keterangan.ifBlank { "Versi aplikasi sudah tidak didukung." }, color = mutedText, fontSize = 14.sp)
         Spacer(Modifier.height(18.dp))
         Column(
-            Modifier.fillMaxWidth().zoraGlassSurface(true).padding(20.dp),
+            Modifier.fillMaxWidth().zoraGlassSurface(isDark).padding(20.dp),
             verticalArrangement = Arrangement.spacedBy(10.dp)
         ) {
-            Text("CHAT TERKUNCI", color = Color(0xFFFFC18B), fontWeight = FontWeight.Bold, fontSize = 13.sp)
-            Text("Versi terpasang: kode $currentVersionCode", color = Soft, fontSize = 12.sp)
-            Text("Versi minimum: ${config.minimumVersionName} (kode ${config.minimumVersionCode})", color = White, fontSize = 13.sp)
-            Text(config.updateInfo, color = Soft, fontSize = 13.sp)
+            Text("CHAT TERKUNCI", color = Color(0xFFFFA76F), fontWeight = FontWeight.Bold, fontSize = 13.sp)
+            Text("Versi terpasang: kode $currentVersionCode", color = mutedText, fontSize = 12.sp)
+            Text("Versi minimum: ${config.minimumVersionName} (kode ${config.minimumVersionCode})", color = mainText, fontSize = 13.sp)
+            Text(config.updateInfo, color = mutedText, fontSize = 13.sp, lineHeight = 19.sp)
         }
         Spacer(Modifier.height(22.dp))
         Button(onClick = onUpdate, modifier = Modifier.fillMaxWidth().height(52.dp), shape = RoundedCornerShape(16.dp)) {
             Text("UPDATE SEKARANG", fontWeight = FontWeight.Bold)
         }
         Spacer(Modifier.height(10.dp))
-        Text("Setelah update, buka kembali ZORA CHAT untuk pemeriksaan versi.", color = Soft, fontSize = 11.sp)
+        Text("Setelah update, buka kembali ZORA CHAT untuk pemeriksaan versi.", color = mutedText, fontSize = 11.sp)
     }
 }
 
