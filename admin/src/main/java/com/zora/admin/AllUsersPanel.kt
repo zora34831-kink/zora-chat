@@ -28,7 +28,7 @@ internal fun AllUsersPanel(onSelect: (String) -> Unit) {
             .orderBy("createdAt", Query.Direction.DESCENDING).limit(100)
             .addSnapshotListener { snap, e ->
                 loading = false
-                if (e != null) error = zoraErrorMessage(e, "Gagal memuat pengguna.")
+                if (e != null) error = "Daftar pengguna: " + zoraErrorMessage(e, "Gagal memuat pengguna.")
                 else { error = ""; users = snap?.documents.orEmpty() }
             }
         onDispose { reg.remove() }
