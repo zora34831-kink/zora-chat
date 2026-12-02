@@ -20,6 +20,7 @@ import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.gestures.detectHorizontalDragGestures
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.foundation.gestures.detectTapGestures
@@ -1091,7 +1092,7 @@ private fun HomeScreen(
                         if (searchMessage.isNotBlank()) Text(searchMessage, color = muted, fontSize = 12.sp)
                         LazyColumn(Modifier.weight(1f), contentPadding = PaddingValues(top = 10.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                             items(results, key = { it.uid }) { user ->
-                                UserRow(user) {
+                                UserRow(user, isDark) {
                                     val members = listOf(me.uid, user.uid).sorted()
                                     val chatId = members.joinToString("_")
                                     val chat = ChatPreview(chatId, members, "", "", null, user)
@@ -1112,7 +1113,7 @@ private fun HomeScreen(
                             Text("TEMUKAN TEMAN", color = accent, fontSize = 11.sp, fontWeight = FontWeight.Bold, modifier = Modifier.clickable { onTab("search") }.padding(10.dp))
                         }
                     } else LazyColumn(Modifier.weight(1f), contentPadding = PaddingValues(horizontal = 18.dp, vertical = 14.dp), verticalArrangement = Arrangement.spacedBy(9.dp)) {
-                        items(chats, key = { it.id }) { chat -> if (chat.other != null || chat.isGroup) ChatRow(chat, me.uid) { onOpenChat(chat) } }
+                        items(chats, key = { it.id }) { chat -> if (chat.other != null || chat.isGroup) ChatRow(chat, me.uid, isDark) { onOpenChat(chat) } }
                     }
                 }
             }
@@ -1427,7 +1428,7 @@ private fun VerifiedBadge() {
 }
 
 @Composable
-private fun UserRow(user: ZoraUser, onClick: () -> Unit) {
+private fun UserRow(user: ZoraUser, isDark: Boolean, onClick: () -> Unit) {
     Row(Modifier.fillMaxWidth().zoraGlassSurface(isDark).clickable { onClick() }.padding(14.dp), verticalAlignment = Alignment.CenterVertically) {
         Avatar(user.displayName, user.online, user.photoUrl)
         Column(Modifier.weight(1f).padding(start = 12.dp)) {
@@ -1442,7 +1443,7 @@ private fun UserRow(user: ZoraUser, onClick: () -> Unit) {
 }
 
 @Composable
-private fun ChatRow(chat: ChatPreview, myUid: String, onClick: () -> Unit) {
+private fun ChatRow(chat: ChatPreview, myUid: String, isDark: Boolean, onClick: () -> Unit) {
     val user = chat.other
     if (!chat.isGroup && user == null) return
     val label = if (chat.isGroup) chat.title.ifBlank { "Grup ZORA" } else user?.let { it.displayName.ifBlank { it.username } } ?: "Pengguna"
