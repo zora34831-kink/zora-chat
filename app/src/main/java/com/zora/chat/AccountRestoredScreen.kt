@@ -27,11 +27,11 @@ internal fun AccountRestoredScreen(isDark: Boolean, onContinue: () -> Unit) {
     val panel = if (isDark) Color(0xE6152B35) else Color(0xF7FFFFFF)
     val main = if (isDark) Color(0xFFF1F8F6) else Color(0xFF14283B)
     val muted = if (isDark) Color(0xFFB5C9C9) else Color(0xFF627789)
-    val accent = Color(0xFF57D7C3)
+    val accent = Color(0xFF83B8AC)
 
     Column(
         Modifier.fillMaxSize()
-            .background(Brush.verticalGradient(if (isDark) listOf(Color(0xFF153B3B), bg) else listOf(Color(0xFFE2F3EF), bg)))
+            .background(Brush.verticalGradient(if (isDark) listOf(Color(0xFF263A36), bg) else listOf(Color(0xFFE9EFEB), bg)))
             .verticalScroll(rememberScrollState())
             .padding(horizontal = 22.dp, vertical = 24.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
@@ -61,8 +61,8 @@ internal fun AccountRestoredScreen(isDark: Boolean, onContinue: () -> Unit) {
         Spacer(Modifier.height(22.dp))
         Column(
             Modifier.fillMaxWidth().clip(RoundedCornerShape(25.dp))
-                .background(Brush.linearGradient(if (isDark) listOf(Color(0xD923414B), Color(0xB9142938), Color(0xD91D3A45)) else listOf(Color(0xF7FFFFFF), Color(0xDDEAF5F7), Color(0xF7FFFFFF))))
-                .border(1.dp, if (isDark) Color.White.copy(alpha = .12f) else Color(0xFFB8D2D9).copy(alpha = .6f), RoundedCornerShape(25.dp))
+                .background(Brush.linearGradient(if (isDark) listOf(Color(0xE51F3035), Color(0xE51B292E), Color(0xE5223438)) else listOf(Color(0xF7FFFFFF), Color(0xFFF0F2EF), Color(0xF7FFFFFF))))
+                .border(1.dp, if (isDark) Color.White.copy(alpha = .12f) else Color(0xFFD9E0DB).copy(alpha = .6f), RoundedCornerShape(25.dp))
                 .padding(20.dp),
             verticalArrangement = Arrangement.spacedBy(11.dp)
         ) {
@@ -75,7 +75,7 @@ internal fun AccountRestoredScreen(isDark: Boolean, onContinue: () -> Unit) {
             onClick = onContinue,
             modifier = Modifier.fillMaxWidth().height(54.dp),
             shape = RoundedCornerShape(17.dp),
-            colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF168F88))
+            colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF477F73))
         ) {
             Text("LANJUTKAN KE ZORA CHAT", fontWeight = FontWeight.Bold)
         }
