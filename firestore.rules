@@ -303,18 +303,26 @@ service cloud.firestore {
       }
     }
 
+    // SALURAN: semua pengguna hanya dapat membaca dan mengikuti.
+    // Pembuatan, pengubahan, penghapusan, dan posting hanya untuk admin aktif.
     match /channels/{channelId} {
       allow read: if signedIn();
-      allow create: if accountCanChat() && request.resource.data.ownerUid == request.auth.uid;
-      allow update, delete: if isAdmin() || (signedIn() && resource.data.ownerUid == request.auth.uid);
+      allow create, update, delete: if isAdmin();
 
       match /posts/{postId} {
         allow read: if signedIn();
-        allow create: if accountCanChat()
-          && request.resource.data.ownerUid == request.auth.uid
-          && get(/databases/$(database)/documents/channels/$(channelId)).data.ownerUid == request.auth.uid;
-        allow update, delete: if isAdmin()
-          || (signedIn() && get(/databases/$(database)/documents/channels/$(channelId)).data.ownerUid == request.auth.uid);
+        allow create: if isAdmin()
+          && request.resource.data.adminUid == request.auth.uid
+          && request.resource.data.text is string
+          && request.resource.data.text.size() > 0
+          && request.resource.data.text.size() <= 4000;
+        allow update: if isAdmin()
+          && request.resource.data.adminUid == resource.data.adminUid
+          && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['text', 'editedAt'])
+          && request.resource.data.text is string
+          && request.resource.data.text.size() > 0
+          && request.resource.data.text.size() <= 4000;
+        allow delete: if isAdmin();
       }
     }
 
