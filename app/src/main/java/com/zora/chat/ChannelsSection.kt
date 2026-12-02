@@ -112,14 +112,22 @@ internal fun ChannelsSection(me: ZoraUser, isDark: Boolean, main: Color, muted: 
                 if (title.isBlank()) message = "Nama saluran wajib diisi."
                 else {
                     loading = true
-                    ChannelDb.collection("channels").add(mapOf(
+                    val channelRef = ChannelDb.collection("channels").document()
+                    val followRef = ChannelDb.collection("channel_follows").document("${me.uid}_${channelRef.id}")
+                    val batch = ChannelDb.batch()
+                    batch.set(channelRef, mapOf(
                         "ownerUid" to me.uid, "ownerUsername" to me.username, "title" to title.trim(),
                         "description" to description.trim(), "createdAt" to FieldValue.serverTimestamp()
-                    )).addOnSuccessListener { ref ->
-                        ChannelDb.collection("channel_follows").document("${me.uid}_${ref.id}")
-                            .set(mapOf("uid" to me.uid, "channelId" to ref.id, "createdAt" to FieldValue.serverTimestamp()))
-                        loading = false; showCreate = false; title = ""; description = ""; message = "Saluran berhasil dibuat."
-                    }.addOnFailureListener { loading = false; message = zoraErrorMessage(it, "Gagal membuat saluran.") }
+                    ))
+                    batch.set(followRef, mapOf(
+                        "uid" to me.uid, "channelId" to channelRef.id,
+                        "createdAt" to FieldValue.serverTimestamp()
+                    ))
+                    batch.commit().addOnSuccessListener {
+                        loading = false; showCreate = false; title = ""; description = ""; message = "Saluran berhasil dibuat dan diikuti."
+                    }.addOnFailureListener {
+                        loading = false; message = zoraErrorMessage(it, "Gagal membuat saluran. Tidak ada perubahan yang disimpan.")
+                    }
                 }
             }) { Text(if (loading) "MEMBUAT..." else "BUAT") }
         },
