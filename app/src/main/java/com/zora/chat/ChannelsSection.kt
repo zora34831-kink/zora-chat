@@ -47,12 +47,12 @@ internal fun ChannelsSection(me: ZoraUser, isDark: Boolean, main: Color, muted: 
     DisposableEffect(me.uid) {
         val channelReg = ChannelDb.collection("channels").orderBy("createdAt", Query.Direction.DESCENDING).limit(100)
             .addSnapshotListener { snap, error ->
-                if (error != null) message = zoraErrorMessage(error, "Gagal memuat saluran.")
+                if (error != null) message = "Saluran: " + zoraErrorMessage(error, "Gagal memuat saluran.")
                 else channels = snap?.documents.orEmpty()
             }
         val followReg = ChannelDb.collection("channel_follows").whereEqualTo("uid", me.uid)
             .addSnapshotListener { snap, error ->
-                if (error != null) message = zoraErrorMessage(error, "Gagal memuat daftar saluran.")
+                if (error != null) message = "Daftar ikuti: " + zoraErrorMessage(error, "Gagal memuat daftar saluran.")
                 else followed = snap?.documents.orEmpty().mapNotNull { it.getString("channelId") }.toSet()
             }
         onDispose { channelReg.remove(); followReg.remove() }
