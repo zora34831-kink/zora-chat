@@ -845,11 +845,10 @@ private fun HomeScreen(
 
     DisposableEffect(me.uid) {
         val reg = db.collection("chats").whereArrayContains("memberIds", me.uid)
-            .orderBy("updatedAt", Query.Direction.DESCENDING)
             .addSnapshotListener { snap, error ->
                 if (error != null) { searchMessage = zoraErrorMessage(error, "Gagal memuat chat."); loading = false }
                 else {
-                    val docs = snap?.documents.orEmpty()
+                    val docs = snap?.documents.orEmpty().sortedByDescending { it.getTimestamp("updatedAt")?.toDate()?.time ?: 0L }
                     if (docs.isEmpty()) { chats = emptyList(); loading = false }
                     else {
                         val ids = docs.mapNotNull { d -> (d.get("memberIds") as? List<*>)?.filterIsInstance<String>()?.firstOrNull { it != me.uid } }
@@ -1376,11 +1375,10 @@ private fun CallHistoryScreen(me: ZoraUser, isDark: Boolean, accent: Color, mute
     var loading by remember { mutableStateOf(true) }
     var message by remember { mutableStateOf("") }
     DisposableEffect(me.uid) {
-        val reg = db.collection("calls").whereArrayContains("participants", me.uid)
-            .orderBy("createdAt", Query.Direction.DESCENDING).limit(50)
+        val reg = db.collection("calls").whereArrayContains("participants", me.uid).limit(100)
             .addSnapshotListener { snap, error ->
                 if (error != null) { message = zoraErrorMessage(error, "Riwayat belum bisa dimuat."); loading = false }
-                else { calls = snap?.documents.orEmpty(); loading = false }
+                else { calls = snap?.documents.orEmpty().sortedByDescending { it.getTimestamp("createdAt")?.toDate()?.time ?: 0L }.take(50); loading = false }
             }
         onDispose { reg.remove() }
     }
