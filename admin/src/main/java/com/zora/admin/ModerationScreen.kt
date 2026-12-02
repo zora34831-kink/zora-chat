@@ -110,40 +110,52 @@ internal fun ModerationScreen(adminUid: String, onMessage: (String) -> Unit) {
                     else {
                         working = true
                         val until = Timestamp(Date(System.currentTimeMillis() + hours * 3_600_000L))
-                        modDb.collection("users").document(selectedUid).update(mapOf(
+                        val userRef = modDb.collection("users").document(selectedUid)
+                        val logRef = modDb.collection("moderation_logs").document()
+                        val batch = modDb.batch()
+                        batch.update(userRef, mapOf(
                             "accountStatus" to "suspended", "suspensionReason" to reason.trim(), "suspendedUntil" to until,
                             "moderatedAt" to FieldValue.serverTimestamp(), "moderatedBy" to adminUid
-                        )).addOnSuccessListener {
-                            modDb.collection("moderation_logs").add(mapOf("uid" to selectedUid, "action" to "suspend", "reason" to reason.trim(),
-                                "durationHours" to hours, "adminUid" to adminUid, "createdAt" to FieldValue.serverTimestamp()))
+                        ))
+                        batch.set(logRef, mapOf("uid" to selectedUid, "action" to "suspend", "reason" to reason.trim(),
+                            "durationHours" to hours, "adminUid" to adminUid, "createdAt" to FieldValue.serverTimestamp()))
+                        batch.commit().addOnSuccessListener {
                             working = false; accountStatus = "suspended"; onMessage("Akun ditangguhkan selama $hours jam.")
-                        }.addOnFailureListener { working = false; onMessage(zoraErrorMessage(it, "Gagal menangguhkan akun.")) }
+                        }.addOnFailureListener { working = false; onMessage(zoraErrorMessage(it, "Gagal menangguhkan akun dan mencatat riwayat.")) }
                     }
                 }, enabled = !working, modifier = Modifier.fillMaxWidth()) { Text("TANGGUHKAN SEMENTARA") }
                 Button(onClick = {
                     if (reason.isBlank()) onMessage("Isi alasan pemblokiran.")
                     else {
                         working = true
-                        modDb.collection("users").document(selectedUid).update(mapOf(
+                        val userRef = modDb.collection("users").document(selectedUid)
+                        val logRef = modDb.collection("moderation_logs").document()
+                        val batch = modDb.batch()
+                        batch.update(userRef, mapOf(
                             "accountStatus" to "blocked", "suspensionReason" to reason.trim(), "suspendedUntil" to null,
                             "moderatedAt" to FieldValue.serverTimestamp(), "moderatedBy" to adminUid
-                        )).addOnSuccessListener {
-                            modDb.collection("moderation_logs").add(mapOf("uid" to selectedUid, "action" to "block", "reason" to reason.trim(),
-                                "adminUid" to adminUid, "createdAt" to FieldValue.serverTimestamp()))
+                        ))
+                        batch.set(logRef, mapOf("uid" to selectedUid, "action" to "block", "reason" to reason.trim(),
+                            "adminUid" to adminUid, "createdAt" to FieldValue.serverTimestamp()))
+                        batch.commit().addOnSuccessListener {
                             working = false; accountStatus = "blocked"; onMessage("Akun diblokir permanen.")
-                        }.addOnFailureListener { working = false; onMessage(zoraErrorMessage(it, "Gagal memblokir akun.")) }
+                        }.addOnFailureListener { working = false; onMessage(zoraErrorMessage(it, "Gagal memblokir akun dan mencatat riwayat.")) }
                     }
                 }, enabled = !working, modifier = Modifier.fillMaxWidth(), colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF8B353B))) { Text("BLOKIR PERMANEN") }
                 OutlinedButton(onClick = {
                     working = true
-                    modDb.collection("users").document(selectedUid).update(mapOf(
+                    val userRef = modDb.collection("users").document(selectedUid)
+                    val logRef = modDb.collection("moderation_logs").document()
+                    val batch = modDb.batch()
+                    batch.update(userRef, mapOf(
                         "accountStatus" to "active", "suspensionReason" to "", "suspendedUntil" to null, "restoredNotice" to true,
                         "moderatedAt" to FieldValue.serverTimestamp(), "moderatedBy" to adminUid
-                    )).addOnSuccessListener {
-                        modDb.collection("moderation_logs").add(mapOf("uid" to selectedUid, "action" to "restore", "adminUid" to adminUid,
-                            "createdAt" to FieldValue.serverTimestamp()))
+                    ))
+                    batch.set(logRef, mapOf("uid" to selectedUid, "action" to "restore", "adminUid" to adminUid,
+                        "createdAt" to FieldValue.serverTimestamp()))
+                    batch.commit().addOnSuccessListener {
                         working = false; accountStatus = "active"; onMessage("Akun berhasil dipulihkan.")
-                    }.addOnFailureListener { working = false; onMessage(zoraErrorMessage(it, "Gagal memulihkan akun.")) }
+                    }.addOnFailureListener { working = false; onMessage(zoraErrorMessage(it, "Gagal memulihkan akun dan mencatat riwayat.")) }
                 }, enabled = !working, modifier = Modifier.fillMaxWidth()) { Text("PULIHKAN AKUN") }
             }
         }
