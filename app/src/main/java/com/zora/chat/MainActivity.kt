@@ -75,7 +75,7 @@ import java.util.Date
 private val Ink = Color(0xFF07151C)
 private val Panel = Color(0xFF102630)
 private val Panel2 = Color(0xFF183641)
-private val Mint = Color(0xFF86E3CF)
+private val Mint = Color(0xFF83B8AC)
 private val Soft = Color(0xFFB5C9C9)
 private val White = Color(0xFFF1F8F6)
 
@@ -86,7 +86,7 @@ private fun Modifier.zoraGlassSurface(isDark: Boolean): Modifier {
         else listOf(Color(0xF7FFFFFF), Color(0xDDEAF5F7), Color(0xF7FFFFFF))
     )
     val edge = Brush.linearGradient(
-        if (isDark) listOf(Color.White.copy(alpha = .34f), Mint.copy(alpha = .22f), Color.White.copy(alpha = .08f))
+        if (isDark) listOf(Color.White.copy(alpha = .18f), Mint.copy(alpha = .14f), Color.White.copy(alpha = .08f))
         else listOf(Color.White, Color(0xFF91C5CE).copy(alpha = .7f), Color.White.copy(alpha = .85f))
     )
     return this.clip(shape).background(fill).border(1.dp, edge, shape)
@@ -375,6 +375,7 @@ private fun ZoraChatApp(activity: ComponentActivity) {
             val outdated = updateConfig != null && currentVersionCode < updateConfig!!.minimumVersionCode
             when {
                 signedUser == null -> SignInScreen(
+                    isDark = isDark,
                     message = notice,
                     canStart = webClientIdRes != 0,
                     onSignIn = {
@@ -386,14 +387,14 @@ private fun ZoraChatApp(activity: ComponentActivity) {
                         }
                     }
                 )
-                signedUser != null && !updateConfigChecked -> LoadingScreen()
+                signedUser != null && !updateConfigChecked -> LoadingScreen(isDark)
                 signedUser != null && outdated && updateConfig?.chatLockEnabled == true -> UpdateRequiredScreen(
                     config = updateConfig!!,
                     currentVersionCode = currentVersionCode,
                     isDark = isDark,
                     onUpdate = { openUpdateLink(activity, updateConfig?.updateLink.orEmpty()) }
                 )
-                !profileChecked -> LoadingScreen()
+                !profileChecked -> LoadingScreen(isDark)
                 profile != null && (profile!!.accountStatus == "blocked" || profile!!.accountStatus == "suspended") -> AccountStatusScreen(
                     me = profile!!,
                     isDark = isDark,
@@ -412,6 +413,7 @@ private fun ZoraChatApp(activity: ComponentActivity) {
                     onContinue = { db.collection("users").document(profile!!.uid).update("restoredNotice", false) }
                 )
                 profile == null || profile?.username.isNullOrBlank() -> UsernameScreen(
+                    isDark = isDark,
                     suggestedName = signedUser?.displayName.orEmpty(),
                     message = notice,
                     onCreate = { username, displayName ->
@@ -587,75 +589,116 @@ private fun UpdateRequiredScreen(
 }
 
 @Composable
-private fun SignInScreen(message: String, canStart: Boolean, onSignIn: () -> Unit) {
+private fun SignInScreen(isDark: Boolean, message: String, canStart: Boolean, onSignIn: () -> Unit) {
+    val page = if (isDark) Color(0xFF10191D) else Color(0xFFF3F4F1)
+    val surface = if (isDark) Color(0xFF1B282D) else Color(0xFFFFFFFF)
+    val main = if (isDark) Color(0xFFE8EEEB) else Color(0xFF202B2B)
+    val muted = if (isDark) Color(0xFFAAB8B5) else Color(0xFF687573)
+    val accent = if (isDark) Color(0xFF83B8AC) else Color(0xFF477F73)
     Column(
-        Modifier.fillMaxSize().background(Brush.verticalGradient(listOf(Color(0xFF12343D), Color(0xFF07151C), Color(0xFF081017))))
-            .padding(horizontal = 25.dp, vertical = 34.dp),
-        verticalArrangement = Arrangement.SpaceBetween
+        Modifier.fillMaxSize().background(page).verticalScroll(rememberScrollState())
+            .padding(horizontal = 25.dp, vertical = 28.dp),
+        verticalArrangement = Arrangement.spacedBy(0.dp)
     ) {
-        Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-            Box(Modifier.size(58.dp).clip(RoundedCornerShape(20.dp)).background(Color(0xFF214B52)), contentAlignment = Alignment.Center) {
-                Text("Z", color = Mint, fontSize = 34.sp, fontWeight = FontWeight.ExtraBold)
+        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(11.dp)) {
+            Box(Modifier.size(42.dp).clip(RoundedCornerShape(13.dp)).background(if (isDark) Color(0xFF2A3A3D) else Color(0xFFE1E9E4)), contentAlignment = Alignment.Center) {
+                Text("Z", color = accent, fontSize = 25.sp, fontWeight = FontWeight.Bold)
             }
-            Text("ZORA", color = Mint, fontSize = 13.sp, fontWeight = FontWeight.Bold, letterSpacing = 5.sp)
-            Text("CHAT", color = White, fontSize = 48.sp, fontWeight = FontWeight.ExtraBold, letterSpacing = 1.sp)
-            Text("Terhubung lebih dekat.\nBerbagi cerita setiap hari.", color = Soft, fontSize = 16.sp, lineHeight = 23.sp)
+            Column(verticalArrangement = Arrangement.spacedBy(1.dp)) {
+                Text("ZORA", color = main, fontSize = 15.sp, fontWeight = FontWeight.Bold, letterSpacing = 2.sp)
+                Text("CHAT", color = muted, fontSize = 9.sp, fontWeight = FontWeight.Medium, letterSpacing = 2.4.sp)
+            }
         }
+        Spacer(Modifier.height(54.dp))
+        Text("RUANG KOMUNIKASI", color = accent, fontSize = 10.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.8.sp)
+        Spacer(Modifier.height(13.dp))
+        Text("Tetap terhubung.\nDengan cara yang sederhana.", color = main, fontSize = 31.sp, lineHeight = 38.sp, fontWeight = FontWeight.SemiBold)
+        Spacer(Modifier.height(13.dp))
+        Text("Chat, bagikan status, dan lakukan panggilan dalam satu tempat.", color = muted, fontSize = 14.sp, lineHeight = 21.sp)
+        Spacer(Modifier.height(38.dp))
         Column(
-            Modifier.fillMaxWidth().zoraGlassSurface(true).padding(22.dp),
-            verticalArrangement = Arrangement.spacedBy(15.dp)
+            Modifier.fillMaxWidth().clip(RoundedCornerShape(22.dp))
+                .background(surface)
+                .border(1.dp, if (isDark) Color.White.copy(alpha = .08f) else Color(0xFFE1E6E2), RoundedCornerShape(22.dp))
+                .padding(20.dp),
+            verticalArrangement = Arrangement.spacedBy(14.dp)
         ) {
-            Text("Selamat datang", color = White, fontSize = 23.sp, fontWeight = FontWeight.Bold)
-            Text("Masuk dengan akun Google, buat username satu kali, lalu kamu langsung masuk ke ZORA CHAT.", color = Soft, fontSize = 13.sp, lineHeight = 19.sp)
-            Button(onClick = onSignIn, enabled = canStart, modifier = Modifier.fillMaxWidth().height(55.dp), shape = RoundedCornerShape(18.dp)) {
-                Text("Lanjutkan dengan Google", fontWeight = FontWeight.Bold)
+            Text("Masuk ke akun", color = main, fontSize = 20.sp, fontWeight = FontWeight.SemiBold)
+            Text("Gunakan akun Google untuk melanjutkan ke ZORA CHAT.", color = muted, fontSize = 13.sp, lineHeight = 19.sp)
+            Button(
+                onClick = onSignIn,
+                enabled = canStart,
+                modifier = Modifier.fillMaxWidth().height(52.dp),
+                shape = RoundedCornerShape(13.dp),
+                colors = ButtonDefaults.buttonColors(containerColor = accent, contentColor = Color.White)
+            ) {
+                Text("Lanjutkan dengan Google", fontWeight = FontWeight.SemiBold, fontSize = 14.sp)
             }
-            if (message.isNotBlank()) Text(message, color = Color(0xFFFFC4A8), fontSize = 12.sp)
-            if (!canStart) Text("Konfigurasi Google OAuth perlu diselesaikan di Firebase.", color = Soft, fontSize = 11.sp)
+            if (message.isNotBlank()) {
+                Text(message, color = if (isDark) Color(0xFFE0B7A8) else Color(0xFF9A5141), fontSize = 12.sp, lineHeight = 17.sp)
+            }
+            if (!canStart) Text("Login Google belum dikonfigurasi. Silakan hubungi pengelola aplikasi.", color = muted, fontSize = 11.sp, lineHeight = 16.sp)
         }
-        Text("ZORA CHAT  •  PRIVATE BY DESIGN", color = Color(0xFF789196), fontSize = 10.sp, letterSpacing = 1.4.sp, modifier = Modifier.align(Alignment.CenterHorizontally))
+        Spacer(Modifier.height(28.dp))
+        Text("Dengan melanjutkan, kamu menggunakan layanan ZORA CHAT.", color = muted, fontSize = 11.sp, lineHeight = 16.sp)
+        Spacer(Modifier.height(24.dp))
+        Text("ZORA CHAT  /  MESSAGING", color = muted.copy(alpha = .72f), fontSize = 9.sp, letterSpacing = 1.4.sp)
     }
 }
 @Composable
-private fun LoadingScreen() {
-    Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-        Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(14.dp)) {
-            CircularProgressIndicator(color = Mint)
-            Text("Menyiapkan ruang ZORA...", color = Soft)
+private fun LoadingScreen(isDark: Boolean) {
+    val background = if (isDark) Color(0xFF10191D) else Color(0xFFF3F4F1)
+    val foreground = if (isDark) Color(0xFFE8EEEB) else Color(0xFF202B2B)
+    val muted = if (isDark) Color(0xFFAAB8B5) else Color(0xFF687573)
+    Box(Modifier.fillMaxSize().background(background), contentAlignment = Alignment.Center) {
+        Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(12.dp)) {
+            CircularProgressIndicator(color = if (isDark) Color(0xFF83B8AC) else Color(0xFF477F73), strokeWidth = 2.5.dp)
+            Text("Menyiapkan ZORA CHAT", color = foreground, fontSize = 14.sp, fontWeight = FontWeight.SemiBold)
+            Text("Mohon tunggu sebentar", color = muted, fontSize = 12.sp)
         }
     }
 }
 
 @Composable
-private fun UsernameScreen(suggestedName: String, message: String, onCreate: (String, String) -> Unit) {
+private fun UsernameScreen(isDark: Boolean, suggestedName: String, message: String, onCreate: (String, String) -> Unit) {
     var username by remember { mutableStateOf(suggestedName.lowercase().replace(Regex("[^a-z0-9_]"), "").take(18)) }
     var displayName by remember { mutableStateOf(suggestedName) }
+    val background = if (isDark) Color(0xFF10191D) else Color(0xFFF3F4F1)
+    val surface = if (isDark) Color(0xFF1B282D) else Color.White
+    val main = if (isDark) Color(0xFFE8EEEB) else Color(0xFF202B2B)
+    val muted = if (isDark) Color(0xFFAAB8B5) else Color(0xFF687573)
+    val accent = if (isDark) Color(0xFF83B8AC) else Color(0xFF477F73)
     Column(
-        Modifier.fillMaxSize().background(Brush.verticalGradient(listOf(Color(0xFF173A3B), Ink))).padding(24.dp),
+        Modifier.fillMaxSize().background(background).verticalScroll(rememberScrollState())
+            .padding(horizontal = 24.dp, vertical = 30.dp),
         verticalArrangement = Arrangement.Center
     ) {
-        Text("IDENTITAS ZORA", color = Mint, fontSize = 12.sp, fontWeight = FontWeight.Bold, letterSpacing = 2.sp)
-        Spacer(Modifier.height(12.dp))
-        Text("Pilih username kamu", color = White, fontSize = 28.sp, fontWeight = FontWeight.Bold)
-        Spacer(Modifier.height(8.dp))
-        Text("Username dipakai orang lain untuk menemukan dan menghubungi kamu.", color = Soft)
-        Spacer(Modifier.height(24.dp))
+        Text("PENGATURAN AKUN", color = accent, fontSize = 10.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.8.sp)
+        Spacer(Modifier.height(14.dp))
+        Text("Buat identitas\nZORA kamu.", color = main, fontSize = 30.sp, lineHeight = 37.sp, fontWeight = FontWeight.SemiBold)
+        Spacer(Modifier.height(9.dp))
+        Text("Nama dan username ini akan digunakan saat orang lain menghubungi kamu.", color = muted, fontSize = 13.sp, lineHeight = 19.sp)
+        Spacer(Modifier.height(27.dp))
         Column(
-            Modifier.fillMaxWidth().zoraGlassSurface(true).padding(18.dp),
-            verticalArrangement = Arrangement.spacedBy(10.dp)
+            Modifier.fillMaxWidth().clip(RoundedCornerShape(21.dp)).background(surface)
+                .border(1.dp, if (isDark) Color.White.copy(alpha = .08f) else Color(0xFFE1E6E2), RoundedCornerShape(21.dp))
+                .padding(18.dp),
+            verticalArrangement = Arrangement.spacedBy(12.dp)
         ) {
+            Text("Informasi profil", color = main, fontSize = 16.sp, fontWeight = FontWeight.SemiBold)
             OutlinedTextField(value = displayName, onValueChange = { displayName = it.take(32) }, label = { Text("Nama tampilan") }, singleLine = true, modifier = Modifier.fillMaxWidth())
             OutlinedTextField(
                 value = username, onValueChange = { username = it.lowercase().filter { c -> c.isLetterOrDigit() || c == '_' }.take(20) },
-                label = { Text("Username") }, leadingIcon = { Text("@", color = Mint) }, singleLine = true, modifier = Modifier.fillMaxWidth()
+                label = { Text("Username") }, leadingIcon = { Text("@", color = accent) }, singleLine = true, modifier = Modifier.fillMaxWidth()
             )
-            Text("3–20 karakter • huruf, angka, garis bawah", color = Soft, fontSize = 11.sp)
+            Text("3–20 karakter • huruf, angka, garis bawah", color = muted, fontSize = 11.sp)
             Button(
                 onClick = { if (username.length >= 3) onCreate(username, displayName) },
                 enabled = username.length >= 3,
-                modifier = Modifier.fillMaxWidth().height(52.dp), shape = RoundedCornerShape(17.dp)
-            ) { Text("Buat identitas") }
-            if (message.isNotBlank()) Text(message, color = Color(0xFFFFC4A8), fontSize = 12.sp)
+                modifier = Modifier.fillMaxWidth().height(50.dp), shape = RoundedCornerShape(13.dp),
+                colors = ButtonDefaults.buttonColors(containerColor = accent, contentColor = Color.White)
+            ) { Text("Simpan identitas", fontWeight = FontWeight.SemiBold) }
+            if (message.isNotBlank()) Text(message, color = if (isDark) Color(0xFFE0B7A8) else Color(0xFF9A5141), fontSize = 12.sp, lineHeight = 17.sp)
         }
     }
 }
