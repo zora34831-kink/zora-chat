@@ -29,7 +29,7 @@ internal fun AllUsersPanel(onSelect: (String) -> Unit) {
             .addSnapshotListener { snap, e ->
                 loading = false
                 if (e != null) error = zoraErrorMessage(e, "Gagal memuat pengguna.")
-                else users = snap?.documents.orEmpty()
+                else { error = ""; users = snap?.documents.orEmpty() }
             }
         onDispose { reg.remove() }
     }
