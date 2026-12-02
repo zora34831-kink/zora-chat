@@ -197,7 +197,7 @@ private fun AdminApp(activity: ComponentActivity) {
                     Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.fillMaxWidth()) {
                         Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
                             Text("ZORA ADMIN", color = Mint, fontSize = 12.sp, fontWeight = FontWeight.Bold, letterSpacing = 2.sp)
-                            Text(when(page) { "users" -> "Kelola akun"; "moderation" -> "Moderasi & banding"; else -> "Informasi & update" }, color = Color.White, fontSize = 25.sp, fontWeight = FontWeight.Bold)
+                            Text(when(page) { "users" -> "Kelola akun"; "moderation" -> "Moderasi & banding"; "channels" -> "Kelola saluran"; else -> "Informasi & update" }, color = Color.White, fontSize = 25.sp, fontWeight = FontWeight.Bold)
                         }
                         TextButton(onClick = {
                             FirebaseAuth.getInstance().signOut()
@@ -211,6 +211,7 @@ private fun AdminApp(activity: ComponentActivity) {
                     val adminTabs = listOf(
                         "users" to "PENGGUNA",
                         "moderation" to "MODERASI",
+                        "channels" to "SALURAN",
                         "info" to "INFORMASI"
                     )
                     BoxWithConstraints(
@@ -403,6 +404,7 @@ private fun AdminApp(activity: ComponentActivity) {
                         }
                     }
                     if (page == "moderation") ModerationScreen(adminUid = adminUid, onMessage = { message = it })
+                    if (page == "channels") AdminChannelsPanel(adminUid = adminUid, onMessage = { message = it })
                     Text(message, color = Soft, fontSize = 12.sp)
                     Text("ZORA CHAT • ADMIN TOOLS", color = Color(0xFF789196), fontSize = 10.sp, letterSpacing = 1.2.sp)
                 }
@@ -438,5 +440,135 @@ private fun SettingToggle(title: String, description: String, checked: Boolean, 
             Text(description, color = Soft, fontSize = 11.sp)
         }
         Switch(checked = checked, onCheckedChange = onCheckedChange)
+    }
+}
+
+
+@Composable
+private fun AdminChannelsPanel(adminUid: String, onMessage: (String) -> Unit) {
+    var channels by remember { mutableStateOf<List<com.google.firebase.firestore.DocumentSnapshot>>(emptyList()) }
+    var posts by remember { mutableStateOf<List<com.google.firebase.firestore.DocumentSnapshot>>(emptyList()) }
+    var selectedId by remember { mutableStateOf("") }
+    var title by remember { mutableStateOf("") }
+    var description by remember { mutableStateOf("") }
+    var draft by remember { mutableStateOf("") }
+    var editingPostId by remember { mutableStateOf("") }
+    var busy by remember { mutableStateOf(false) }
+
+    DisposableEffect(Unit) {
+        val reg = db.collection("channels").orderBy("createdAt", com.google.firebase.firestore.Query.Direction.DESCENDING)
+            .addSnapshotListener { snap, error ->
+                if (error != null) onMessage("Saluran: " + zoraErrorMessage(error, "Gagal memuat saluran."))
+                else channels = snap?.documents.orEmpty()
+            }
+        onDispose { reg.remove() }
+    }
+    DisposableEffect(selectedId) {
+        if (selectedId.isBlank()) {
+            posts = emptyList()
+            onDispose { }
+        } else {
+            val reg = db.collection("channels").document(selectedId).collection("posts")
+                .orderBy("createdAt", com.google.firebase.firestore.Query.Direction.DESCENDING)
+                .addSnapshotListener { snap, error ->
+                    if (error != null) onMessage("Pembaruan saluran: " + zoraErrorMessage(error, "Gagal memuat pembaruan."))
+                    else posts = snap?.documents.orEmpty()
+                }
+            onDispose { reg.remove() }
+        }
+    }
+
+    Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+        Column(Modifier.fillMaxWidth().zoraAdminGlass().padding(15.dp), verticalArrangement = Arrangement.spacedBy(9.dp)) {
+            Text("BUAT / EDIT SALURAN", color = Mint, fontWeight = FontWeight.Bold, fontSize = 11.sp, letterSpacing = 1.2.sp)
+            OutlinedTextField(title, { title = it.take(60) }, modifier = Modifier.fillMaxWidth(),
+                label = { Text("Nama saluran") }, singleLine = true)
+            OutlinedTextField(description, { description = it.take(240) }, modifier = Modifier.fillMaxWidth(),
+                label = { Text("Deskripsi") }, minLines = 2)
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                Button(enabled = !busy && title.isNotBlank() && selectedId.isBlank(), onClick = {
+                    busy = true
+                    val ref = db.collection("channels").document()
+                    ref.set(mapOf("ownerUid" to adminUid, "ownerUsername" to "zora_admin",
+                        "title" to title.trim(), "description" to description.trim(),
+                        "createdAt" to FieldValue.serverTimestamp(), "updatedAt" to FieldValue.serverTimestamp()))
+                        .addOnSuccessListener { busy = false; selectedId = ref.id; onMessage("Saluran berhasil dibuat.") }
+                        .addOnFailureListener { busy = false; onMessage(zoraErrorMessage(it, "Gagal membuat saluran.")) }
+                }, modifier = Modifier.weight(1f)) { Text("BUAT") }
+                Button(enabled = !busy && selectedId.isNotBlank() && title.isNotBlank(), onClick = {
+                    busy = true
+                    db.collection("channels").document(selectedId).update(mapOf(
+                        "title" to title.trim(), "description" to description.trim(),
+                        "updatedAt" to FieldValue.serverTimestamp()))
+                        .addOnSuccessListener { busy = false; onMessage("Informasi saluran diperbarui.") }
+                        .addOnFailureListener { busy = false; onMessage(zoraErrorMessage(it, "Gagal mengedit saluran.")) }
+                }, modifier = Modifier.weight(1f)) { Text("SIMPAN EDIT") }
+            }
+            if (selectedId.isNotBlank()) TextButton(onClick = {
+                selectedId = ""; title = ""; description = ""; draft = ""; editingPostId = ""
+            }) { Text("SALURAN BARU / BATAL PILIH", color = Mint) }
+        }
+
+        Column(Modifier.fillMaxWidth().zoraAdminGlass().padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            Text("DAFTAR SALURAN", color = Mint, fontWeight = FontWeight.Bold, fontSize = 11.sp, letterSpacing = 1.2.sp)
+            if (channels.isEmpty()) Text("Belum ada saluran.", color = Soft, fontSize = 12.sp)
+            channels.forEach { item ->
+                TextButton(onClick = {
+                    selectedId = item.id
+                    title = item.getString("title").orEmpty()
+                    description = item.getString("description").orEmpty()
+                    draft = ""; editingPostId = ""
+                }, modifier = Modifier.fillMaxWidth()) {
+                    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                        Text(item.getString("title").orEmpty(), modifier = Modifier.weight(1f), color = Color.White)
+                        Text(if (selectedId == item.id) "DIPILIH" else "EDIT", color = Mint, fontSize = 10.sp)
+                    }
+                }
+            }
+        }
+
+        if (selectedId.isNotBlank()) {
+            Column(Modifier.fillMaxWidth().zoraAdminGlass().padding(15.dp), verticalArrangement = Arrangement.spacedBy(9.dp)) {
+                Text(if (editingPostId.isBlank()) "KIRIM PEMBARUAN" else "EDIT PEMBARUAN", color = Mint,
+                    fontWeight = FontWeight.Bold, fontSize = 11.sp, letterSpacing = 1.2.sp)
+                OutlinedTextField(draft, { draft = it.take(4000) }, modifier = Modifier.fillMaxWidth(),
+                    label = { Text("Tulis pesan saluran") }, minLines = 3)
+                Button(enabled = !busy && draft.isNotBlank(), onClick = {
+                    busy = true
+                    val channelRef = db.collection("channels").document(selectedId)
+                    val done: (String) -> Unit = { onMessage(it); busy = false; draft = ""; editingPostId = "" }
+                    val fail: (Exception) -> Unit = { busy = false; onMessage(zoraErrorMessage(it, "Gagal menyimpan pembaruan.")) }
+                    if (editingPostId.isBlank()) {
+                        channelRef.collection("posts").add(mapOf("adminUid" to adminUid, "text" to draft.trim(),
+                            "createdAt" to FieldValue.serverTimestamp(), "editedAt" to null))
+                            .addOnSuccessListener { done("Pembaruan berhasil dikirim.") }.addOnFailureListener(fail)
+                    } else {
+                        channelRef.collection("posts").document(editingPostId).update(mapOf(
+                            "text" to draft.trim(), "editedAt" to FieldValue.serverTimestamp()))
+                            .addOnSuccessListener { done("Pembaruan berhasil diedit.") }.addOnFailureListener(fail)
+                    }
+                }, modifier = Modifier.fillMaxWidth()) { Text(if (editingPostId.isBlank()) "KIRIM PEMBARUAN" else "SIMPAN EDIT") }
+                if (editingPostId.isNotBlank()) TextButton(onClick = { editingPostId = ""; draft = "" }) {
+                    Text("BATAL EDIT", color = Soft)
+                }
+                Divider(color = Color(0xFF34505B))
+                Text("RIWAYAT PEMBARUAN", color = Mint, fontWeight = FontWeight.Bold, fontSize = 11.sp)
+                if (posts.isEmpty()) Text("Belum ada pesan.", color = Soft, fontSize = 12.sp)
+                posts.forEach { post ->
+                    Column(Modifier.fillMaxWidth().zoraAdminGlass().padding(11.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                        Text(post.getString("text").orEmpty(), color = Color.White, fontSize = 12.sp)
+                        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                            TextButton(onClick = { editingPostId = post.id; draft = post.getString("text").orEmpty() }) {
+                                Text("EDIT", color = Mint, fontSize = 10.sp)
+                            }
+                            TextButton(onClick = {
+                                post.reference.delete().addOnSuccessListener { onMessage("Pembaruan dihapus.") }
+                                    .addOnFailureListener { onMessage(zoraErrorMessage(it, "Gagal menghapus pembaruan.")) }
+                            }) { Text("HAPUS", color = Color(0xFFFFA5A5), fontSize = 10.sp) }
+                        }
+                    }
+                }
+            }
+        }
     }
 }
