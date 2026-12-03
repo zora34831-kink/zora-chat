@@ -198,7 +198,6 @@ class MainActivity : ComponentActivity() {
         ProcessLifecycleOwner.get().lifecycle.removeObserver(presenceObserver)
         super.onDestroy()
     }
-
     private fun updatePresence(online: Boolean) {
         val uid = FirebaseAuth.getInstance().currentUser?.uid ?: return
         val ref = FirebaseFirestore.getInstance().collection("users").document(uid)
@@ -397,8 +396,7 @@ private fun ZoraChatApp(activity: ComponentActivity) {
                                 .requestEmail().requestIdToken(activity.getString(webClientIdRes)).build()
                             signInLauncher.launch(GoogleSignIn.getClient(activity, options).signInIntent)
                         }
-                    }
-                )
+                    }                )
                 signedUser != null && !updateConfigChecked -> LoadingScreen(isDark)
                 signedUser != null && outdated && updateConfig?.chatLockEnabled == true -> UpdateRequiredScreen(
                     config = updateConfig!!,
@@ -455,8 +453,7 @@ private fun ZoraChatApp(activity: ComponentActivity) {
                     chat = selectedChat!!,
                     isDark = isDark,
                     onBack = { selectedChat = null },
-                    onOpenChat = { selectedChat = it },
-                    onNavigate = { destination -> selectedChat = null; tab = destination }
+                    onOpenChat = { selectedChat = it }
                 )
                 else -> HomeScreen(
                     me = profile!!,
@@ -597,8 +594,7 @@ private fun UpdateRequiredScreen(
         }
         Spacer(Modifier.height(10.dp))
         Text("Setelah update, buka kembali ZORA CHAT untuk pemeriksaan versi.", color = mutedText, fontSize = 11.sp)
-    }
-}
+    }}
 
 @Composable
 private fun SignInScreen(isDark: Boolean, message: String, canStart: Boolean, onSignIn: () -> Unit) {
@@ -797,8 +793,7 @@ private fun HomeScreen(
                 .continueWithTask { task ->
                     if (!task.isSuccessful) throw task.exception ?: IllegalStateException("Upload gagal.")
                     ref.downloadUrl
-                }
-                .addOnSuccessListener { download ->
+                }                .addOnSuccessListener { download ->
                     val now = System.currentTimeMillis()
                     db.collection("statuses").add(mapOf(
                         "ownerUid" to me.uid, "username" to me.username, "displayName" to me.displayName,
@@ -900,10 +895,10 @@ private fun HomeScreen(
                 }
             )
         }) {
-        Row(Modifier.fillMaxWidth().padding(start = 22.dp, end = 18.dp, top = 22.dp, bottom = 15.dp), verticalAlignment = Alignment.CenterVertically) {
+        Row(Modifier.fillMaxWidth().padding(start = 18.dp, end = 16.dp, top = 14.dp, bottom = 10.dp), verticalAlignment = Alignment.CenterVertically) {
             Column(Modifier.weight(1f)) {
                 Text("ZORA CHAT", color = accent, fontSize = 11.sp, fontWeight = FontWeight.Bold, letterSpacing = 2.5.sp)
-                Text(when(selectedTab) { "calls" -> "Panggilan"; "status" -> "Status"; "profile" -> "Profil"; else -> "Pesan" }, color = main, fontSize = 27.sp, fontWeight = FontWeight.Bold)
+                Text(when(selectedTab) { "calls" -> "Panggilan"; "status" -> "Status"; "profile" -> "Profil"; else -> "Pesan" }, color = main, fontSize = 24.sp, fontWeight = FontWeight.Bold)
             }
             Box(Modifier.size(43.dp).clip(CircleShape).background(Brush.linearGradient(if (isDark) listOf(Color(0xD9232E49), Color(0xB8141D33)) else listOf(Color(0xF7FFFFFF), Color(0xDDEAF5F7)))).border(1.dp, Color.White.copy(alpha = .24f), CircleShape), contentAlignment = Alignment.Center) {
                 Text(me.displayName.take(1).uppercase().ifBlank { "Z" }, color = accent, fontWeight = FontWeight.Bold)
@@ -997,8 +992,7 @@ private fun HomeScreen(
                                                 profileInfoTitle = "Penyimpanan"
                                                 profileInfoBody = "Buka Pengaturan Android > Aplikasi > ZORA CHAT > Penyimpanan untuk melihat dan mengelola ruang aplikasi."
                                                 showProfileInfo = true
-                                            }
-                                        }
+                                            }                                        }
                                         "Bantuan & masukan" -> {
                                             feedbackText = ""
                                             showFeedbackDialog = true
@@ -1136,7 +1130,7 @@ private fun HomeScreen(
             Triple("profile", "PROFIL", "profile")
         )
         BoxWithConstraints(
-            Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 9.dp)
+            Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 6.dp)
                 .clip(RoundedCornerShape(28.dp))
                 .background(
                     Brush.linearGradient(
@@ -1162,7 +1156,7 @@ private fun HomeScreen(
                 label = "zora-navigation-indicator"
             )
             Box(
-                Modifier.offset(x = indicatorOffset).width(itemWidth).height(54.dp)
+                Modifier.offset(x = indicatorOffset).width(itemWidth).height(48.dp)
                     .padding(horizontal = 3.dp)
                     .clip(RoundedCornerShape(22.dp))
                     .background(
@@ -1172,7 +1166,7 @@ private fun HomeScreen(
                         )
                     )
             )
-            Row(Modifier.fillMaxWidth().height(54.dp), verticalAlignment = Alignment.CenterVertically) {
+            Row(Modifier.fillMaxWidth().height(48.dp), verticalAlignment = Alignment.CenterVertically) {
                 val unreadTotal = chats.sumOf { it.unreadCount }.coerceAtLeast(0L)
             navItems.forEach { (key, label, icon) ->
                     val active = selectedTab == key
@@ -1197,8 +1191,7 @@ private fun HomeScreen(
                                     Text(if (unreadTotal > 99) "99+" else unreadTotal.toString(), color = Color.White, fontSize = 9.sp, fontWeight = FontWeight.Bold)
                                 }
                             }
-                        }
-                        Text(
+                        }                        Text(
                             label,
                             color = if (active) accent else muted,
                             fontSize = 9.sp,
@@ -1397,8 +1390,7 @@ private fun HomeScreen(
 
 @Composable
 private fun CallHistoryScreen(me: ZoraUser, isDark: Boolean, accent: Color, muted: Color) {
-    var calls by remember { mutableStateOf<List<com.google.firebase.firestore.DocumentSnapshot>>(emptyList()) }
-    var loading by remember { mutableStateOf(true) }
+    var calls by remember { mutableStateOf<List<com.google.firebase.firestore.DocumentSnapshot>>(emptyList()) }    var loading by remember { mutableStateOf(true) }
     var message by remember { mutableStateOf("") }
     DisposableEffect(me.uid) {
         val reg = db.collection("calls").whereArrayContains("participants", me.uid).limit(100)
@@ -1497,7 +1489,7 @@ private fun Avatar(name: String, online: Boolean, photoUrl: String = "") {
 }
 
 @Composable
-private fun ChatScreen(me: ZoraUser, chat: ChatPreview, isDark: Boolean, onBack: () -> Unit, onOpenChat: (ChatPreview) -> Unit, onNavigate: (String) -> Unit) {
+private fun ChatScreen(me: ZoraUser, chat: ChatPreview, isDark: Boolean, onBack: () -> Unit, onOpenChat: (ChatPreview) -> Unit) {
     val callContext = LocalContext.current
     val chatText = if (isDark) White else Color(0xFF14283B)
     val chatMuted = if (isDark) Soft else Color(0xFF627789)
@@ -1576,7 +1568,7 @@ private fun ChatScreen(me: ZoraUser, chat: ChatPreview, isDark: Boolean, onBack:
     }
 
     Column(Modifier.fillMaxSize().background(Brush.verticalGradient(listOf(if (isDark) Color(0xFF111A30) else Color(0xFFEAF2F6), chatBg)))) {
-        Row(Modifier.fillMaxWidth().zoraGlassSurface(isDark).padding(horizontal = 10.dp, vertical = 9.dp), verticalAlignment = Alignment.CenterVertically) {
+        Row(Modifier.fillMaxWidth().zoraGlassSurface(isDark).padding(horizontal = 10.dp, vertical = 7.dp), verticalAlignment = Alignment.CenterVertically) {
             Icon(Icons.Filled.ArrowBack, contentDescription = "Kembali", tint = chatAccent, modifier = Modifier.clickable { onBack() }.padding(horizontal = 7.dp).size(24.dp))
             Avatar(if (chat.isGroup) chat.title else other?.displayName.orEmpty(), other?.online == true, other?.photoUrl.orEmpty())
             Column(Modifier.weight(1f).padding(start = 10.dp)) {
@@ -1597,8 +1589,7 @@ private fun ChatScreen(me: ZoraUser, chat: ChatPreview, isDark: Boolean, onBack:
                     }
                     .addOnFailureListener { callNotice = zoraErrorMessage(it, "Panggilan gagal dibuat.") }
                 else callNotice = "Data kontak belum tersedia."
-            }.padding(horizontal = 7.dp).size(24.dp))
-            if (!chat.isGroup) Icon(Icons.Filled.VideoCall, contentDescription = "Panggilan video", tint = chatAccent, modifier = Modifier.clickable {
+            }.padding(horizontal = 7.dp).size(24.dp))            if (!chat.isGroup) Icon(Icons.Filled.VideoCall, contentDescription = "Panggilan video", tint = chatAccent, modifier = Modifier.clickable {
                 val peer = other
                 if (peer != null) db.collection("calls").add(mapOf("chatId" to chat.id, "callerId" to me.uid, "receiverId" to peer.uid, "participants" to listOf(me.uid, peer.uid), "type" to "video", "status" to "ringing", "createdAt" to FieldValue.serverTimestamp()))
                     .addOnSuccessListener { call ->
@@ -1630,7 +1621,7 @@ private fun ChatScreen(me: ZoraUser, chat: ChatPreview, isDark: Boolean, onBack:
             }
         }
         HorizontalDivider(color = if (isDark) Panel2 else Color(0xFFDCE6EC))
-        LazyColumn(Modifier.weight(1f).fillMaxWidth(), state = listState, contentPadding = PaddingValues(16.dp), verticalArrangement = Arrangement.spacedBy(9.dp)) {
+        LazyColumn(Modifier.weight(1f).fillMaxWidth(), state = listState, contentPadding = PaddingValues(12.dp), verticalArrangement = Arrangement.spacedBy(7.dp)) {
             items(messages, key = { it.id }) { msg ->
                 val mine = msg.senderId == me.uid
                 Row(Modifier.fillMaxWidth(), horizontalArrangement = if (mine) Arrangement.End else Arrangement.Start) {
@@ -1663,7 +1654,7 @@ private fun ChatScreen(me: ZoraUser, chat: ChatPreview, isDark: Boolean, onBack:
         if (callNotice.isNotBlank()) Text(callNotice, color = Mint, fontSize = 11.sp, modifier = Modifier.padding(horizontal = 16.dp).clickable { callNotice = "" })
         if (error.isNotBlank()) Text(error, color = Color(0xFFFFC4A8), fontSize = 11.sp, modifier = Modifier.padding(horizontal = 16.dp))
         if (deleteError.isNotBlank()) Text(deleteError, color = Color(0xFFFFC4A8), fontSize = 11.sp, modifier = Modifier.padding(horizontal = 16.dp))
-        Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(24.dp)).background(Brush.linearGradient(if (isDark) listOf(Color(0xE6233048), Color(0xD9142035)) else listOf(Color(0xF7FFFFFF), Color(0xDDEAF5F7)))).border(1.dp, Color.White.copy(alpha = if (isDark) .20f else .72f), RoundedCornerShape(24.dp)).padding(horizontal = 12.dp, vertical = 10.dp), verticalAlignment = Alignment.Bottom) {
+        Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(24.dp)).background(Brush.linearGradient(if (isDark) listOf(Color(0xE6233048), Color(0xD9142035)) else listOf(Color(0xF7FFFFFF), Color(0xDDEAF5F7)))).border(1.dp, Color.White.copy(alpha = if (isDark) .20f else .72f), RoundedCornerShape(24.dp)).padding(horizontal = 10.dp, vertical = 7.dp), verticalAlignment = Alignment.Bottom) {
             OutlinedTextField(
                 value = draft, onValueChange = { draft = it.take(4000) }, modifier = Modifier.weight(1f),
                 placeholder = { Text("Tulis pesan...") }, shape = RoundedCornerShape(22.dp),
@@ -1695,35 +1686,7 @@ private fun ChatScreen(me: ZoraUser, chat: ChatPreview, isDark: Boolean, onBack:
                 enabled = draft.isNotBlank() && !sending, modifier = Modifier.height(52.dp), shape = RoundedCornerShape(18.dp)
             ) { Text(if (sending) "…" else "Kirim") }
         }
-        Row(
-            Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 8.dp)
-                .clip(RoundedCornerShape(26.dp))
-                .background(Brush.linearGradient(if (isDark) listOf(Color(0xD9232E49), Color(0xB8141D33)) else listOf(Color(0xEFFFFFFF), Color(0xDCEAF3F6))))
-                .border(1.dp, Brush.linearGradient(listOf(Color.White.copy(alpha = .30f), Mint.copy(alpha = .20f))), RoundedCornerShape(26.dp))
-                .padding(horizontal = 4.dp, vertical = 5.dp),
-            horizontalArrangement = Arrangement.SpaceEvenly,
-            verticalAlignment = Alignment.CenterVertically
-        ) {
-            listOf(
-                Triple("chat", "CHAT", "chat"),
-                Triple("calls", "PANGGILAN", "call"),
-                Triple("status", "STATUS", "status"),
-                Triple("profile", "PROFIL", "profile")
-            ).forEach { (destination, label, glyph) ->
-                val active = destination == "chat"
-                Column(
-                    Modifier.weight(1f).clip(RoundedCornerShape(20.dp))
-                        .background(if (active) Color(0x55556AA8) else Color.Transparent)
-                        .clickable { onNavigate(destination) }
-                        .padding(vertical = 7.dp),
-                    horizontalAlignment = Alignment.CenterHorizontally,
-                    verticalArrangement = Arrangement.spacedBy(2.dp)
-                ) {
-                    ZoraNavigationGlyph(glyph, active, if (active) Mint else chatMuted)
-                    Text(label, color = if (active) Mint else chatMuted, fontSize = 8.sp, fontWeight = FontWeight.Bold)
-                }
-            }
-        }
+
     }
     if (showGroupMembers) GroupMembersDialog(
         isDark = isDark,
@@ -1797,8 +1760,7 @@ private fun ChatScreen(me: ZoraUser, chat: ChatPreview, isDark: Boolean, onBack:
                                 "deletedBy" to me.uid,
                                 "deletedAt" to FieldValue.serverTimestamp()
                             ))
-                            batch.update(chatRef, mapOf(
-                                "lastMessage" to "Pesan dihapus",
+                            batch.update(chatRef, mapOf(                                "lastMessage" to "Pesan dihapus",
                                 "lastSenderId" to me.uid,
                                 "updatedAt" to FieldValue.serverTimestamp()
                             ))
