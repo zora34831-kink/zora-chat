@@ -77,8 +77,8 @@ import java.util.Date
 private val Ink = Color(0xFF080D1D)
 private val Panel = Color(0xFF111A2D)
 private val Panel2 = Color(0xFF202B43)
-private val Mint = Color(0xFFA5B4FC)
-private val Soft = Color(0xFFB9C4DC)
+private val Mint = Color(0xFF7DD3FC)
+private val Soft = Color(0xFFB7C8D8)
 private val White = Color(0xFFF4F6FF)
 
 private fun Modifier.zoraGlassSurface(isDark: Boolean): Modifier {
@@ -369,7 +369,7 @@ private fun ZoraChatApp(activity: ComponentActivity) {
         primary = Mint, onPrimary = Ink, background = Ink, surface = Panel,
         onBackground = White, onSurface = White, secondary = Soft
     ) else lightColorScheme(
-        primary = Color(0xFF5369B1), onPrimary = Color.White, background = pageBg,
+        primary = Color(0xFF477FB5), onPrimary = Color.White, background = pageBg,
         surface = panelBg, onBackground = textMain, onSurface = textMain,
         secondary = Color(0xFF527080)
     )) {
@@ -970,7 +970,7 @@ private fun HomeScreen(
                             Text("PENGATURAN", color = accent, fontSize = 11.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.2.sp)
                             Text("Tampilan & Tema", color = main, fontWeight = FontWeight.SemiBold)
                             listOf("system" to "Ikuti perangkat", "light" to "Terang", "dark" to "Gelap").forEach { (key, label) ->
-                                Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(15.dp)).background(if (themeMode == key) Brush.linearGradient(if (isDark) listOf(Color(0xAA5266A3), Color(0x88405283)) else listOf(Color(0xFFD8F1F3), Color(0xFFEAF7F8))) else Brush.linearGradient(listOf(Color.Transparent, Color.Transparent))).border(1.dp, if (themeMode == key) Mint.copy(alpha = .32f) else Color.Transparent, RoundedCornerShape(15.dp)).clickable { onTheme(key) }.padding(12.dp), verticalAlignment = Alignment.CenterVertically) {
+                                Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(15.dp)).background(if (themeMode == key) Brush.linearGradient(if (isDark) listOf(Color(0xAA5266A3), Color(0x88405283)) else listOf(Color(0xFFDCEFFA), Color(0xFFEAF4FB))) else Brush.linearGradient(listOf(Color.Transparent, Color.Transparent))).border(1.dp, if (themeMode == key) Mint.copy(alpha = .32f) else Color.Transparent, RoundedCornerShape(15.dp)).clickable { onTheme(key) }.padding(12.dp), verticalAlignment = Alignment.CenterVertically) {
                                     Text(label, color = main, modifier = Modifier.weight(1f), fontSize = 14.sp)
                                     if (themeMode == key) Text("✓", color = accent, fontWeight = FontWeight.Bold)
                                 }
@@ -1062,7 +1062,7 @@ private fun HomeScreen(
                 Column(Modifier.fillMaxWidth().padding(horizontal = 18.dp).zoraGlassSurface(isDark).padding(4.dp)) {
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         listOf("chat" to "Pesan", "search" to "Cari").forEach { (key, label) ->
-                            Box(Modifier.weight(1f).clip(RoundedCornerShape(14.dp)).background(if (selectedTab == key) Brush.linearGradient(if (isDark) listOf(Color(0xAA5266A3), Color(0x88405283)) else listOf(Color(0xFFD8F1F3), Color(0xFFEAF7F8))) else Brush.linearGradient(listOf(Color.Transparent, Color.Transparent)))
+                            Box(Modifier.weight(1f).clip(RoundedCornerShape(14.dp)).background(if (selectedTab == key) Brush.linearGradient(if (isDark) listOf(Color(0xAA5266A3), Color(0x88405283)) else listOf(Color(0xFFDCEFFA), Color(0xFFEAF4FB))) else Brush.linearGradient(listOf(Color.Transparent, Color.Transparent)))
                                 .clickable { onTab(key) }.padding(vertical = 11.dp), contentAlignment = Alignment.Center) {
                                 Text(label, color = if (selectedTab == key) accent else muted, fontWeight = FontWeight.SemiBold, fontSize = 13.sp)
                             }
@@ -1139,7 +1139,7 @@ private fun HomeScreen(
                     1.dp,
                     Brush.linearGradient(
                         if (isDark) listOf(Color.White.copy(alpha = .34f), Mint.copy(alpha = .22f), Color.White.copy(alpha = .08f))
-                        else listOf(Color.White, Color(0xFF9BCBD1).copy(alpha = .65f), Color.White.copy(alpha = .8f))
+                        else listOf(Color.White, Color(0xFF83CBE8).copy(alpha = .65f), Color.White.copy(alpha = .8f))
                     ),
                     RoundedCornerShape(28.dp)
                 )
@@ -1164,7 +1164,8 @@ private fun HomeScreen(
                     )
             )
             Row(Modifier.fillMaxWidth().height(54.dp), verticalAlignment = Alignment.CenterVertically) {
-                navItems.forEach { (key, label, icon) ->
+                val unreadTotal = chats.sumOf { it.unreadCount }.coerceAtLeast(0L)
+            navItems.forEach { (key, label, icon) ->
                     val active = selectedTab == key
                     Column(
                         Modifier.weight(1f).clip(RoundedCornerShape(22.dp))
@@ -1173,7 +1174,21 @@ private fun HomeScreen(
                         horizontalAlignment = Alignment.CenterHorizontally,
                         verticalArrangement = Arrangement.spacedBy(2.dp)
                     ) {
-                        ZoraNavigationGlyph(icon, active, if (active) accent else muted)
+                        Box {
+                            ZoraNavigationGlyph(icon, active, if (active) accent else muted)
+                            if (key == "chat" && unreadTotal > 0L) {
+                                Box(
+                                    Modifier.align(Alignment.TopEnd).offset(x = 8.dp, y = (-5).dp)
+                                        .defaultMinSize(minWidth = 17.dp, minHeight = 17.dp)
+                                        .clip(CircleShape).background(Color(0xFFE45B70))
+                                        .border(1.dp, Color.White.copy(alpha = .75f), CircleShape)
+                                        .padding(horizontal = 4.dp, vertical = 1.dp),
+                                    contentAlignment = Alignment.Center
+                                ) {
+                                    Text(if (unreadTotal > 99) "99+" else unreadTotal.toString(), color = Color.White, fontSize = 9.sp, fontWeight = FontWeight.Bold)
+                                }
+                            }
+                        }
                         Text(
                             label,
                             color = if (active) accent else muted,
@@ -1198,7 +1213,7 @@ private fun HomeScreen(
         Column(
             Modifier.fillMaxWidth().padding(horizontal = 22.dp)
                 .clip(RoundedCornerShape(28.dp))
-                .background(Brush.linearGradient(if (isDark) listOf(Color(0xF023414B), Color(0xE0142938), Color(0xE91D3A45)) else listOf(Color(0xF7FFFFFF), Color(0xDDEAF5F7), Color(0xF7FFFFFF))))
+                .background(Brush.linearGradient(if (isDark) listOf(Color(0xF0233048), Color(0xE0142035), Color(0xE91D2E48)) else listOf(Color(0xF7FFFFFF), Color(0xDDEAF5F7), Color(0xF7FFFFFF))))
                 .border(1.dp, Brush.linearGradient(listOf(Color.White.copy(alpha = .34f), accent.copy(alpha = .28f), Color.White.copy(alpha = .08f))), RoundedCornerShape(28.dp))
                 .padding(22.dp),
             verticalArrangement = Arrangement.spacedBy(14.dp)
@@ -1639,7 +1654,7 @@ private fun ChatScreen(me: ZoraUser, chat: ChatPreview, isDark: Boolean, onBack:
         if (callNotice.isNotBlank()) Text(callNotice, color = Mint, fontSize = 11.sp, modifier = Modifier.padding(horizontal = 16.dp).clickable { callNotice = "" })
         if (error.isNotBlank()) Text(error, color = Color(0xFFFFC4A8), fontSize = 11.sp, modifier = Modifier.padding(horizontal = 16.dp))
         if (deleteError.isNotBlank()) Text(deleteError, color = Color(0xFFFFC4A8), fontSize = 11.sp, modifier = Modifier.padding(horizontal = 16.dp))
-        Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(24.dp)).background(Brush.linearGradient(if (isDark) listOf(Color(0xE623414B), Color(0xD9142938)) else listOf(Color(0xF7FFFFFF), Color(0xDDEAF5F7)))).border(1.dp, Color.White.copy(alpha = if (isDark) .20f else .72f), RoundedCornerShape(24.dp)).padding(horizontal = 12.dp, vertical = 10.dp), verticalAlignment = Alignment.Bottom) {
+        Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(24.dp)).background(Brush.linearGradient(if (isDark) listOf(Color(0xE6233048), Color(0xD9142035)) else listOf(Color(0xF7FFFFFF), Color(0xDDEAF5F7)))).border(1.dp, Color.White.copy(alpha = if (isDark) .20f else .72f), RoundedCornerShape(24.dp)).padding(horizontal = 12.dp, vertical = 10.dp), verticalAlignment = Alignment.Bottom) {
             OutlinedTextField(
                 value = draft, onValueChange = { draft = it.take(4000) }, modifier = Modifier.weight(1f),
                 placeholder = { Text("Tulis pesan...") }, shape = RoundedCornerShape(22.dp),
