@@ -27,6 +27,7 @@ import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.animation.animateContentSize
 import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.animateDpAsState
+import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
@@ -197,8 +198,7 @@ class MainActivity : ComponentActivity() {
     override fun onDestroy() {
         ProcessLifecycleOwner.get().lifecycle.removeObserver(presenceObserver)
         super.onDestroy()
-    }
-    private fun updatePresence(online: Boolean) {
+    }    private fun updatePresence(online: Boolean) {
         val uid = FirebaseAuth.getInstance().currentUser?.uid ?: return
         val ref = FirebaseFirestore.getInstance().collection("users").document(uid)
         ref.get().addOnSuccessListener { doc ->
@@ -397,8 +397,7 @@ private fun ZoraChatApp(activity: ComponentActivity) {
                             signInLauncher.launch(GoogleSignIn.getClient(activity, options).signInIntent)
                         }
                     }                )
-                signedUser != null && !updateConfigChecked -> LoadingScreen(isDark)
-                signedUser != null && outdated && updateConfig?.chatLockEnabled == true -> UpdateRequiredScreen(
+                signedUser != null && !updateConfigChecked -> LoadingScreen(isDark)                signedUser != null && outdated && updateConfig?.chatLockEnabled == true -> UpdateRequiredScreen(
                     config = updateConfig!!,
                     currentVersionCode = currentVersionCode,
                     isDark = isDark,
@@ -597,8 +596,7 @@ private fun UpdateRequiredScreen(
     }}
 
 @Composable
-private fun SignInScreen(isDark: Boolean, message: String, canStart: Boolean, onSignIn: () -> Unit) {
-    val page = if (isDark) Color(0xFF10182D) else Color(0xFFF3F4F1)
+private fun SignInScreen(isDark: Boolean, message: String, canStart: Boolean, onSignIn: () -> Unit) {    val page = if (isDark) Color(0xFF10182D) else Color(0xFFF3F4F1)
     val surface = if (isDark) Color(0xFF1A2440) else Color(0xFFFFFFFF)
     val main = if (isDark) Color(0xFFE9ECF8) else Color(0xFF222D49)
     val muted = if (isDark) Color(0xFFB9C4DC) else Color(0xFF66718D)
@@ -797,8 +795,7 @@ private fun HomeScreen(
                     val now = System.currentTimeMillis()
                     db.collection("statuses").add(mapOf(
                         "ownerUid" to me.uid, "username" to me.username, "displayName" to me.displayName,
-                        "mediaUrl" to download.toString(), "mediaType" to mediaType,
-                        "createdAt" to FieldValue.serverTimestamp(),
+                        "mediaUrl" to download.toString(), "mediaType" to mediaType,                        "createdAt" to FieldValue.serverTimestamp(),
                         "expiresAt" to com.google.firebase.Timestamp(Date(now + 24L * 60L * 60L * 1000L)),
                         "viewedBy" to listOf(me.uid)
                     )).addOnSuccessListener {
@@ -997,8 +994,7 @@ private fun HomeScreen(
                                             feedbackText = ""
                                             showFeedbackDialog = true
                                         }
-                                        else -> {
-                                            profileInfoTitle = label
+                                        else -> {                                            profileInfoTitle = label
                                             profileInfoBody = when (label) {
                                                 "Info APK ZORA CHAT" -> {
                                                     val info = try { context.packageManager.getPackageInfo(context.packageName, 0) } catch (_: Exception) { null }
@@ -1096,7 +1092,7 @@ private fun HomeScreen(
                         if (searchMessage.isNotBlank()) Text(searchMessage, color = muted, fontSize = 12.sp)
                         LazyColumn(Modifier.weight(1f), contentPadding = PaddingValues(top = 10.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                             items(results, key = { it.uid }) { user ->
-                                UserRow(user, isDark) {
+                                UserRow(user, isDark, Modifier.animateItem()) {
                                     val members = listOf(me.uid, user.uid).sorted()
                                     val chatId = members.joinToString("_")
                                     val chat = ChatPreview(chatId, members, "", "", null, user)
@@ -1117,7 +1113,7 @@ private fun HomeScreen(
                             Text("TEMUKAN TEMAN", color = accent, fontSize = 11.sp, fontWeight = FontWeight.Bold, modifier = Modifier.clickable { onTab("search") }.padding(10.dp))
                         }
                     } else LazyColumn(Modifier.weight(1f), contentPadding = PaddingValues(horizontal = 18.dp, vertical = 14.dp), verticalArrangement = Arrangement.spacedBy(9.dp)) {
-                        items(chats, key = { it.id }) { chat -> if (chat.other != null || chat.isGroup) ChatRow(chat, me.uid, isDark) { onOpenChat(chat) } }
+                        items(chats, key = { it.id }) { chat -> if (chat.other != null || chat.isGroup) ChatRow(chat, me.uid, isDark, Modifier.animateItem()) { onOpenChat(chat) } }
                     }
                 }
             }
@@ -1152,7 +1148,7 @@ private fun HomeScreen(
             val itemWidth = maxWidth / navItems.size
             val indicatorOffset by animateDpAsState(
                 targetValue = itemWidth * activeIndex,
-                animationSpec = tween(durationMillis = 420, easing = FastOutSlowInEasing),
+                animationSpec = spring(dampingRatio = 0.78f, stiffness = 380f),
                 label = "zora-navigation-indicator"
             )
             Box(
@@ -1197,8 +1193,7 @@ private fun HomeScreen(
                             fontSize = 9.sp,
                             fontWeight = FontWeight.Bold,
                             letterSpacing = .3.sp
-                        )
-                        Box(
+                        )                        Box(
                             Modifier.width(if (active) 18.dp else 4.dp).height(2.dp)
                                 .clip(CircleShape)
                                 .background(if (active) accent else Color.Transparent)
@@ -1397,8 +1392,7 @@ private fun CallHistoryScreen(me: ZoraUser, isDark: Boolean, accent: Color, mute
             .addSnapshotListener { snap, error ->
                 if (error != null) { message = zoraErrorMessage(error, "Riwayat belum bisa dimuat."); loading = false }
                 else { calls = snap?.documents.orEmpty().sortedByDescending { it.getTimestamp("createdAt")?.toDate()?.time ?: 0L }.take(50); loading = false }
-            }
-        onDispose { reg.remove() }
+            }        onDispose { reg.remove() }
     }
     Column(Modifier.fillMaxSize().padding(horizontal = 18.dp, vertical = 12.dp)) {
         Text("RIWAYAT PANGGILAN", color = accent, fontWeight = FontWeight.Bold, letterSpacing = 1.5.sp)
@@ -1411,7 +1405,7 @@ private fun CallHistoryScreen(me: ZoraUser, isDark: Boolean, accent: Color, mute
                 items(calls, key = { it.id }) { item ->
                     val outgoing = item.getString("callerId") == me.uid
                     val type = if (item.getString("type") == "video") "Video call" else "Panggilan suara"
-                    Row(Modifier.fillMaxWidth().zoraGlassSurface(isDark).padding(14.dp), verticalAlignment = Alignment.CenterVertically) {
+                    Row(Modifier.fillMaxWidth().animateItem().animateContentSize().zoraGlassSurface(isDark).padding(14.dp), verticalAlignment = Alignment.CenterVertically) {
                         Icon(if (item.getString("type") == "video") Icons.Filled.VideoCall else Icons.Filled.Call, contentDescription = type, tint = accent, modifier = Modifier.size(24.dp))
                         Column(Modifier.weight(1f).padding(start = 12.dp)) {
                             Text(type, color = if (isDark) White else Color(0xFF14283B), fontWeight = FontWeight.SemiBold)
@@ -1444,8 +1438,8 @@ private fun VerifiedBadge() {
 }
 
 @Composable
-private fun UserRow(user: ZoraUser, isDark: Boolean, onClick: () -> Unit) {
-    Row(Modifier.fillMaxWidth().zoraGlassSurface(isDark).clickable { onClick() }.padding(14.dp), verticalAlignment = Alignment.CenterVertically) {
+private fun UserRow(user: ZoraUser, isDark: Boolean, modifier: Modifier = Modifier, onClick: () -> Unit) {
+    Row(modifier.fillMaxWidth().animateContentSize().zoraGlassSurface(isDark).clickable { onClick() }.padding(14.dp), verticalAlignment = Alignment.CenterVertically) {
         Avatar(user.displayName, user.online, user.photoUrl)
         Column(Modifier.weight(1f).padding(start = 12.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
@@ -1459,11 +1453,11 @@ private fun UserRow(user: ZoraUser, isDark: Boolean, onClick: () -> Unit) {
 }
 
 @Composable
-private fun ChatRow(chat: ChatPreview, myUid: String, isDark: Boolean, onClick: () -> Unit) {
+private fun ChatRow(chat: ChatPreview, myUid: String, isDark: Boolean, modifier: Modifier = Modifier, onClick: () -> Unit) {
     val user = chat.other
     if (!chat.isGroup && user == null) return
     val label = if (chat.isGroup) chat.title.ifBlank { "Grup ZORA" } else user?.let { it.displayName.ifBlank { it.username } } ?: "Pengguna"
-    Row(Modifier.fillMaxWidth().zoraGlassSurface(isDark).clickable { onClick() }.padding(14.dp), verticalAlignment = Alignment.CenterVertically) {
+    Row(modifier.fillMaxWidth().animateContentSize().zoraGlassSurface(isDark).clickable { onClick() }.padding(14.dp), verticalAlignment = Alignment.CenterVertically) {
         Avatar(label, user?.online == true)
         Column(Modifier.weight(1f).padding(start = 12.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
@@ -1597,8 +1591,7 @@ private fun ChatScreen(me: ZoraUser, chat: ChatPreview, isDark: Boolean, onBack:
                             putExtra("callId", call.id); putExtra("caller", true); putExtra("type", "video"); putExtra("remoteUid", peer.uid); putExtra("isDark", isDark)
                         })
                         callNotice = "Memulai video call dengan ${peer.displayName.ifBlank { peer.username }}..."
-                    }
-                    .addOnFailureListener { callNotice = zoraErrorMessage(it, "Video call gagal dibuat.") }
+                    }                    .addOnFailureListener { callNotice = zoraErrorMessage(it, "Video call gagal dibuat.") }
                 else callNotice = "Data kontak belum tersedia."
             }.padding(horizontal = 7.dp).size(26.dp))
             Box {
@@ -1797,8 +1790,7 @@ private fun ZoraNavigationGlyph(name: String, active: Boolean, tint: Color) {
                     lineTo(w * .27f, h * .77f)
                     cubicTo(w * .21f, h * .73f, w * .18f, h * .67f, w * .18f, h * .59f)
                     close()
-                }
-                drawPath(bubble, tint, style = Stroke(sw, cap = StrokeCap.Round, join = StrokeJoin.Round))
+                }                drawPath(bubble, tint, style = Stroke(sw, cap = StrokeCap.Round, join = StrokeJoin.Round))
                 for (i in 0..2) drawCircle(tint, radius = sw * .75f, center = androidx.compose.ui.geometry.Offset(w * (.39f + i * .12f), h * .43f))
             }
             "call" -> {
