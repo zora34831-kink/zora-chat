@@ -22,15 +22,15 @@ import com.google.firebase.firestore.FirebaseFirestore
 import com.google.firebase.firestore.Query
 import java.util.Date
 
-private val ModBg = Color(0xFF07131B)
-private val ModPanel = Color(0xFF132A35)
-private val ModMint = Color(0xFF7CE6D2)
-private val ModSoft = Color(0xFFB3C8CA)
+private val ModBg = Color(0xFF080D1D)
+private val ModPanel = Color(0xFF111A2D)
+private val ModMint = Color(0xFFA5B4FC)
+private val ModSoft = Color(0xFFB9C4DC)
 
 private fun Modifier.zoraModerationGlass(): Modifier {
     val shape = RoundedCornerShape(20.dp)
     return this.clip(shape)
-        .background(Brush.linearGradient(listOf(Color(0xD923414B), Color(0xB9142938), Color(0xD91D3A45))))
+        .background(Brush.linearGradient(listOf(Color(0xD9232E49), Color(0xB8141D33), Color(0xD925304A))))
         .border(1.dp, Brush.linearGradient(listOf(Color.White.copy(alpha = .30f), ModMint.copy(alpha = .20f), Color.White.copy(alpha = .07f))), shape)
 }
 private val modDb get() = FirebaseFirestore.getInstance()
