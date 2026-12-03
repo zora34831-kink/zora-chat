@@ -84,6 +84,30 @@ exports.notifyNewChatMessage = onDocumentCreated("chats/{chatId}/messages/{messa
   });
 });
 
+exports.notifyNewChannelPost = onDocumentCreated("channels/{channelId}/posts/{postId}", async (event) => {
+  const post = event.data?.data();
+  if (!post || !post.adminUid) return;
+  const channelSnap = await db.collection("channels").doc(event.params.channelId).get();
+  if (!channelSnap.exists) return;
+  const channelTitle = String(channelSnap.get("title") || "Saluran ZORA").slice(0, 80);
+  const followers = await db.collection("channel_follows")
+    .where("channelId", "==", event.params.channelId)
+    .get();
+  const recipients = followers.docs
+    .map((doc) => doc.get("uid"))
+    .filter((uid) => typeof uid === "string" && uid !== post.adminUid);
+  await sendToUsers(recipients, {
+    android: { priority: "high", ttl: 60 * 60 * 1000 },
+    data: {
+      type: "channel",
+      channelId: event.params.channelId,
+      postId: event.params.postId,
+      title: channelTitle,
+      body: String(post.text || "Pembaruan baru").slice(0, 180)
+    }
+  });
+});
+
 exports.notifyIncomingCall = onDocumentCreated("calls/{callId}", async (event) => {
   const call = event.data?.data();
   if (!call || call.status !== "ringing" || !call.receiverId) return;
