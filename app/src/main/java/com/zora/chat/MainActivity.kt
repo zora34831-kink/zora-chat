@@ -36,6 +36,15 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material3.*
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.ArrowBack
+import androidx.compose.material.icons.filled.ArrowForward
+import androidx.compose.material.icons.filled.AutoAwesome
+import androidx.compose.material.icons.filled.Call
+import androidx.compose.material.icons.filled.Check
+import androidx.compose.material.icons.filled.DoneAll
+import androidx.compose.material.icons.filled.MoreVert
+import androidx.compose.material.icons.filled.VideoCall
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -972,7 +981,7 @@ private fun HomeScreen(
                             listOf("system" to "Ikuti perangkat", "light" to "Terang", "dark" to "Gelap").forEach { (key, label) ->
                                 Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(15.dp)).background(if (themeMode == key) Brush.linearGradient(if (isDark) listOf(Color(0xAA5266A3), Color(0x88405283)) else listOf(Color(0xFFDCEFFA), Color(0xFFEAF4FB))) else Brush.linearGradient(listOf(Color.Transparent, Color.Transparent))).border(1.dp, if (themeMode == key) Mint.copy(alpha = .32f) else Color.Transparent, RoundedCornerShape(15.dp)).clickable { onTheme(key) }.padding(12.dp), verticalAlignment = Alignment.CenterVertically) {
                                     Text(label, color = main, modifier = Modifier.weight(1f), fontSize = 14.sp)
-                                    if (themeMode == key) Text("✓", color = accent, fontWeight = FontWeight.Bold)
+                                    if (themeMode == key) Icon(Icons.Filled.Check, contentDescription = "Tema dipilih", tint = accent)
                                 }
                             }
                             HorizontalDivider()
@@ -1108,7 +1117,7 @@ private fun HomeScreen(
                     if (loading) Box(Modifier.weight(1f).fillMaxWidth(), contentAlignment = Alignment.Center) { CircularProgressIndicator(color = accent) }
                     else if (chats.isEmpty()) Box(Modifier.weight(1f).fillMaxWidth().padding(28.dp), contentAlignment = Alignment.Center) {
                         Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                            Text("✦", color = accent, fontSize = 34.sp)
+                            Icon(Icons.Filled.AutoAwesome, contentDescription = null, tint = accent, modifier = Modifier.size(34.dp))
                             Text("Belum ada percakapan", color = main, fontSize = 19.sp, fontWeight = FontWeight.Bold)
                             Text("Cari username teman untuk memulai obrolan pertama.", color = muted, fontSize = 13.sp)
                             Text("TEMUKAN TEMAN", color = accent, fontSize = 11.sp, fontWeight = FontWeight.Bold, modifier = Modifier.clickable { onTab("search") }.padding(10.dp))
@@ -1411,7 +1420,7 @@ private fun CallHistoryScreen(me: ZoraUser, isDark: Boolean, accent: Color, mute
                     val outgoing = item.getString("callerId") == me.uid
                     val type = if (item.getString("type") == "video") "Video call" else "Panggilan suara"
                     Row(Modifier.fillMaxWidth().zoraGlassSurface(isDark).padding(14.dp), verticalAlignment = Alignment.CenterVertically) {
-                        Text(if (item.getString("type") == "video") "▣" else "☎", color = accent, fontSize = 22.sp)
+                        Icon(if (item.getString("type") == "video") Icons.Filled.VideoCall else Icons.Filled.Call, contentDescription = type, tint = accent, modifier = Modifier.size(24.dp))
                         Column(Modifier.weight(1f).padding(start = 12.dp)) {
                             Text(type, color = if (isDark) White else Color(0xFF14283B), fontWeight = FontWeight.SemiBold)
                             Text(if (outgoing) "Keluar" else "Masuk", color = muted, fontSize = 11.sp)
@@ -1453,7 +1462,7 @@ private fun UserRow(user: ZoraUser, isDark: Boolean, onClick: () -> Unit) {
             }
             Text("@${user.username}", color = Soft, fontSize = 12.sp)
         }
-        Text("CHAT  ↗", color = Mint, fontSize = 10.sp, fontWeight = FontWeight.Bold)
+        Row(verticalAlignment = Alignment.CenterVertically) { Text("CHAT", color = Mint, fontSize = 10.sp, fontWeight = FontWeight.Bold); Icon(Icons.Filled.ArrowForward, contentDescription = null, tint = Mint, modifier = Modifier.size(13.dp)) }
     }
 }
 
@@ -1472,7 +1481,7 @@ private fun ChatRow(chat: ChatPreview, myUid: String, isDark: Boolean, onClick: 
             Text(if (chat.lastMessage.isBlank()) if (chat.isGroup) "${chat.memberIds.size} anggota" else "Mulai percakapan" else chat.lastMessage, color = Soft, fontSize = 12.sp, maxLines = 1)
         }
         if (chat.unreadCount > 0) Box(Modifier.padding(start = 8.dp).sizeIn(minWidth = 22.dp, minHeight = 22.dp).clip(CircleShape).background(Color(0xFF2589F5)), contentAlignment = Alignment.Center) { Text(if (chat.unreadCount > 99) "99+" else chat.unreadCount.toString(), color = Color.White, fontSize = 10.sp, fontWeight = FontWeight.Bold, modifier = Modifier.padding(horizontal = 5.dp, vertical = 3.dp)) }
-        else if (chat.lastSenderId == myUid && chat.lastMessage.isNotBlank()) Text("✓", color = Mint, fontSize = 12.sp)
+        else if (chat.lastSenderId == myUid && chat.lastMessage.isNotBlank()) Icon(Icons.Filled.Check, contentDescription = "Pesan terkirim", tint = Mint, modifier = Modifier.size(16.dp))
     }
 }
 
@@ -1568,7 +1577,7 @@ private fun ChatScreen(me: ZoraUser, chat: ChatPreview, isDark: Boolean, onBack:
 
     Column(Modifier.fillMaxSize().background(Brush.verticalGradient(listOf(if (isDark) Color(0xFF111A30) else Color(0xFFEAF2F6), chatBg)))) {
         Row(Modifier.fillMaxWidth().zoraGlassSurface(isDark).padding(horizontal = 10.dp, vertical = 9.dp), verticalAlignment = Alignment.CenterVertically) {
-            Text("‹", color = chatAccent, fontSize = 32.sp, modifier = Modifier.clickable { onBack() }.padding(horizontal = 7.dp))
+            Icon(Icons.Filled.ArrowBack, contentDescription = "Kembali", tint = chatAccent, modifier = Modifier.clickable { onBack() }.padding(horizontal = 7.dp).size(24.dp))
             Avatar(if (chat.isGroup) chat.title else other?.displayName.orEmpty(), other?.online == true, other?.photoUrl.orEmpty())
             Column(Modifier.weight(1f).padding(start = 10.dp)) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
@@ -1577,7 +1586,7 @@ private fun ChatScreen(me: ZoraUser, chat: ChatPreview, isDark: Boolean, onBack:
                 }
                 Text(if (chat.isGroup) "${currentMemberIds.size} anggota" else if (other?.online == true) "online" else "@${other?.username.orEmpty()}", color = chatMuted, fontSize = 11.sp)
             }
-            if (!chat.isGroup) Text("☎", color = chatAccent, fontSize = 23.sp, modifier = Modifier.clickable {
+            if (!chat.isGroup) Icon(Icons.Filled.Call, contentDescription = "Panggilan suara", tint = chatAccent, modifier = Modifier.clickable {
                 val peer = other
                 if (peer != null) db.collection("calls").add(mapOf("chatId" to chat.id, "callerId" to me.uid, "receiverId" to peer.uid, "participants" to listOf(me.uid, peer.uid), "type" to "audio", "status" to "ringing", "createdAt" to FieldValue.serverTimestamp()))
                     .addOnSuccessListener { call ->
@@ -1588,8 +1597,8 @@ private fun ChatScreen(me: ZoraUser, chat: ChatPreview, isDark: Boolean, onBack:
                     }
                     .addOnFailureListener { callNotice = zoraErrorMessage(it, "Panggilan gagal dibuat.") }
                 else callNotice = "Data kontak belum tersedia."
-            }.padding(horizontal = 7.dp))
-            if (!chat.isGroup) Text("▣", color = Mint, fontSize = 21.sp, modifier = Modifier.clickable {
+            }.padding(horizontal = 7.dp).size(24.dp))
+            if (!chat.isGroup) Icon(Icons.Filled.VideoCall, contentDescription = "Panggilan video", tint = chatAccent, modifier = Modifier.clickable {
                 val peer = other
                 if (peer != null) db.collection("calls").add(mapOf("chatId" to chat.id, "callerId" to me.uid, "receiverId" to peer.uid, "participants" to listOf(me.uid, peer.uid), "type" to "video", "status" to "ringing", "createdAt" to FieldValue.serverTimestamp()))
                     .addOnSuccessListener { call ->
@@ -1600,9 +1609,9 @@ private fun ChatScreen(me: ZoraUser, chat: ChatPreview, isDark: Boolean, onBack:
                     }
                     .addOnFailureListener { callNotice = zoraErrorMessage(it, "Video call gagal dibuat.") }
                 else callNotice = "Data kontak belum tersedia."
-            }.padding(horizontal = 7.dp))
+            }.padding(horizontal = 7.dp).size(26.dp))
             Box {
-                Text("⋮", color = chatText, fontSize = 25.sp, modifier = Modifier.clickable { showChatMenu = true }.padding(horizontal = 7.dp))
+                Icon(Icons.Filled.MoreVert, contentDescription = "Menu chat", tint = chatText, modifier = Modifier.clickable { showChatMenu = true }.padding(horizontal = 7.dp).size(24.dp))
                 DropdownMenu(expanded = showChatMenu, onDismissRequest = { showChatMenu = false }) {
                     if (chat.isGroup) DropdownMenuItem(text = { Text("Anggota grup") }, onClick = {
                         showChatMenu = false
@@ -1636,15 +1645,15 @@ private fun ChatScreen(me: ZoraUser, chat: ChatPreview, isDark: Boolean, onBack:
                             val isRead = peerIds.isNotEmpty() && peerIds.all { it in msg.readBy }
                             val isDelivered = peerIds.isNotEmpty() && peerIds.all { it in msg.deliveredTo || it in msg.readBy }
                             val receipt = when {
-                                isRead -> "✓✓"
-                                isDelivered -> "✓✓"
-                                else -> "✓"
+                                isRead -> "read"
+                                isDelivered -> "delivered"
+                                else -> "sent"
                             }
-                            Text(
-                                receipt,
-                                color = if (isRead) Color(0xFF2589F5) else Soft,
-                                fontSize = 10.sp,
-                                modifier = Modifier.align(Alignment.End).padding(top = 4.dp)
+                            Icon(
+                                if (receipt == "sent") Icons.Filled.Check else Icons.Filled.DoneAll,
+                                contentDescription = when (receipt) { "read" -> "Dibaca"; "delivered" -> "Terkirim"; else -> "Terkirim" },
+                                tint = if (isRead) Color(0xFF2589F5) else Soft,
+                                modifier = Modifier.align(Alignment.End).padding(top = 4.dp).size(14.dp)
                             )
                         }
                     }
