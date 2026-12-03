@@ -28,11 +28,11 @@ internal fun AccountStatusScreen(
     notice: String,
     onAppeal: (String) -> Unit
 ) {
-    val bg = if (isDark) Color(0xFF07151C) else Color(0xFFF1F6F8)
-    val panel = if (isDark) Color(0xE6152B35) else Color(0xF7FFFFFF)
+    val bg = if (isDark) Color(0xFF0A1220) else Color(0xFFF1F6F8)
+    val panel = if (isDark) Color(0xE6172B43) else Color(0xF7FFFFFF)
     val main = if (isDark) Color(0xFFF1F8F6) else Color(0xFF14283B)
-    val muted = if (isDark) Color(0xFFB5C9C9) else Color(0xFF627789)
-    val accent = Color(0xFF83B8AC)
+    val muted = if (isDark) Color(0xFFB7C8D8) else Color(0xFF627789)
+    val accent = Color(0xFF7DD3FC)
     val blocked = me.accountStatus == "blocked"
     var appealText by remember(me.uid) { mutableStateOf("") }
     var pending by remember(me.uid) { mutableStateOf(false) }
@@ -78,7 +78,7 @@ internal fun AccountStatusScreen(
 
     Column(
         Modifier.fillMaxSize()
-            .background(Brush.verticalGradient(if (isDark) listOf(Color(0xFF26363A), bg) else listOf(Color(0xFFE9ECE8), bg)))
+            .background(Brush.verticalGradient(if (isDark) listOf(Color(0xFF1B2D49), bg) else listOf(Color(0xFFEAF2FA), bg)))
             .verticalScroll(rememberScrollState())
             .padding(horizontal = 20.dp, vertical = 24.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
@@ -113,8 +113,8 @@ internal fun AccountStatusScreen(
 
         Column(
             Modifier.fillMaxWidth().clip(RoundedCornerShape(24.dp))
-                .background(Brush.linearGradient(if (isDark) listOf(Color(0xE51F3035), Color(0xE51B292E), Color(0xE5223438)) else listOf(Color(0xF7FFFFFF), Color(0xFFF0F2EF), Color(0xF7FFFFFF))))
-                .border(1.dp, if (isDark) Color.White.copy(alpha = .10f) else Color(0xFFD9E0DB).copy(alpha = .55f), RoundedCornerShape(24.dp))
+                .background(Brush.linearGradient(if (isDark) listOf(Color(0xE51F3049), Color(0xE51A2940), Color(0xE5223550)) else listOf(Color(0xF7FFFFFF), Color(0xFFF0F5FA), Color(0xF7FFFFFF))))
+                .border(1.dp, if (isDark) Color.White.copy(alpha = .10f) else Color(0xFFD5E1EC).copy(alpha = .55f), RoundedCornerShape(24.dp))
                 .padding(18.dp),
             verticalArrangement = Arrangement.spacedBy(11.dp)
         ) {
@@ -139,8 +139,8 @@ internal fun AccountStatusScreen(
         Spacer(Modifier.height(16.dp))
         Column(
             Modifier.fillMaxWidth().clip(RoundedCornerShape(24.dp))
-                .background(Brush.linearGradient(if (isDark) listOf(Color(0xE51F3035), Color(0xE51B292E), Color(0xE5223438)) else listOf(Color(0xF7FFFFFF), Color(0xFFF0F2EF), Color(0xF7FFFFFF))))
-                .border(1.dp, if (isDark) Color.White.copy(alpha = .10f) else Color(0xFFD9E0DB).copy(alpha = .55f), RoundedCornerShape(24.dp))
+                .background(Brush.linearGradient(if (isDark) listOf(Color(0xE51F3049), Color(0xE51A2940), Color(0xE5223550)) else listOf(Color(0xF7FFFFFF), Color(0xFFF0F5FA), Color(0xF7FFFFFF))))
+                .border(1.dp, if (isDark) Color.White.copy(alpha = .10f) else Color(0xFFD5E1EC).copy(alpha = .55f), RoundedCornerShape(24.dp))
                 .padding(18.dp),
             verticalArrangement = Arrangement.spacedBy(11.dp)
         ) {
@@ -186,7 +186,7 @@ internal fun AccountStatusScreen(
                         enabled = appealText.trim().length >= 10 && !pending && !sending,
                         modifier = Modifier.fillMaxWidth().height(52.dp),
                         shape = RoundedCornerShape(16.dp),
-                        colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF168F88))
+                        colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF477FB5))
                     ) {
                         Text(if (sending) "MENGIRIM BANDING..." else "KIRIM BANDING", fontWeight = FontWeight.Bold)
                     }
