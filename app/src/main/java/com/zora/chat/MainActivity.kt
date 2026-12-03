@@ -398,8 +398,10 @@ private fun ZoraChatApp(activity: ComponentActivity) {
                                 .requestEmail().requestIdToken(activity.getString(webClientIdRes)).build()
                             signInLauncher.launch(GoogleSignIn.getClient(activity, options).signInIntent)
                         }
-                    }                )
-                signedUser != null && !updateConfigChecked -> LoadingScreen(isDark)                signedUser != null && outdated && updateConfig?.chatLockEnabled == true -> UpdateRequiredScreen(
+                    }
+                )
+                signedUser != null && !updateConfigChecked -> LoadingScreen(isDark)
+                signedUser != null && outdated && updateConfig?.chatLockEnabled == true -> UpdateRequiredScreen(
                     config = updateConfig!!,
                     currentVersionCode = currentVersionCode,
                     isDark = isDark,
@@ -1839,7 +1841,8 @@ private fun ZoraNavigationGlyph(name: String, active: Boolean, tint: Color) {
                     lineTo(w * .27f, h * .77f)
                     cubicTo(w * .21f, h * .73f, w * .18f, h * .67f, w * .18f, h * .59f)
                     close()
-                }                drawPath(bubble, tint, style = Stroke(sw, cap = StrokeCap.Round, join = StrokeJoin.Round))
+                }
+                drawPath(bubble, tint, style = Stroke(sw, cap = StrokeCap.Round, join = StrokeJoin.Round))
                 for (i in 0..2) drawCircle(tint, radius = sw * .75f, center = androidx.compose.ui.geometry.Offset(w * (.39f + i * .12f), h * .43f))
             }
             "call" -> {
