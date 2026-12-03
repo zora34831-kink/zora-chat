@@ -21,14 +21,14 @@ import com.google.firebase.firestore.FirebaseFirestore
 import com.google.firebase.firestore.Query
 
 private val ChannelDb get() = FirebaseFirestore.getInstance()
-private val ChannelMint = Color(0xFF4AB9A8)
-private val ChannelPanel = Color(0xFF102630)
+private val ChannelMint = Color(0xFFA5B4FC)
+private val ChannelPanel = Color(0xFF111A2D)
 
 private fun Modifier.channelGlass(isDark: Boolean): Modifier {
     val shape = RoundedCornerShape(20.dp)
     return clip(shape)
         .background(Brush.linearGradient(if (isDark)
-            listOf(Color(0xE923414B), Color(0xD9142938), Color(0xE91D3A45))
+            listOf(Color(0xE9232E49), Color(0xD9141D33), Color(0xE925304A))
         else listOf(Color(0xF7FFFFFF), Color(0xDDEAF5F7), Color(0xF7FFFFFF))))
         .border(1.dp, Brush.linearGradient(listOf(Color.White.copy(alpha = .34f), ChannelMint.copy(alpha = .20f))), shape)
 }
@@ -72,7 +72,7 @@ internal fun ChannelsSection(me: ZoraUser, isDark: Boolean, main: Color, muted: 
                 val channelId = channel.id
                 val isFollowing = followed.contains(channelId)
                 Row(Modifier.fillMaxWidth().channelGlass(isDark).clickable { selected = channel }.padding(14.dp), verticalAlignment = Alignment.CenterVertically) {
-                    Box(Modifier.size(42.dp).clip(RoundedCornerShape(14.dp)).background(Brush.linearGradient(if (isDark) listOf(Color(0xDD315965), Color(0xBB1A3542)) else listOf(Color(0xF7FFFFFF), Color(0xDDE4F2F4)))).border(1.dp, Color.White.copy(alpha = .25f), RoundedCornerShape(14.dp)), contentAlignment = Alignment.Center) {
+                    Box(Modifier.size(42.dp).clip(RoundedCornerShape(14.dp)).background(Brush.linearGradient(if (isDark) listOf(Color(0xDD465B91), Color(0xBB202D4C)) else listOf(Color(0xF7FFFFFF), Color(0xDDE4F2F4)))).border(1.dp, Color.White.copy(alpha = .25f), RoundedCornerShape(14.dp)), contentAlignment = Alignment.Center) {
                         Text(channel.getString("title").orEmpty().take(1).uppercase(), color = ChannelMint, fontWeight = FontWeight.Bold)
                     }
                     Column(Modifier.weight(1f).padding(start = 11.dp)) {
