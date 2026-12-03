@@ -38,15 +38,15 @@ import com.google.firebase.firestore.FieldValue
 import com.google.firebase.firestore.FirebaseFirestore
 import com.google.firebase.firestore.SetOptions
 
-private val Bg = Color(0xFF07131B)
-private val Panel = Color(0xFF132A35)
-private val Mint = Color(0xFF7CE6D2)
-private val Soft = Color(0xFFB3C8CA)
+private val Bg = Color(0xFF080D1D)
+private val Panel = Color(0xFF111A2D)
+private val Mint = Color(0xFFA5B4FC)
+private val Soft = Color(0xFFB9C4DC)
 
 private fun Modifier.zoraAdminGlass(): Modifier {
     val shape = RoundedCornerShape(20.dp)
     return this.clip(shape)
-        .background(Brush.linearGradient(listOf(Color(0xD923414B), Color(0xB9142938), Color(0xD91D3A45))))
+        .background(Brush.linearGradient(listOf(Color(0xD9232E49), Color(0xB8141D33), Color(0xD925304A))))
         .border(1.dp, Brush.linearGradient(listOf(Color.White.copy(alpha = .32f), Mint.copy(alpha = .22f), Color.White.copy(alpha = .08f))), shape)
 }
 private val db get() = FirebaseFirestore.getInstance()
@@ -155,7 +155,7 @@ private fun AdminApp(activity: ComponentActivity) {
         Surface(Modifier.fillMaxSize().windowInsetsPadding(WindowInsets.safeDrawing).imePadding(), color = Bg) {
             if (!authorized) {
                 Column(
-                    Modifier.fillMaxSize().background(Brush.verticalGradient(listOf(Color(0xFF142C38), Bg))).padding(24.dp),
+                    Modifier.fillMaxSize().background(Brush.verticalGradient(listOf(Color(0xFF202B43), Bg))).padding(24.dp),
                     verticalArrangement = Arrangement.SpaceBetween
                 ) {
                     Column(verticalArrangement = Arrangement.spacedBy(7.dp)) {
@@ -184,12 +184,12 @@ private fun AdminApp(activity: ComponentActivity) {
                             shape = RoundedCornerShape(16.dp)
                         ) { Text(if (checking) "Memeriksa akses..." else "Masuk sebagai admin") }
                     }
-                    Text("ZORA ADMIN • RESTRICTED ACCESS", color = Color(0xFF789196), fontSize = 10.sp, modifier = Modifier.align(Alignment.CenterHorizontally))
+                    Text("ZORA ADMIN • RESTRICTED ACCESS", color = Color(0xFF7E8BA8), fontSize = 10.sp, modifier = Modifier.align(Alignment.CenterHorizontally))
                 }
             } else {
                 Column(
                     Modifier.fillMaxSize()
-                        .background(Brush.verticalGradient(listOf(Color(0xFF102A34), Bg)))
+                        .background(Brush.verticalGradient(listOf(Color(0xFF111A30), Bg)))
                         .verticalScroll(rememberScrollState())
                         .padding(horizontal = 18.dp, vertical = 18.dp),
                     verticalArrangement = Arrangement.spacedBy(13.dp)
@@ -233,7 +233,7 @@ private fun AdminApp(activity: ComponentActivity) {
                                 .clip(RoundedCornerShape(13.dp))
                                 .background(
                                     Brush.linearGradient(
-                                        listOf(Color(0xFF315C68), Color(0xFF244451))
+                                        listOf(Color(0xFF465B91), Color(0xFF26314D))
                                     )
                                 )
                         )
@@ -353,14 +353,14 @@ private fun AdminApp(activity: ComponentActivity) {
                                 modifier = Modifier.fillMaxWidth(), label = { Text("UPDATE VERSI / INFO LAINNYA") }, minLines = 3)
                             OutlinedTextField(value = updateLink, onValueChange = { updateLink = it.take(500) },
                                 modifier = Modifier.fillMaxWidth(), label = { Text("LINK UPDATE") }, singleLine = true)
-                            Divider(color = Color(0xFF34505B))
+                            Divider(color = Color(0xFF354779))
                             Text("PENGATURAN VERSI", fontWeight = FontWeight.Bold, color = Mint, fontSize = 11.sp)
                             OutlinedTextField(value = minimumVersionName, onValueChange = { minimumVersionName = it.take(24) },
                                 modifier = Modifier.fillMaxWidth(), label = { Text("Nama versi minimum (contoh 1.5.0)") }, singleLine = true)
                             OutlinedTextField(value = minimumVersionCode, onValueChange = { minimumVersionCode = it.filter(Char::isDigit).take(9) },
                                 modifier = Modifier.fillMaxWidth(), label = { Text("Kode versi minimum (versionCode)") },
                                 keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number), singleLine = true)
-                            Divider(color = Color(0xFF34505B))
+                            Divider(color = Color(0xFF354779))
                             SettingToggle("POPUP INFORMASI UPDATE", "Tampilkan popup pada pengguna versi lama.", popupEnabled) { popupEnabled = it }
                             SettingToggle("KUNCI CHAT VERSI LAMA", "Pengguna di bawah versi minimum tidak bisa membuka chat.", chatLockEnabled) { chatLockEnabled = it }
                             OutlinedButton(onClick = { showPreviewPopup = true }, modifier = Modifier.fillMaxWidth(), shape = RoundedCornerShape(14.dp)) {
@@ -406,7 +406,7 @@ private fun AdminApp(activity: ComponentActivity) {
                     if (page == "moderation") ModerationScreen(adminUid = adminUid, onMessage = { message = it })
                     if (page == "channels") AdminChannelsPanel(adminUid = adminUid, onMessage = { message = it })
                     Text(message, color = Soft, fontSize = 12.sp)
-                    Text("ZORA CHAT • ADMIN TOOLS", color = Color(0xFF789196), fontSize = 10.sp, letterSpacing = 1.2.sp)
+                    Text("ZORA CHAT • ADMIN TOOLS", color = Color(0xFF7E8BA8), fontSize = 10.sp, letterSpacing = 1.2.sp)
                 }
             }
             if (authorized && showPreviewPopup) Dialog(
@@ -551,7 +551,7 @@ private fun AdminChannelsPanel(adminUid: String, onMessage: (String) -> Unit) {
                 if (editingPostId.isNotBlank()) TextButton(onClick = { editingPostId = ""; draft = "" }) {
                     Text("BATAL EDIT", color = Soft)
                 }
-                Divider(color = Color(0xFF34505B))
+                Divider(color = Color(0xFF354779))
                 Text("RIWAYAT PEMBARUAN", color = Mint, fontWeight = FontWeight.Bold, fontSize = 11.sp)
                 if (posts.isEmpty()) Text("Belum ada pesan.", color = Soft, fontSize = 12.sp)
                 posts.forEach { post ->
