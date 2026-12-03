@@ -1,4 +1,5 @@
 name: ZORA CHAT APKs
+# Release both signed APKs whenever main is updated
 
 on:
   push:
