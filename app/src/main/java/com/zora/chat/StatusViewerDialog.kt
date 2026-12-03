@@ -87,7 +87,7 @@ internal fun StatusViewerDialog(
                 )
             }
             Row(Modifier.fillMaxWidth().align(Alignment.TopCenter).clip(CircleShape)
-                .background(Brush.horizontalGradient(listOf(Color(0x99314B58), Color(0xBB12232D))))
+                .background(Brush.horizontalGradient(listOf(Color(0x99263A55), Color(0xBB101C2D))))
                 .border(1.dp, Color.White.copy(alpha = .22f), CircleShape)
                 .padding(horizontal = 12.dp, vertical = 12.dp), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
                 statuses.forEachIndexed { i, _ ->
@@ -96,14 +96,14 @@ internal fun StatusViewerDialog(
             }
             Column(Modifier.align(Alignment.TopStart).padding(start = 14.dp, top = 58.dp)
                 .clip(RoundedCornerShape(18.dp))
-                .background(Brush.linearGradient(listOf(Color(0xB923414B), Color(0xA9142938))))
+                .background(Brush.linearGradient(listOf(Color(0xB923334C), Color(0xA9142338))))
                 .border(1.dp, Color.White.copy(alpha = .20f), RoundedCornerShape(18.dp))
                 .padding(horizontal = 13.dp, vertical = 9.dp)) {
                 Text(current.displayName.ifBlank { current.username }, color = Color.White, fontSize = 14.sp)
                 Text("@${current.username}", color = Color.LightGray, fontSize = 10.sp)
             }
             Box(Modifier.align(Alignment.TopEnd).padding(14.dp).size(42.dp).clip(CircleShape)
-                .background(Color(0x99314B58)).border(1.dp, Color.White.copy(alpha = .25f), CircleShape)
+                .background(Color(0x99263A55)).border(1.dp, Color.White.copy(alpha = .25f), CircleShape)
                 .clickable { onClose() }, contentAlignment = Alignment.Center) {
                 Text("×", color = Color.White, fontSize = 26.sp)
             }
