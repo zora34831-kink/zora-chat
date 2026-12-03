@@ -160,6 +160,15 @@ service cloud.firestore {
         );
       allow delete: if isAdmin();
 
+      match /typing/{uid} {
+        allow read: if isChatMember(chatId);
+        allow create, update: if isChatMember(chatId)
+          && request.auth.uid == uid
+          && request.resource.data.keys().hasOnly(['isTyping', 'updatedAt'])
+          && request.resource.data.isTyping is bool
+          && request.resource.data.updatedAt is timestamp;
+        allow delete: if isChatMember(chatId) && request.auth.uid == uid;
+      }
       match /messages/{messageId} {
         allow read: if isChatMember(chatId);
         allow create: if isChatMember(chatId)
