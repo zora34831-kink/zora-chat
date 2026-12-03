@@ -369,7 +369,7 @@ private fun ZoraChatApp(activity: ComponentActivity) {
         primary = Mint, onPrimary = Ink, background = Ink, surface = Panel,
         onBackground = White, onSurface = White, secondary = Soft
     ) else lightColorScheme(
-        primary = Color(0xFF167F91), onPrimary = Color.White, background = pageBg,
+        primary = Color(0xFF5369B1), onPrimary = Color.White, background = pageBg,
         surface = panelBg, onBackground = textMain, onSurface = textMain,
         secondary = Color(0xFF527080)
     )) {
@@ -1680,9 +1680,12 @@ private fun ChatScreen(me: ZoraUser, chat: ChatPreview, isDark: Boolean, onBack:
             horizontalArrangement = Arrangement.SpaceEvenly,
             verticalAlignment = Alignment.CenterVertically
         ) {
-            listOf("chat" to "CHAT", "calls" to "PANGGILAN", "status" to "STATUS", "profile" to "PROFIL").forEach { item ->
-                val destination = item.first
-                val label = item.second
+            listOf(
+                Triple("chat", "CHAT", "chat"),
+                Triple("calls", "PANGGILAN", "call"),
+                Triple("status", "STATUS", "status"),
+                Triple("profile", "PROFIL", "profile")
+            ).forEach { (destination, label, glyph) ->
                 val active = destination == "chat"
                 Column(
                     Modifier.weight(1f).clip(RoundedCornerShape(20.dp))
@@ -1692,7 +1695,7 @@ private fun ChatScreen(me: ZoraUser, chat: ChatPreview, isDark: Boolean, onBack:
                     horizontalAlignment = Alignment.CenterHorizontally,
                     verticalArrangement = Arrangement.spacedBy(2.dp)
                 ) {
-                    ZoraNavigationGlyph(destination, active, if (active) Mint else chatMuted)
+                    ZoraNavigationGlyph(glyph, active, if (active) Mint else chatMuted)
                     Text(label, color = if (active) Mint else chatMuted, fontSize = 8.sp, fontWeight = FontWeight.Bold)
                 }
             }
