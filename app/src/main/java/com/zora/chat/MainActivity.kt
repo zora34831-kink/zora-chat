@@ -47,6 +47,7 @@ import androidx.compose.ui.graphics.StrokeJoin
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.font.FontStyle
 import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
@@ -73,17 +74,17 @@ import android.content.pm.PackageManager
 import androidx.core.content.ContextCompat
 import java.util.Date
 
-private val Ink = Color(0xFF07151C)
-private val Panel = Color(0xFF102630)
-private val Panel2 = Color(0xFF183641)
-private val Mint = Color(0xFF83B8AC)
-private val Soft = Color(0xFFB5C9C9)
-private val White = Color(0xFFF1F8F6)
+private val Ink = Color(0xFF080D1D)
+private val Panel = Color(0xFF111A2D)
+private val Panel2 = Color(0xFF202B43)
+private val Mint = Color(0xFFA5B4FC)
+private val Soft = Color(0xFFB9C4DC)
+private val White = Color(0xFFF4F6FF)
 
 private fun Modifier.zoraGlassSurface(isDark: Boolean): Modifier {
     val shape = RoundedCornerShape(20.dp)
     val fill = Brush.linearGradient(
-        if (isDark) listOf(Color(0xD91B3542), Color(0xB8122937), Color(0xD91B3C47))
+        if (isDark) listOf(Color(0xD9232E49), Color(0xB8141D33), Color(0xD925304A))
         else listOf(Color(0xF7FFFFFF), Color(0xDDEAF5F7), Color(0xF7FFFFFF))
     )
     val edge = Brush.linearGradient(
@@ -132,7 +133,8 @@ data class ChatMessage(
     val createdAt: Timestamp?,
     val readBy: List<String>,
     val deletedFor: List<String> = emptyList(),
-    val deliveredTo: List<String> = emptyList()
+    val deliveredTo: List<String> = emptyList(),
+    val deletedForAll: Boolean = false
 )
 
 private fun parseZoraUser(doc: DocumentSnapshot): ZoraUser {
@@ -874,7 +876,7 @@ private fun HomeScreen(
     }
 
     Column(Modifier.fillMaxSize()
-        .background(Brush.verticalGradient(if (isDark) listOf(Color(0xFF102B31), bg) else listOf(Color(0xFFE7F0F5), bg)))
+        .background(Brush.verticalGradient(if (isDark) listOf(Color(0xFF111A30), bg) else listOf(Color(0xFFE7F0F5), bg)))
         .animateContentSize()
         .pointerInput(selectedTab) {
             var dragAmount = 0f
@@ -968,7 +970,7 @@ private fun HomeScreen(
                             Text("PENGATURAN", color = accent, fontSize = 11.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.2.sp)
                             Text("Tampilan & Tema", color = main, fontWeight = FontWeight.SemiBold)
                             listOf("system" to "Ikuti perangkat", "light" to "Terang", "dark" to "Gelap").forEach { (key, label) ->
-                                Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(15.dp)).background(if (themeMode == key) Brush.linearGradient(if (isDark) listOf(Color(0xAA3D7785), Color(0x88365D72)) else listOf(Color(0xFFD8F1F3), Color(0xFFEAF7F8))) else Brush.linearGradient(listOf(Color.Transparent, Color.Transparent))).border(1.dp, if (themeMode == key) Mint.copy(alpha = .32f) else Color.Transparent, RoundedCornerShape(15.dp)).clickable { onTheme(key) }.padding(12.dp), verticalAlignment = Alignment.CenterVertically) {
+                                Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(15.dp)).background(if (themeMode == key) Brush.linearGradient(if (isDark) listOf(Color(0xAA5266A3), Color(0x88405283)) else listOf(Color(0xFFD8F1F3), Color(0xFFEAF7F8))) else Brush.linearGradient(listOf(Color.Transparent, Color.Transparent))).border(1.dp, if (themeMode == key) Mint.copy(alpha = .32f) else Color.Transparent, RoundedCornerShape(15.dp)).clickable { onTheme(key) }.padding(12.dp), verticalAlignment = Alignment.CenterVertically) {
                                     Text(label, color = main, modifier = Modifier.weight(1f), fontSize = 14.sp)
                                     if (themeMode == key) Text("✓", color = accent, fontWeight = FontWeight.Bold)
                                 }
@@ -1411,7 +1413,7 @@ private fun CallHistoryScreen(me: ZoraUser, isDark: Boolean, accent: Color, mute
 private fun VerifiedBadge() {
     Canvas(Modifier.size(17.dp)) {
         val d = size.minDimension
-        drawCircle(color = Color(0xFF2589F5), radius = d / 2f)
+        drawCircle(color = Color(0xFF7AA7FF), radius = d / 2f)
         val tick = Path().apply {
             moveTo(d * 0.25f, d * 0.52f)
             lineTo(d * 0.43f, d * 0.69f)
@@ -1528,7 +1530,8 @@ private fun ChatScreen(me: ZoraUser, chat: ChatPreview, isDark: Boolean, onBack:
                         ChatMessage(d.id, d.getString("text").orEmpty(), d.getString("senderId").orEmpty(),
                             d.getTimestamp("createdAt"), (d.get("readBy") as? List<*>)?.filterIsInstance<String>().orEmpty(),
                             (d.get("deletedFor") as? List<*>)?.filterIsInstance<String>().orEmpty(),
-                            (d.get("deliveredTo") as? List<*>)?.filterIsInstance<String>().orEmpty())
+                            (d.get("deliveredTo") as? List<*>)?.filterIsInstance<String>().orEmpty(),
+                            d.getBoolean("deletedForAll") == true)
                     }.filterNot { me.uid in it.deletedFor }
                     if (messages.isNotEmpty()) db.collection("chats").document(chat.id).collection("messages")
                         .whereNotEqualTo("senderId", me.uid).get().addOnSuccessListener { unseen ->
@@ -1607,8 +1610,12 @@ private fun ChatScreen(me: ZoraUser, chat: ChatPreview, isDark: Boolean, onBack:
             items(messages, key = { it.id }) { msg ->
                 val mine = msg.senderId == me.uid
                 Row(Modifier.fillMaxWidth(), horizontalArrangement = if (mine) Arrangement.End else Arrangement.Start) {
-                    Column(Modifier.widthIn(max = 300.dp).clip(RoundedCornerShape(18.dp)).background(Brush.linearGradient(if (mine) listOf(Color(0xE6428178), Color(0xD92B625D)) else if (isDark) listOf(Color(0xD923414B), Color(0xB9142938)) else listOf(Color(0xF7FFFFFF), Color(0xDDEAF5F7)))).border(1.dp, Color.White.copy(alpha = if (isDark) .14f else .65f), RoundedCornerShape(18.dp)).pointerInput(msg.id) { detectTapGestures(onLongPress = { selectedMessage = msg; showDeleteDialog = true }) }.padding(horizontal = 14.dp, vertical = 10.dp)) {
-                        Text(msg.text, color = if (mine || isDark) White else chatText, fontSize = 14.sp)
+                    Column(Modifier.widthIn(max = 300.dp).clip(RoundedCornerShape(18.dp)).background(Brush.linearGradient(if (mine) listOf(Color(0xE64B5F9C), Color(0xD934477D)) else if (isDark) listOf(Color(0xD923414B), Color(0xB9142938)) else listOf(Color(0xF7FFFFFF), Color(0xDDEAF5F7)))).border(1.dp, Color.White.copy(alpha = if (isDark) .14f else .65f), RoundedCornerShape(18.dp)).pointerInput(msg.id) { detectTapGestures(onLongPress = { selectedMessage = msg; showDeleteDialog = true }) }.padding(horizontal = 14.dp, vertical = 10.dp)) {
+                        if (msg.deletedForAll) {
+                            Text("Pesan ini dihapus untuk semua", color = chatMuted, fontSize = 12.sp, fontStyle = FontStyle.Italic)
+                        } else {
+                            Text(msg.text, color = if (mine || isDark) White else chatText, fontSize = 14.sp)
+                        }
                         if (mine) {
                             val peerIds = currentMemberIds.filter { it != me.uid }
                             val isRead = peerIds.isNotEmpty() && peerIds.all { it in msg.readBy }
@@ -1673,20 +1680,19 @@ private fun ChatScreen(me: ZoraUser, chat: ChatPreview, isDark: Boolean, onBack:
             horizontalArrangement = Arrangement.SpaceEvenly,
             verticalAlignment = Alignment.CenterVertically
         ) {
-            listOf("chat" to "💬" to "CHAT", "calls" to "📞" to "PANGGILAN", "status" to "🟣" to "STATUS", "profile" to "👤" to "PROFIL").forEach { item ->
-                val destination = item.first.first
-                val emoji = item.first.second
+            listOf("chat" to "CHAT", "calls" to "PANGGILAN", "status" to "STATUS", "profile" to "PROFIL").forEach { item ->
+                val destination = item.first
                 val label = item.second
                 val active = destination == "chat"
                 Column(
                     Modifier.weight(1f).clip(RoundedCornerShape(20.dp))
-                        .background(if (active) Color(0x553D8790) else Color.Transparent)
+                        .background(if (active) Color(0x55556AA8) else Color.Transparent)
                         .clickable { onNavigate(destination) }
                         .padding(vertical = 7.dp),
                     horizontalAlignment = Alignment.CenterHorizontally,
                     verticalArrangement = Arrangement.spacedBy(2.dp)
                 ) {
-                    Text(emoji, fontSize = 18.sp)
+                    ZoraNavigationGlyph(destination, active, if (active) Mint else chatMuted)
                     Text(label, color = if (active) Mint else chatMuted, fontSize = 8.sp, fontWeight = FontWeight.Bold)
                 }
             }
@@ -1742,7 +1748,7 @@ private fun ChatScreen(me: ZoraUser, chat: ChatPreview, isDark: Boolean, onBack:
             title = { Text("Hapus pesan?", color = MaterialTheme.colorScheme.onSurface) },
             text = {
                 Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Text(target.text, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 3)
+                    Text(if (target.deletedForAll) "Pesan ini sudah dihapus untuk semua." else target.text, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 3)
                     Text("Pilih cara menghapus pesan ini.", color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = 12.sp)
                 }
             },
@@ -1754,10 +1760,22 @@ private fun ChatScreen(me: ZoraUser, chat: ChatPreview, isDark: Boolean, onBack:
                             .addOnSuccessListener { showDeleteDialog = false; selectedMessage = null; deleteError = "" }
                             .addOnFailureListener { deleteError = zoraErrorMessage(it, "Gagal menghapus pesan."); showDeleteDialog = false; selectedMessage = null }
                     }) { Text("Hapus untuk saya") }
-                    if (isMine) TextButton(onClick = {
-                        db.collection("chats").document(chat.id).collection("messages").document(target.id)
-                            .delete()
-                            .addOnSuccessListener { showDeleteDialog = false; selectedMessage = null; deleteError = "" }
+                    if (isMine && !target.deletedForAll) TextButton(onClick = {
+                        val messageRef = db.collection("chats").document(chat.id).collection("messages").document(target.id)
+                        val chatRef = db.collection("chats").document(chat.id)
+                        db.runBatch { batch ->
+                            batch.update(messageRef, mapOf(
+                                "text" to "",
+                                "deletedForAll" to true,
+                                "deletedBy" to me.uid,
+                                "deletedAt" to FieldValue.serverTimestamp()
+                            ))
+                            batch.update(chatRef, mapOf(
+                                "lastMessage" to "Pesan dihapus",
+                                "lastSenderId" to me.uid,
+                                "updatedAt" to FieldValue.serverTimestamp()
+                            ))
+                        }.addOnSuccessListener { showDeleteDialog = false; selectedMessage = null; deleteError = "" }
                             .addOnFailureListener { deleteError = zoraErrorMessage(it, "Gagal menghapus untuk semua."); showDeleteDialog = false; selectedMessage = null }
                     }) { Text("Hapus untuk semua", color = MaterialTheme.colorScheme.error) }
                     TextButton(onClick = { showDeleteDialog = false; selectedMessage = null }) { Text("Batal") }
