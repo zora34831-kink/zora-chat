@@ -34,9 +34,9 @@ internal fun GroupMembersDialog(
     var message by remember { mutableStateOf("") }
     var working by remember { mutableStateOf(false) }
     val isAdmin = currentUid in admins
-    val panel = if (isDark) Color(0xFF102630) else Color.White
+    val panel = if (isDark) Color(0xFF142338) else Color.White
     val main = if (isDark) Color.White else Color(0xFF14283B)
-    val muted = if (isDark) Color(0xFFB3C8CA) else Color(0xFF627789)
+    val muted = if (isDark) Color(0xFFB7C8D8) else Color(0xFF627789)
 
     DisposableEffect(chatId) {
         val reg = FirebaseFirestore.getInstance().collection("chats").document(chatId)
@@ -93,10 +93,10 @@ internal fun GroupMembersDialog(
                 }
                 members.forEach { user ->
                     Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(16.dp))
-                            .background(Brush.linearGradient(if (isDark) listOf(Color(0xE923414B), Color(0xD9142938)) else listOf(Color(0xF7FFFFFF), Color(0xDDEAF5F7))))
+                            .background(Brush.linearGradient(if (isDark) listOf(Color(0xE9233048), Color(0xD9142035)) else listOf(Color(0xF7FFFFFF), Color(0xDDEAF5F7))))
                             .border(1.dp, Color.White.copy(alpha = if (isDark) .18f else .70f), RoundedCornerShape(16.dp)).padding(10.dp), verticalAlignment = Alignment.CenterVertically) {
-                        Box(Modifier.size(38.dp).clip(CircleShape).background(Brush.linearGradient(if (isDark) listOf(Color(0xDD315965), Color(0xBB1A3542)) else listOf(Color(0xF7FFFFFF), Color(0xDDE4F2F4)))).border(1.dp, Color.White.copy(alpha = .25f), CircleShape), contentAlignment = Alignment.Center) {
-                            Text(user.displayName.take(1).uppercase().ifBlank { "Z" }, color = if (isDark) Color(0xFF7CE6D2) else Color(0xFF167F91), fontWeight = FontWeight.Bold)
+                        Box(Modifier.size(38.dp).clip(CircleShape).background(Brush.linearGradient(if (isDark) listOf(Color(0xDD315A87), Color(0xBB1D3554)) else listOf(Color(0xF7FFFFFF), Color(0xDDE4F2F4)))).border(1.dp, Color.White.copy(alpha = .25f), CircleShape), contentAlignment = Alignment.Center) {
+                            Text(user.displayName.take(1).uppercase().ifBlank { "Z" }, color = if (isDark) Color(0xFF7DD3FC) else Color(0xFF477FB5), fontWeight = FontWeight.Bold)
                         }
                         Column(Modifier.weight(1f).padding(start = 9.dp)) {
                             Text(user.displayName.ifBlank { user.username }, color = main, fontWeight = FontWeight.SemiBold, fontSize = 13.sp)
@@ -112,7 +112,7 @@ internal fun GroupMembersDialog(
                         }
                     }
                 }
-                if (message.isNotBlank()) Text(message, color = if (isDark) Color(0xFF7CE6D2) else Color(0xFF167F91), fontSize = 11.sp)
+                if (message.isNotBlank()) Text(message, color = if (isDark) Color(0xFF7DD3FC) else Color(0xFF477FB5), fontSize = 11.sp)
             }
         },
         dismissButton = {
