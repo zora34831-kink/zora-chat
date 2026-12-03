@@ -58,8 +58,10 @@ class ZoraMessagingService : FirebaseMessagingService() {
             flags = Intent.FLAG_ACTIVITY_CLEAR_TOP or Intent.FLAG_ACTIVITY_SINGLE_TOP
             putExtra("chatId", message.data["chatId"])
             putExtra("callId", message.data["callId"])
+            putExtra("channelId", message.data["channelId"])
+            putExtra("postId", message.data["postId"])
         }
-        val notificationKey = message.data["callId"] ?: message.data["messageId"] ?: chatId ?: System.currentTimeMillis().toString()
+        val notificationKey = message.data["callId"] ?: message.data["messageId"] ?: message.data["postId"] ?: chatId ?: System.currentTimeMillis().toString()
         val pending = PendingIntent.getActivity(this, notificationKey.hashCode(), intent, PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE)
         val notification = NotificationCompat.Builder(this, channelId)
             .setSmallIcon(android.R.drawable.ic_dialog_info)
