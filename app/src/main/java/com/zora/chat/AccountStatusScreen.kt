@@ -8,6 +8,10 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.*
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Block
+import androidx.compose.material.icons.filled.Schedule
+import androidx.compose.material.icons.filled.WarningAmber
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -92,9 +96,11 @@ internal fun AccountStatusScreen(
                 .border(1.dp, statusColor.copy(alpha = .55f), CircleShape),
             contentAlignment = Alignment.Center
         ) {
-            Text(
-                when { blocked -> "⛔"; pending -> "◷"; else -> "⚠" },
-                fontSize = 36.sp
+            Icon(
+                imageVector = when { blocked -> Icons.Filled.Block; pending -> Icons.Filled.Schedule; else -> Icons.Filled.WarningAmber },
+                contentDescription = when { blocked -> "Akun diblokir"; pending -> "Banding diproses"; else -> "Akun ditangguhkan" },
+                tint = statusColor,
+                modifier = Modifier.size(38.dp)
             )
         }
         Spacer(Modifier.height(18.dp))
