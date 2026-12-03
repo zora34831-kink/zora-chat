@@ -50,7 +50,7 @@ service cloud.firestore {
         && request.resource.data.uid == resource.data.uid
         && request.resource.data.verified == resource.data.verified
         && request.resource.data.diff(resource.data).affectedKeys().hasOnly([
-          'username', 'displayName', 'photoUrl', 'bio', 'online', 'lastSeen',
+          'username', 'displayName', 'photoUrl', 'photoMediaPath', 'bio', 'online', 'lastSeen',
           'notificationEnabled', 'privacySettings', 'fcmToken'
         ])
       ) || (
