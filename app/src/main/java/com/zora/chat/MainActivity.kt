@@ -5,6 +5,8 @@ import android.content.Intent
 import android.net.Uri
 import android.os.Build
 import android.os.Bundle
+import android.os.Handler
+import android.os.Looper
 import android.provider.Settings
 import androidx.activity.ComponentActivity
 import androidx.lifecycle.DefaultLifecycleObserver
@@ -1511,6 +1513,10 @@ private fun ChatScreen(me: ZoraUser, chat: ChatPreview, isDark: Boolean, onBack:
     var contactsLoading by remember { mutableStateOf(false) }
     var contactError by remember { mutableStateOf("") }
     var callNotice by remember { mutableStateOf("") }
+    var typingNames by remember(chat.id) { mutableStateOf<List<String>>(emptyList()) }
+    val typingRef = remember(chat.id, me.uid) { db.collection("chats").document(chat.id).collection("typing").document(me.uid) }
+    val typingHandler = remember(chat.id) { Handler(Looper.getMainLooper()) }
+    val stopTypingRunnable = remember(chat.id, me.uid) { Runnable { typingRef.set(mapOf("isTyping" to false, "updatedAt" to FieldValue.serverTimestamp()), com.google.firebase.firestore.SetOptions.merge()) } }
     val listState = rememberLazyListState()
 
     DisposableEffect(chat.id) {
@@ -1525,6 +1531,22 @@ private fun ChatScreen(me: ZoraUser, chat: ChatPreview, isDark: Boolean, onBack:
             if (otherId != null) db.collection("users").document(otherId).get().addOnSuccessListener { d ->
                 if (d.exists()) other = parseZoraUser(d)
             }
+        }
+    }
+    DisposableEffect(chat.id) {
+        val reg = db.collection("chats").document(chat.id).collection("typing")
+            .whereEqualTo("isTyping", true)
+            .addSnapshotListener { snap, _ ->
+                typingNames = snap?.documents.orEmpty().mapNotNull { doc ->
+                    if (doc.id != me.uid && currentMemberIds.contains(doc.id)) doc.id else null
+                }
+            }
+        onDispose { reg.remove() }
+    }
+    DisposableEffect(chat.id, me.uid) {
+        onDispose {
+            typingHandler.removeCallbacks(stopTypingRunnable)
+            typingRef.set(mapOf("isTyping" to false, "updatedAt" to FieldValue.serverTimestamp()), com.google.firebase.firestore.SetOptions.merge())
         }
     }
     DisposableEffect(chat.id) {
@@ -1574,7 +1596,17 @@ private fun ChatScreen(me: ZoraUser, chat: ChatPreview, isDark: Boolean, onBack:
                     Text(if (chat.isGroup) chat.title.ifBlank { "Grup ZORA" } else other?.displayName?.ifBlank { other?.username ?: "Percakapan" } ?: "Percakapan", color = chatText, fontWeight = FontWeight.Bold, maxLines = 1)
                     if (other?.verified == true) VerifiedBadge()
                 }
-                Text(if (chat.isGroup) "${currentMemberIds.size} anggota" else if (other?.online == true) "online" else "@${other?.username.orEmpty()}", color = chatMuted, fontSize = 11.sp)
+                Text(
+                    when {
+                        typingNames.isNotEmpty() -> if (chat.isGroup) "Sedang mengetik..." else "Mengetik..."
+                        chat.isGroup -> "${currentMemberIds.size} anggota"
+                        other?.online == true -> "online"
+                        else -> "@${other?.username.orEmpty()}"
+                    },
+                    color = if (typingNames.isNotEmpty()) chatAccent else chatMuted,
+                    fontSize = 11.sp,
+                    fontWeight = if (typingNames.isNotEmpty()) FontWeight.SemiBold else FontWeight.Normal
+                )
             }
             if (!chat.isGroup) Icon(Icons.Filled.Call, contentDescription = "Panggilan suara", tint = chatAccent, modifier = Modifier.clickable {
                 val peer = other
@@ -1655,7 +1687,16 @@ private fun ChatScreen(me: ZoraUser, chat: ChatPreview, isDark: Boolean, onBack:
         if (deleteError.isNotBlank()) Text(deleteError, color = Color(0xFFFFC4A8), fontSize = 11.sp, modifier = Modifier.padding(horizontal = 16.dp))
         Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(24.dp)).background(Brush.linearGradient(if (isDark) listOf(Color(0xE6233048), Color(0xD9142035)) else listOf(Color(0xF7FFFFFF), Color(0xDDEAF5F7)))).border(1.dp, Color.White.copy(alpha = if (isDark) .20f else .72f), RoundedCornerShape(24.dp)).padding(horizontal = 10.dp, vertical = 7.dp), verticalAlignment = Alignment.Bottom) {
             OutlinedTextField(
-                value = draft, onValueChange = { draft = it.take(4000) }, modifier = Modifier.weight(1f),
+                value = draft, onValueChange = { value ->
+                    draft = value.take(4000)
+                    typingHandler.removeCallbacks(stopTypingRunnable)
+                    if (value.isNotBlank()) {
+                        typingRef.set(mapOf("isTyping" to true, "updatedAt" to FieldValue.serverTimestamp()), com.google.firebase.firestore.SetOptions.merge())
+                        typingHandler.postDelayed(stopTypingRunnable, 1800L)
+                    } else {
+                        typingRef.set(mapOf("isTyping" to false, "updatedAt" to FieldValue.serverTimestamp()), com.google.firebase.firestore.SetOptions.merge())
+                    }
+                }, modifier = Modifier.weight(1f),
                 placeholder = { Text("Tulis pesan...") }, shape = RoundedCornerShape(22.dp),
                 keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Sentences),
                 maxLines = 5
@@ -1666,6 +1707,8 @@ private fun ChatScreen(me: ZoraUser, chat: ChatPreview, isDark: Boolean, onBack:
                     val text = draft.trim()
                     if (text.isNotEmpty() && !sending) {
                         sending = true
+                        typingHandler.removeCallbacks(stopTypingRunnable)
+                        typingRef.set(mapOf("isTyping" to false, "updatedAt" to FieldValue.serverTimestamp()), com.google.firebase.firestore.SetOptions.merge())
                         val chatRef = db.collection("chats").document(chat.id)
                         val messageRef = chatRef.collection("messages").document()
                         val payload = mapOf("text" to text, "senderId" to me.uid, "createdAt" to FieldValue.serverTimestamp(), "readBy" to listOf(me.uid), "deliveredTo" to listOf(me.uid))
