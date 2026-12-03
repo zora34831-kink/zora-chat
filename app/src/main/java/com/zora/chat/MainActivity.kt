@@ -1187,13 +1187,15 @@ private fun HomeScreen(
                                     Text(if (unreadTotal > 99) "99+" else unreadTotal.toString(), color = Color.White, fontSize = 9.sp, fontWeight = FontWeight.Bold)
                                 }
                             }
-                        }                        Text(
+                        }
+                        Text(
                             label,
                             color = if (active) accent else muted,
                             fontSize = 9.sp,
                             fontWeight = FontWeight.Bold,
                             letterSpacing = .3.sp
-                        )                        Box(
+                        )
+                        Box(
                             Modifier.width(if (active) 18.dp else 4.dp).height(2.dp)
                                 .clip(CircleShape)
                                 .background(if (active) accent else Color.Transparent)
@@ -1385,14 +1387,16 @@ private fun HomeScreen(
 
 @Composable
 private fun CallHistoryScreen(me: ZoraUser, isDark: Boolean, accent: Color, muted: Color) {
-    var calls by remember { mutableStateOf<List<com.google.firebase.firestore.DocumentSnapshot>>(emptyList()) }    var loading by remember { mutableStateOf(true) }
+    var calls by remember { mutableStateOf<List<com.google.firebase.firestore.DocumentSnapshot>>(emptyList()) }
+    var loading by remember { mutableStateOf(true) }
     var message by remember { mutableStateOf("") }
     DisposableEffect(me.uid) {
         val reg = db.collection("calls").whereArrayContains("participants", me.uid).limit(100)
             .addSnapshotListener { snap, error ->
                 if (error != null) { message = zoraErrorMessage(error, "Riwayat belum bisa dimuat."); loading = false }
                 else { calls = snap?.documents.orEmpty().sortedByDescending { it.getTimestamp("createdAt")?.toDate()?.time ?: 0L }.take(50); loading = false }
-            }        onDispose { reg.remove() }
+            }
+        onDispose { reg.remove() }
     }
     Column(Modifier.fillMaxSize().padding(horizontal = 18.dp, vertical = 12.dp)) {
         Text("RIWAYAT PANGGILAN", color = accent, fontWeight = FontWeight.Bold, letterSpacing = 1.5.sp)
@@ -1583,7 +1587,8 @@ private fun ChatScreen(me: ZoraUser, chat: ChatPreview, isDark: Boolean, onBack:
                     }
                     .addOnFailureListener { callNotice = zoraErrorMessage(it, "Panggilan gagal dibuat.") }
                 else callNotice = "Data kontak belum tersedia."
-            }.padding(horizontal = 7.dp).size(24.dp))            if (!chat.isGroup) Icon(Icons.Filled.VideoCall, contentDescription = "Panggilan video", tint = chatAccent, modifier = Modifier.clickable {
+            }.padding(horizontal = 7.dp).size(24.dp))
+            if (!chat.isGroup) Icon(Icons.Filled.VideoCall, contentDescription = "Panggilan video", tint = chatAccent, modifier = Modifier.clickable {
                 val peer = other
                 if (peer != null) db.collection("calls").add(mapOf("chatId" to chat.id, "callerId" to me.uid, "receiverId" to peer.uid, "participants" to listOf(me.uid, peer.uid), "type" to "video", "status" to "ringing", "createdAt" to FieldValue.serverTimestamp()))
                     .addOnSuccessListener { call ->
@@ -1591,7 +1596,8 @@ private fun ChatScreen(me: ZoraUser, chat: ChatPreview, isDark: Boolean, onBack:
                             putExtra("callId", call.id); putExtra("caller", true); putExtra("type", "video"); putExtra("remoteUid", peer.uid); putExtra("isDark", isDark)
                         })
                         callNotice = "Memulai video call dengan ${peer.displayName.ifBlank { peer.username }}..."
-                    }                    .addOnFailureListener { callNotice = zoraErrorMessage(it, "Video call gagal dibuat.") }
+                    }
+                    .addOnFailureListener { callNotice = zoraErrorMessage(it, "Video call gagal dibuat.") }
                 else callNotice = "Data kontak belum tersedia."
             }.padding(horizontal = 7.dp).size(26.dp))
             Box {
