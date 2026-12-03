@@ -10,6 +10,9 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Text
+import androidx.compose.material3.Icon
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.CheckCircle
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -45,7 +48,7 @@ internal fun AccountRestoredScreen(isDark: Boolean, onContinue: () -> Unit) {
                 .border(1.dp, Color(0xFF7DD3FC).copy(alpha = .55f), CircleShape),
             contentAlignment = Alignment.Center
         ) {
-            Text("✓", color = accent, fontSize = 55.sp, fontWeight = FontWeight.Bold)
+            Icon(Icons.Filled.CheckCircle, contentDescription = "Akun dipulihkan", tint = accent, modifier = Modifier.size(58.dp))
         }
         Spacer(Modifier.height(22.dp))
         Text(
