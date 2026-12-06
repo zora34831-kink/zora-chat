@@ -518,3 +518,32 @@ class WebRtcCallActivity : Activity() {
     override fun onDestroy() {
         mainHandler.removeCallbacks(connectionTimeout)
         callListener?.remove()
+        descriptionListener?.remove()
+        answerListener?.remove()
+        candidateListener?.remove()
+        try { cameraCapturer?.stopCapture() } catch (_: Exception) {}
+        cameraCapturer?.dispose()
+        localAudio?.dispose()
+        localAudioSource?.dispose()
+        localVideo?.dispose()
+        videoSource?.dispose()
+        surfaceTextureHelper?.dispose()
+        peer?.close()
+        peer?.dispose()
+        factory?.dispose()
+        localRenderer?.release()
+        remoteRenderer?.release()
+        egl?.release()
+        val audioManager = getSystemService(AUDIO_SERVICE) as AudioManager
+        audioManager.isSpeakerphoneOn = previousSpeakerphone
+        audioManager.mode = previousAudioMode
+        super.onDestroy()
+    }
+
+    private abstract class SdpObserverAdapter : SdpObserver {
+        override fun onCreateSuccess(desc: SessionDescription) {}
+        override fun onSetSuccess() {}
+        override fun onCreateFailure(error: String) {}
+        override fun onSetFailure(error: String) {}
+    }
+}
