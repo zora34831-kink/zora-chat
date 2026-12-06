@@ -48,12 +48,10 @@ internal fun AccountStatusScreen(
             onDispose { }
         } else {
             val reg = FirebaseFirestore.getInstance().collection("appeals")
-                .whereEqualTo("uid", me.uid)
-                .orderBy("createdAt", Query.Direction.DESCENDING)
-                .limit(1)
+                .document(me.uid)
                 .addSnapshotListener { snap, _ ->
-                    val latest = snap?.documents?.firstOrNull()?.getString("status").orEmpty()
-                    pending = latest == "pending"
+                    // A submitted appeal is one-time: keep the form locked even after an admin decision.
+                    pending = snap?.exists() == true
                     if (pending) sending = false
                 }
             onDispose { reg.remove() }
@@ -66,12 +64,12 @@ internal fun AccountStatusScreen(
 
     val title = when {
         blocked -> "AKUN DIBLOKIR PERMANEN"
-        pending -> "AKUN SEDANG PROSES BANDING"
+        pending -> "BANDING SUDAH DIKIRIM"
         else -> "AKUN DITANGGUHKAN SEMENTARA"
     }
     val description = when {
         blocked -> "Akses akun ZORA CHAT telah dihentikan berdasarkan keputusan administrator."
-        pending -> "Permohonan banding lu sudah diterima dan sedang menunggu pemeriksaan admin."
+        pending -> "Permohonan banding sudah tercatat. Pengiriman ulang dinonaktifkan; tunggu keputusan administrator."
         else -> "Akses ZORA CHAT untuk sementara dibatasi sampai masa penangguhan berakhir."
     }
     val statusColor = when {
@@ -98,7 +96,7 @@ internal fun AccountStatusScreen(
         ) {
             Icon(
                 imageVector = when { blocked -> Icons.Filled.Block; pending -> Icons.Filled.Schedule; else -> Icons.Filled.WarningAmber },
-                contentDescription = when { blocked -> "Akun diblokir"; pending -> "Banding diproses"; else -> "Akun ditangguhkan" },
+                contentDescription = when { blocked -> "Akun diblokir"; pending -> "Banding sudah dikirim"; else -> "Akun ditangguhkan" },
                 tint = statusColor,
                 modifier = Modifier.size(38.dp)
             )
@@ -128,7 +126,7 @@ internal fun AccountStatusScreen(
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
                 Text("Status", color = muted, fontSize = 12.sp)
                 Text(
-                    when { blocked -> "Diblokir permanen"; pending -> "Banding diproses"; else -> "Ditangguhkan sementara" },
+                    when { blocked -> "Diblokir permanen"; pending -> "Banding sudah dikirim"; else -> "Ditangguhkan sementara" },
                     color = statusColor, fontSize = 11.sp, fontWeight = FontWeight.Bold
                 )
             }
@@ -162,15 +160,15 @@ internal fun AccountStatusScreen(
                 pending -> {
                     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(9.dp)) {
                         CircularProgressIndicator(modifier = Modifier.size(20.dp), color = Color(0xFF729AA8), strokeWidth = 2.dp)
-                        Text("BANDING SEDANG DIPERIKSA", color = Color(0xFF729AA8), fontWeight = FontWeight.ExtraBold, fontSize = 13.sp)
+                        Text("BANDING TERCATAT", color = Color(0xFF729AA8), fontWeight = FontWeight.ExtraBold, fontSize = 13.sp)
                     }
                     Text(
-                        "Banding lu sudah diterima. Tunggu hasil pemeriksaan administrator; status akun akan diperbarui setelah ada keputusan.",
+                        "Banding sudah tercatat pada akun ini. Lu tidak bisa mengirim banding kedua, termasuk jika status pemeriksaan berubah. Tunggu keputusan administrator.",
                         color = muted, fontSize = 12.sp, lineHeight = 19.sp
                     )
                 }
                 else -> {
-                    Text("AJUKAN BANDING", color = main, fontWeight = FontWeight.Bold, fontSize = 14.sp)
+                    Text("PENGAJUAN BANDING", color = main, fontWeight = FontWeight.Bold, fontSize = 14.sp)
                     Text("Jelaskan dengan sopan mengapa keputusan ini perlu ditinjau kembali.", color = muted, fontSize = 12.sp, lineHeight = 18.sp)
                     OutlinedTextField(
                         value = appealText,
@@ -194,7 +192,7 @@ internal fun AccountStatusScreen(
                         shape = RoundedCornerShape(16.dp),
                         colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF477FB5))
                     ) {
-                        Text(if (sending) "MENGIRIM BANDING..." else "KIRIM BANDING", fontWeight = FontWeight.Bold)
+                        Text(if (sending) "MENGIRIM BANDING..." else "KIRIM PENGAJUAN", fontWeight = FontWeight.Bold)
                     }
                 }
             }
