@@ -108,17 +108,57 @@ private val Soft = Color(0xFFB7C8D8)
 private val White = Color(0xFFF4F6FF)
 private val LocalZoraBackdrop = staticCompositionLocalOf<Backdrop?> { null }
 
-private fun Modifier.zoraGlassSurface(isDark: Boolean): Modifier {
+private fun Modifier.zoraGlassSurface(isDark: Boolean): Modifier = composed {
+    val backdrop = LocalZoraBackdrop.current
     val shape = RoundedCornerShape(20.dp)
     val fill = Brush.linearGradient(
-        if (isDark) listOf(Color(0xD9232E49), Color(0xB8141D33), Color(0xD925304A))
-        else listOf(Color(0xF7FFFFFF), Color(0xDDEAF5F7), Color(0xF7FFFFFF))
+        if (isDark) listOf(Color(0xB9232E49), Color(0x99141D33), Color(0xB925304A))
+        else listOf(Color(0xCFFFFFFF), Color(0xBCEAF5F8), Color(0xCFFFFFFF))
     )
     val edge = Brush.linearGradient(
-        if (isDark) listOf(Color.White.copy(alpha = .18f), Mint.copy(alpha = .14f), Color.White.copy(alpha = .08f))
+        if (isDark) listOf(Color.White.copy(alpha = .26f), Mint.copy(alpha = .20f), Color.White.copy(alpha = .10f))
         else listOf(Color.White, Color(0xFF91C5CE).copy(alpha = .7f), Color.White.copy(alpha = .85f))
     )
-    return this.clip(shape).background(fill).border(1.dp, edge, shape)
+    val glass = if (backdrop != null) {
+        drawBackdrop(
+            backdrop = backdrop,
+            shape = { shape },
+            effects = {
+                vibrancy()
+                blur(7.dp.toPx())
+                lens(12.dp.toPx(), 15.dp.toPx())
+            },
+            onDrawSurface = { drawRect(fill) }
+        )
+    } else this.background(fill)
+    glass.clip(shape).border(1.dp, edge, shape)
+}
+
+@Composable
+private fun ZoraTextButton(
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+    enabled: Boolean = true,
+    content: @Composable RowScope.() -> Unit
+) {
+    val backdrop = LocalZoraBackdrop.current
+    val glassModifier = if (backdrop != null) Modifier.drawBackdrop(
+        backdrop = backdrop,
+        shape = { RoundedCornerShape(15.dp) },
+        effects = {
+            vibrancy()
+            blur(5.dp.toPx())
+            lens(8.dp.toPx(), 12.dp.toPx())
+        },
+        onDrawSurface = { drawRect(Color.White.copy(alpha = 0.08f)) }
+    ).border(1.dp, Color.White.copy(alpha = 0.16f), RoundedCornerShape(15.dp)) else Modifier
+    ZoraTextButton(
+        onClick = onClick,
+        modifier = modifier.then(glassModifier),
+        enabled = enabled,
+        colors = TextButtonDefaults.textButtonColors(containerColor = Color.Transparent),
+        content = content
+    )
 }
 private val db get() = FirebaseFirestore.getInstance()
 
@@ -524,7 +564,7 @@ private fun ZoraChatApp(activity: ComponentActivity) {
                     title = { Text(if (incomingCallType == "video") "Video call masuk" else "Panggilan suara masuk") },
                     text = { Text("Panggilan dari ${incomingCallerName.ifBlank { "pengguna ZORA" }}") },
                     confirmButton = {
-                        TextButton(onClick = {
+                        ZoraTextButton(onClick = {
                             val id = incomingCallId
                             val type = incomingCallType
                             if (id != null) db.collection("calls").document(id).update(mapOf(
@@ -538,7 +578,7 @@ private fun ZoraChatApp(activity: ComponentActivity) {
                         }) { Text("TERIMA") }
                     },
                     dismissButton = {
-                        TextButton(onClick = {
+                        ZoraTextButton(onClick = {
                             incomingCallId?.let { db.collection("calls").document(it).update("status", "rejected") }
                             incomingCallId = null
                         }) { Text("TOLAK") }
@@ -580,7 +620,7 @@ private fun ZoraChatApp(activity: ComponentActivity) {
                         Button(onClick = { openUpdateLink(activity, updateConfig?.updateLink?.takeIf { it.startsWith("http") } ?: "https://github.com/zora34831-kink/zora-chat/releases/latest") }, modifier = Modifier.fillMaxWidth().height(44.dp), shape = RoundedCornerShape(15.dp)) {
                             Text("UPDATE SEKARANG", fontSize = 12.sp)
                         }
-                        TextButton(onClick = { updatePopupDismissed = true }, modifier = Modifier.align(Alignment.CenterHorizontally)) {
+                        ZoraTextButton(onClick = { updatePopupDismissed = true }, modifier = Modifier.align(Alignment.CenterHorizontally)) {
                             Text("NANTI", color = textMuted, fontSize = 11.sp)
                         }
                     }
@@ -1309,7 +1349,7 @@ private fun HomeScreen(
             }
         },
         confirmButton = {
-            TextButton(
+            ZoraTextButton(
                 enabled = feedbackText.trim().length >= 10 && !feedbackSending,
                 onClick = {
                     feedbackSending = true
@@ -1334,7 +1374,7 @@ private fun HomeScreen(
             ) { Text(if (feedbackSending) "MENGIRIM..." else "KIRIM MASUKAN") }
         },
         dismissButton = {
-            TextButton(enabled = !feedbackSending, onClick = { showFeedbackDialog = false }) { Text("BATAL") }
+            ZoraTextButton(enabled = !feedbackSending, onClick = { showFeedbackDialog = false }) { Text("BATAL") }
         }
     )
     if (showPrivacySettings) ZoraAlertDialog(
@@ -1362,7 +1402,7 @@ private fun HomeScreen(
                 }
             }
         },
-        confirmButton = { TextButton(onClick = { showPrivacySettings = false }) { Text("SELESAI") } }
+        confirmButton = { ZoraTextButton(onClick = { showPrivacySettings = false }) { Text("SELESAI") } }
     )
     if (showNotificationSettings) ZoraAlertDialog(
         onDismissRequest = { showNotificationSettings = false },
@@ -1385,7 +1425,7 @@ private fun HomeScreen(
                 })
             }
         },
-        confirmButton = { TextButton(onClick = { showNotificationSettings = false }) { Text("SELESAI") } }
+        confirmButton = { ZoraTextButton(onClick = { showNotificationSettings = false }) { Text("SELESAI") } }
     )
     if (showStatusPicker) ZoraAlertDialog(
         onDismissRequest = { showStatusPicker = false },
@@ -1393,9 +1433,9 @@ private fun HomeScreen(
         text = { Text("Pilih media yang ingin dibagikan. Status akan hilang otomatis setelah 24 jam.") },
         confirmButton = {
             Column(horizontalAlignment = Alignment.End) {
-                TextButton(onClick = { showStatusPicker = false; statusPicker.launch("image/*") }) { Text("FOTO") }
-                TextButton(onClick = { showStatusPicker = false; statusPicker.launch("video/*") }) { Text("VIDEO") }
-                TextButton(onClick = { showStatusPicker = false }) { Text("BATAL") }
+                ZoraTextButton(onClick = { showStatusPicker = false; statusPicker.launch("image/*") }) { Text("FOTO") }
+                ZoraTextButton(onClick = { showStatusPicker = false; statusPicker.launch("video/*") }) { Text("VIDEO") }
+                ZoraTextButton(onClick = { showStatusPicker = false }) { Text("BATAL") }
             }
         }
     )
@@ -1414,7 +1454,7 @@ private fun HomeScreen(
             }
         },
         confirmButton = {
-            TextButton(enabled = !groupCreating, onClick = {
+            ZoraTextButton(enabled = !groupCreating, onClick = {
                 val names = groupMembers.split(",").map { it.trim().removePrefix("@") }.filter { it.length >= 3 }.distinct()
                 if (groupName.isBlank() || names.isEmpty()) profileMessage = "Isi nama grup dan minimal satu username."
                 else {
@@ -1438,14 +1478,14 @@ private fun HomeScreen(
                 }
             }) { Text(if (groupCreating) "MEMBUAT..." else "BUAT GRUP") }
         },
-        dismissButton = { TextButton(onClick = { showCreateGroup = false }) { Text("BATAL") } }
+        dismissButton = { ZoraTextButton(onClick = { showCreateGroup = false }) { Text("BATAL") } }
     )
     if (showLogout) ZoraAlertDialog(
         onDismissRequest = { showLogout = false },
         title = { Text("Keluar dari ZORA CHAT?") },
         text = { Text("Kamu perlu masuk kembali dengan Google untuk menggunakan akun ini.") },
-        confirmButton = { TextButton(onClick = { showLogout = false; onSignOut() }) { Text("KELUAR") } },
-        dismissButton = { TextButton(onClick = { showLogout = false }) { Text("BATAL") } }
+        confirmButton = { ZoraTextButton(onClick = { showLogout = false; onSignOut() }) { Text("KELUAR") } },
+        dismissButton = { ZoraTextButton(onClick = { showLogout = false }) { Text("BATAL") } }
     )
 }
 
@@ -1809,14 +1849,14 @@ private fun ChatScreen(me: ZoraUser, chat: ChatPreview, isDark: Boolean, onBack:
                         } else if (msg.mediaType == "sticker") {
                             AsyncImage(model = msg.mediaUrl, contentDescription = "Stiker", modifier = Modifier.size(150.dp), contentScale = ContentScale.Fit)
                         } else if (msg.mediaType == "audio") {
-                            TextButton(onClick = { try { callContext.startActivity(Intent(Intent.ACTION_VIEW).setDataAndType(Uri.parse(msg.mediaUrl), "audio/*")) } catch (_: Exception) { error = "Tidak ada pemutar audio yang tersedia." } }) {
+                            ZoraTextButton(onClick = { try { callContext.startActivity(Intent(Intent.ACTION_VIEW).setDataAndType(Uri.parse(msg.mediaUrl), "audio/*")) } catch (_: Exception) { error = "Tidak ada pemutar audio yang tersedia." } }) {
                                 Text("▶  Putar pesan suara", color = if (mine || isDark) White else chatText)
                             }
                         } else if (msg.mediaUrl.isNotBlank() && msg.viewOnce) {
                             if (mine) Text("Foto sekali lihat terkirim", color = White, fontSize = 13.sp)
                             else if (msg.id in openedOnceMessageIds) AsyncImage(model = msg.mediaUrl, contentDescription = "Foto sekali lihat", modifier = Modifier.widthIn(max = 240.dp).heightIn(max = 260.dp), contentScale = ContentScale.Crop)
                             else if (me.uid in msg.viewedBy) Text("Foto sekali lihat sudah dibuka", color = chatMuted, fontSize = 12.sp, fontStyle = FontStyle.Italic)
-                            else TextButton(onClick = {
+                            else ZoraTextButton(onClick = {
                                 openedOnceMessageIds = openedOnceMessageIds + msg.id
                                 db.collection("chats").document(chat.id).collection("messages").document(msg.id).update("viewedBy", FieldValue.arrayUnion(me.uid))
                             }) { Text("Buka sekali lihat", color = if (isDark) White else chatText) }
@@ -1848,9 +1888,9 @@ private fun ChatScreen(me: ZoraUser, chat: ChatPreview, isDark: Boolean, onBack:
         if (deleteError.isNotBlank()) Text(deleteError, color = Color(0xFFFFC4A8), fontSize = 11.sp, modifier = Modifier.padding(horizontal = 16.dp))
         Column(Modifier.fillMaxWidth()) {
             Row(Modifier.fillMaxWidth().padding(horizontal = 10.dp, vertical = 2.dp), verticalAlignment = Alignment.CenterVertically) {
-                TextButton(onClick = { stickerPicker.launch("image/*") }, enabled = !mediaBusy) { Text("Stiker") }
-                TextButton(onClick = { photoPicker.launch("image/*") }, enabled = !mediaBusy) { Text("Foto") }
-                TextButton(onClick = {
+                ZoraTextButton(onClick = { stickerPicker.launch("image/*") }, enabled = !mediaBusy) { Text("Stiker") }
+                ZoraTextButton(onClick = { photoPicker.launch("image/*") }, enabled = !mediaBusy) { Text("Foto") }
+                ZoraTextButton(onClick = {
                     if (isRecording) {
                         try {
                             recorder?.stop()
@@ -1862,7 +1902,7 @@ private fun ChatScreen(me: ZoraUser, chat: ChatPreview, isDark: Boolean, onBack:
                     } else if (audioPermissionGranted) beginVoiceRecording()
                     else audioPermissionLauncher.launch(Manifest.permission.RECORD_AUDIO)
                 }, enabled = !mediaBusy) { Text(if (isRecording) "Kirim VN" else "VN", color = if (isRecording) Color(0xFFE15B64) else chatAccent) }
-                TextButton(onClick = { oneViewNext = !oneViewNext }, enabled = !mediaBusy) { Text(if (oneViewNext) "1x lihat: aktif" else "1x lihat", color = if (oneViewNext) chatAccent else chatMuted) }
+                ZoraTextButton(onClick = { oneViewNext = !oneViewNext }, enabled = !mediaBusy) { Text(if (oneViewNext) "1x lihat: aktif" else "1x lihat", color = if (oneViewNext) chatAccent else chatMuted) }
                 if (mediaBusy) CircularProgressIndicator(Modifier.size(15.dp), strokeWidth = 2.dp)
             }
             Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(24.dp)).background(Brush.linearGradient(if (isDark) listOf(Color(0xE6233048), Color(0xD9142035)) else listOf(Color(0xF7FFFFFF), Color(0xDDEAF5F7)))).border(1.dp, Color.White.copy(alpha = if (isDark) .20f else .72f), RoundedCornerShape(24.dp)).padding(horizontal = 10.dp, vertical = 7.dp), verticalAlignment = Alignment.Bottom) {
@@ -1953,7 +1993,7 @@ private fun ChatScreen(me: ZoraUser, chat: ChatPreview, isDark: Boolean, onBack:
                 }
             }
         },
-        confirmButton = { TextButton(onClick = { showContacts = false }) { Text("Tutup") } },
+        confirmButton = { ZoraTextButton(onClick = { showContacts = false }) { Text("Tutup") } },
         containerColor = chatBg
     )
     if (showDeleteDialog && selectedMessage != null) {
@@ -1970,13 +2010,13 @@ private fun ChatScreen(me: ZoraUser, chat: ChatPreview, isDark: Boolean, onBack:
             },
             confirmButton = {
                 Column(horizontalAlignment = Alignment.End) {
-                    TextButton(onClick = {
+                    ZoraTextButton(onClick = {
                         db.collection("chats").document(chat.id).collection("messages").document(target.id)
                             .update("deletedFor", FieldValue.arrayUnion(me.uid))
                             .addOnSuccessListener { showDeleteDialog = false; selectedMessage = null; deleteError = "" }
                             .addOnFailureListener { deleteError = zoraErrorMessage(it, "Gagal menghapus pesan."); showDeleteDialog = false; selectedMessage = null }
                     }) { Text("Hapus untuk saya") }
-                    if (isMine && !target.deletedForAll) TextButton(onClick = {
+                    if (isMine && !target.deletedForAll) ZoraTextButton(onClick = {
                         val messageRef = db.collection("chats").document(chat.id).collection("messages").document(target.id)
                         val chatRef = db.collection("chats").document(chat.id)
                         db.runBatch { batch ->
@@ -1993,7 +2033,7 @@ private fun ChatScreen(me: ZoraUser, chat: ChatPreview, isDark: Boolean, onBack:
                         }.addOnSuccessListener { showDeleteDialog = false; selectedMessage = null; deleteError = "" }
                             .addOnFailureListener { deleteError = zoraErrorMessage(it, "Gagal menghapus untuk semua."); showDeleteDialog = false; selectedMessage = null }
                     }) { Text("Hapus untuk semua", color = MaterialTheme.colorScheme.error) }
-                    TextButton(onClick = { showDeleteDialog = false; selectedMessage = null }) { Text("Batal") }
+                    ZoraTextButton(onClick = { showDeleteDialog = false; selectedMessage = null }) { Text("Batal") }
                 }
             },
             containerColor = MaterialTheme.colorScheme.surface
