@@ -1541,6 +1541,7 @@ private fun ChatScreen(me: ZoraUser, chat: ChatPreview, isDark: Boolean, onBack:
     var error by remember { mutableStateOf("") }
     var sending by remember { mutableStateOf(false) } 
     var oneViewNext by remember { mutableStateOf(false) }
+    var openedOnceMessageIds by remember { mutableStateOf<Set<String>>(emptySet()) }
     var isRecording by remember { mutableStateOf(false) }
     var recorder by remember { mutableStateOf<MediaRecorder?>(null) }
     var recordFile by remember { mutableStateOf<File?>(null) }
@@ -1555,7 +1556,7 @@ private fun ChatScreen(me: ZoraUser, chat: ChatPreview, isDark: Boolean, onBack:
         }.addOnSuccessListener { download ->
             val chatRef = db.collection("chats").document(chat.id)
             val messageRef = chatRef.collection("messages").document()
-            val label = when (type) { "sticker" -> "Stiker"; "audio" -> "Pesan suara"; else -> "Foto sekali lihat" }
+            val label = when (type) { "sticker" -> "Stiker"; "audio" -> "Pesan suara"; "image" -> if (oneView) "Foto sekali lihat" else "Foto"; else -> "Media" }
             db.runBatch { batch ->
                 batch.set(messageRef, mapOf(
                     "text" to label, "senderId" to me.uid, "createdAt" to FieldValue.serverTimestamp(),
@@ -1788,8 +1789,10 @@ private fun ChatScreen(me: ZoraUser, chat: ChatPreview, isDark: Boolean, onBack:
                             }
                         } else if (msg.mediaUrl.isNotBlank() && msg.viewOnce) {
                             if (mine) Text("Foto sekali lihat terkirim", color = White, fontSize = 13.sp)
+                            else if (msg.id in openedOnceMessageIds) AsyncImage(model = msg.mediaUrl, contentDescription = "Foto sekali lihat", modifier = Modifier.widthIn(max = 240.dp).heightIn(max = 260.dp), contentScale = ContentScale.Crop)
                             else if (me.uid in msg.viewedBy) Text("Foto sekali lihat sudah dibuka", color = chatMuted, fontSize = 12.sp, fontStyle = FontStyle.Italic)
                             else TextButton(onClick = {
+                                openedOnceMessageIds = openedOnceMessageIds + msg.id
                                 db.collection("chats").document(chat.id).collection("messages").document(msg.id).update("viewedBy", FieldValue.arrayUnion(me.uid))
                             }) { Text("Buka sekali lihat", color = if (isDark) White else chatText) }
                         } else if (msg.mediaUrl.isNotBlank()) {
