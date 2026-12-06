@@ -54,6 +54,14 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.composed
+import com.kyant.backdrop.Backdrop
+import com.kyant.backdrop.backdrops.layerBackdrop
+import com.kyant.backdrop.backdrops.rememberLayerBackdrop
+import com.kyant.backdrop.drawBackdrop
+import com.kyant.backdrop.effects.blur
+import com.kyant.backdrop.effects.lens
+import com.kyant.backdrop.effects.vibrancy
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.StrokeCap
@@ -98,6 +106,7 @@ private val Panel2 = Color(0xFF202B43)
 private val Mint = Color(0xFF7DD3FC)
 private val Soft = Color(0xFFB7C8D8)
 private val White = Color(0xFFF4F6FF)
+private val LocalZoraBackdrop = staticCompositionLocalOf<Backdrop?> { null }
 
 private fun Modifier.zoraGlassSurface(isDark: Boolean): Modifier {
     val shape = RoundedCornerShape(20.dp)
@@ -914,6 +923,8 @@ private fun HomeScreen(
         onDispose { reg.remove() }
     }
 
+    val homeBackdrop = rememberLayerBackdrop()
+    CompositionLocalProvider(LocalZoraBackdrop provides homeBackdrop) {
     Column(Modifier.fillMaxSize()
         .background(Brush.verticalGradient(if (isDark) listOf(Color(0xFF111A30), bg) else listOf(Color(0xFFE7F0F5), bg)))
         .animateContentSize()
@@ -940,6 +951,7 @@ private fun HomeScreen(
             }
         }
 
+        Column(Modifier.weight(1f).fillMaxWidth().layerBackdrop(homeBackdrop)) {
         when (selectedTab) {
             "profile" -> {
                 LazyColumn(Modifier.weight(1f), contentPadding = PaddingValues(horizontal = 18.dp, vertical = 8.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
@@ -1157,6 +1169,7 @@ private fun HomeScreen(
                 }
             }
         }
+        }
 
         val navItems = listOf(
             Triple("chat", "CHAT", "chat"),
@@ -1166,13 +1179,24 @@ private fun HomeScreen(
         )
         BoxWithConstraints(
             Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 6.dp)
-                .clip(RoundedCornerShape(28.dp))
-                .background(
-                    Brush.linearGradient(
-                        if (isDark) listOf(Color(0xD9232E49), Color(0xB8141D33), Color(0xD925304A))
-                        else listOf(Color(0xEFFFFFFF), Color(0xDCE7F8), Color(0xEFFFFFFF))
-                    )
+                .drawBackdrop(
+                    backdrop = homeBackdrop,
+                    shape = { RoundedCornerShape(28.dp) },
+                    effects = {
+                        vibrancy()
+                        blur(9.dp.toPx())
+                        lens(18.dp.toPx(), 20.dp.toPx())
+                    },
+                    onDrawSurface = {
+                        drawRect(
+                            Brush.linearGradient(
+                                if (isDark) listOf(Color(0xB9233048), Color(0x99141D33), Color(0xB925304A))
+                                else listOf(Color(0xBFFFFFFF), Color(0xBCE7F8), Color(0xBFFFFFFF))
+                            )
+                        )
+                    }
                 )
+                .clip(RoundedCornerShape(28.dp))
                 .border(
                     1.dp,
                     Brush.linearGradient(
@@ -1244,6 +1268,7 @@ private fun HomeScreen(
                 }
             }
         }
+    }
     }
     if (showProfileInfo) Dialog(
         onDismissRequest = { showProfileInfo = false },
