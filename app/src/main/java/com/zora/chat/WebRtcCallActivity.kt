@@ -88,7 +88,7 @@ class WebRtcCallActivity : Activity() {
     private fun buildUi() {
         val bg = if (isDark) android.graphics.Color.rgb(7, 13, 27) else android.graphics.Color.rgb(239, 245, 249)
         val primary = if (isDark) android.graphics.Color.WHITE else android.graphics.Color.rgb(20, 40, 59)
-        val muted = if (isDark) 0xFFB8C7D9.toInt() else 0xFF617789.toInt()
+        val mutedTextColor = if (isDark) 0xFFB8C7D9.toInt() else 0xFF617789.toInt()
         val glass = if (isDark) 0xD91B2940.toInt() else 0xEFFFFFFF.toInt()
         val edge = if (isDark) 0x557DD3FC.toInt() else 0x779BCBD1.toInt()
 
@@ -183,7 +183,7 @@ class WebRtcCallActivity : Activity() {
                 text = "ZORA CHAT"
                 textSize = 12f
                 letterSpacing = .16f
-                setTextColor(muted)
+                setTextColor(mutedTextColor)
                 gravity = Gravity.CENTER
             }, LinearLayout.LayoutParams(-1, -2).apply { topMargin = 8 })
             root.addView(identity, LinearLayout.LayoutParams(-1, 0, 1f))
@@ -518,32 +518,3 @@ class WebRtcCallActivity : Activity() {
     override fun onDestroy() {
         mainHandler.removeCallbacks(connectionTimeout)
         callListener?.remove()
-        descriptionListener?.remove()
-        answerListener?.remove()
-        candidateListener?.remove()
-        try { cameraCapturer?.stopCapture() } catch (_: Exception) {}
-        cameraCapturer?.dispose()
-        localAudio?.dispose()
-        localAudioSource?.dispose()
-        localVideo?.dispose()
-        videoSource?.dispose()
-        surfaceTextureHelper?.dispose()
-        peer?.close()
-        peer?.dispose()
-        factory?.dispose()
-        localRenderer?.release()
-        remoteRenderer?.release()
-        egl?.release()
-        val audioManager = getSystemService(AUDIO_SERVICE) as AudioManager
-        audioManager.isSpeakerphoneOn = previousSpeakerphone
-        audioManager.mode = previousAudioMode
-        super.onDestroy()
-    }
-
-    private abstract class SdpObserverAdapter : SdpObserver {
-        override fun onCreateSuccess(desc: SessionDescription) {}
-        override fun onSetSuccess() {}
-        override fun onCreateFailure(error: String) {}
-        override fun onSetFailure(error: String) {}
-    }
-}

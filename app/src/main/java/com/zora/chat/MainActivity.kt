@@ -1412,7 +1412,7 @@ private fun CallHistoryScreen(me: ZoraUser, isDark: Boolean, accent: Color, mute
             }
         onDispose { reg.remove() }
     }
-    Column(Modifier.fillMaxWidth().weight(1f).padding(horizontal = 18.dp, vertical = 12.dp)) {
+    Column(Modifier.fillMaxSize().padding(horizontal = 18.dp, vertical = 12.dp)) {
         Text("RIWAYAT PANGGILAN", color = accent, fontWeight = FontWeight.Bold, letterSpacing = 1.5.sp)
         Spacer(Modifier.height(12.dp))
         when {
