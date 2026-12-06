@@ -34,6 +34,8 @@ class WebRtcCallActivity : Activity() {
     private var isDark = true
     private var localUid = ""
     private var remoteUid = ""
+    private var remoteName = "Pengguna ZORA"
+    private var remoteVideoHint: TextView? = null
     private var factory: PeerConnectionFactory? = null
     private var peer: PeerConnection? = null
     private var egl: EglBase? = null
@@ -72,6 +74,7 @@ class WebRtcCallActivity : Activity() {
         isDark = intent.getBooleanExtra("isDark", true)
         localUid = com.google.firebase.auth.FirebaseAuth.getInstance().currentUser?.uid.orEmpty()
         remoteUid = intent.getStringExtra("remoteUid").orEmpty()
+        remoteName = intent.getStringExtra("remoteName").orEmpty().ifBlank { "Pengguna ZORA" }
         if (callId.isBlank() || localUid.isBlank() || remoteUid.isBlank()) { finish(); return }
         callRef = db.collection("calls").document(callId)
         val pageColor = if (isDark) android.graphics.Color.rgb(7, 21, 28) else android.graphics.Color.rgb(243, 247, 250)
@@ -116,7 +119,37 @@ class WebRtcCallActivity : Activity() {
             }
             setPadding(22, 0, 22, 0)
         }
-        root.addView(status, LinearLayout.LayoutParams(-1, 46).apply { bottomMargin = 14 })
+        val topBar = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER_VERTICAL
+            background = GradientDrawable().apply { setColor(glass); cornerRadius = 28f; setStroke(1, edge) }
+            setPadding(8, 5, 16, 5)
+        }
+        val back = TextView(this).apply {
+            text = "‹"
+            textSize = 34f
+            gravity = Gravity.CENTER
+            setTextColor(primary)
+            setPadding(8, 0, 14, 4)
+            setOnClickListener { endCall("ended") }
+        }
+        topBar.addView(back, LinearLayout.LayoutParams(48, 52))
+        val identityTitle = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
+        identityTitle.addView(TextView(this).apply {
+            text = remoteName
+            textSize = 16f
+            setTypeface(typeface, android.graphics.Typeface.BOLD)
+            setTextColor(primary)
+            maxLines = 1
+        })
+        identityTitle.addView(TextView(this).apply {
+            text = if (videoCall) "Video call ZORA" else "Panggilan suara ZORA"
+            textSize = 11f
+            setTextColor(mutedTextColor)
+        })
+        topBar.addView(identityTitle, LinearLayout.LayoutParams(0, -2, 1f))
+        root.addView(topBar, LinearLayout.LayoutParams(-1, -2).apply { bottomMargin = 12 })
+        root.addView(status, LinearLayout.LayoutParams(-1, 42).apply { bottomMargin = 12 })
 
         if (videoCall) {
             val videoStage = android.widget.FrameLayout(this).apply {
@@ -129,12 +162,23 @@ class WebRtcCallActivity : Activity() {
             }
             remoteRenderer = SurfaceViewRenderer(this).apply {
                 setZOrderMediaOverlay(false)
-                setScalingType(RendererCommon.ScalingType.SCALE_ASPECT_BALANCED)
+                setScalingType(RendererCommon.ScalingType.SCALE_ASPECT_FILL)
+                setMirror(false)
             }
             videoStage.addView(remoteRenderer, android.widget.FrameLayout.LayoutParams(-1, -1))
+            remoteVideoHint = TextView(this).apply {
+                text = "Menunggu video dari $remoteName..."
+                textSize = 14f
+                gravity = Gravity.CENTER
+                setTextColor(primary)
+                setPadding(24, 24, 24, 24)
+                setBackgroundColor(0x66050A13)
+            }
+            videoStage.addView(remoteVideoHint, android.widget.FrameLayout.LayoutParams(-1, -1))
             localRenderer = SurfaceViewRenderer(this).apply {
                 setZOrderMediaOverlay(true)
                 setScalingType(RendererCommon.ScalingType.SCALE_ASPECT_FIT)
+                setMirror(true)
             }
             val pip = android.widget.FrameLayout.LayoutParams(
                 (112 * resources.displayMetrics.density).toInt(),
@@ -205,7 +249,7 @@ class WebRtcCallActivity : Activity() {
         addControl("Mute") {
             muted = !muted
             localAudio?.setEnabled(!muted)
-            (it as Button).text = if (muted) "Unmute" else "Mute"
+            (it as TextView).text = if (muted) "Unmute" else "Mute"
             it.alpha = if (muted) .72f else 1f
         }
         if (videoCall) addControl("Kamera") {
@@ -234,24 +278,21 @@ class WebRtcCallActivity : Activity() {
     }
 
     private fun addControl(label: String, danger: Boolean = false, action: (View) -> Unit) {
-        val button = Button(this).apply {
+        val button = TextView(this).apply {
             text = label
-            isAllCaps = false
-            textSize = 10f
-            minWidth = 0
-            minimumWidth = 0
-            setPadding(2, 0, 2, 0)
-            setTextColor(android.graphics.Color.WHITE)
-            backgroundTintList = null
-            background = GradientDrawable().apply {
-                setColor(
-                    when {
-                        danger -> 0xFFE05261.toInt()
-                        isDark -> 0xCC344967.toInt()
-                        else -> 0xFFE1EBF1.toInt()
-                    }
-                )
-                cornerRadius = 24f
+            textSize = 11f
+            gravity = Gravity.CENTER
+            setPadding(3, 0, 3, 0)
+            setTextColor(if (!danger && !isDark) 0xFF20364D.toInt() else android.graphics.Color.WHITE)
+            background = GradientDrawable(
+                GradientDrawable.Orientation.TOP_BOTTOM,
+                when {
+                    danger -> intArrayOf(0xFFE65B68.toInt(), 0xFFD94355.toInt())
+                    isDark -> intArrayOf(0xDD344967.toInt(), 0xCC1C2B43.toInt())
+                    else -> intArrayOf(0xFFF8FCFF.toInt(), 0xFFDDEAF2.toInt())
+                }
+            ).apply {
+                cornerRadius = 22f
                 setStroke(1, if (danger) 0x66FFFFFF else if (isDark) 0x557DD3FC else 0x779BCBD1)
             }
             elevation = 0f
@@ -361,17 +402,33 @@ class WebRtcCallActivity : Activity() {
                 ))
             }
             override fun onIceCandidatesRemoved(candidates: Array<IceCandidate>) {}
-            override fun onAddStream(stream: MediaStream) {}
+            override fun onAddStream(stream: MediaStream) {
+                if (videoCall) runOnUiThread {
+                    stream.videoTracks.firstOrNull()?.let { track ->
+                        track.setEnabled(true)
+                        remoteRenderer?.let { track.addSink(it) }
+                        remoteVideoHint?.visibility = View.GONE
+                    }
+                }
+            }
             override fun onRemoveStream(stream: MediaStream) {}
             override fun onDataChannel(channel: DataChannel) {}
             override fun onRenegotiationNeeded() {}
             override fun onAddTrack(receiver: RtpReceiver, streams: Array<MediaStream>) {
                 val track = receiver.track()
-                if (track is VideoTrack && videoCall) runOnUiThread { remoteRenderer?.let { track.addSink(it) } }
+                if (track is VideoTrack && videoCall) runOnUiThread {
+                    track.setEnabled(true)
+                    remoteRenderer?.let { track.addSink(it) }
+                    remoteVideoHint?.visibility = View.GONE
+                }
             }
             override fun onTrack(transceiver: RtpTransceiver) {
                 val track = transceiver.receiver.track()
-                if (track is VideoTrack && videoCall) runOnUiThread { remoteRenderer?.let { track.addSink(it) } }
+                if (track is VideoTrack && videoCall) runOnUiThread {
+                    track.setEnabled(true)
+                    remoteRenderer?.let { track.addSink(it) }
+                    remoteVideoHint?.visibility = View.GONE
+                }
             }
         })
         if (peer == null) { endCall("failed"); return }

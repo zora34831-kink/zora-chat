@@ -85,6 +85,8 @@ import android.Manifest
 import android.content.pm.PackageManager
 import androidx.core.content.ContextCompat
 import java.util.Date
+import java.text.SimpleDateFormat
+import java.util.Locale
 
 private val Ink = Color(0xFF080D1D)
 private val Panel = Color(0xFF111A2D)
@@ -508,7 +510,7 @@ private fun ZoraChatApp(activity: ComponentActivity) {
                                 "status" to "accepted", "acceptedBy" to signedUser?.uid, "acceptedAt" to FieldValue.serverTimestamp()
                             )).addOnSuccessListener {
                                 activity.startActivity(Intent(activity, WebRtcCallActivity::class.java).apply {
-                                    putExtra("callId", id); putExtra("caller", false); putExtra("type", type); putExtra("remoteUid", incomingCallerUid); putExtra("isDark", isDark)
+                                    putExtra("callId", id); putExtra("caller", false); putExtra("type", type); putExtra("remoteUid", incomingCallerUid); putExtra("remoteName", incomingCallerName); putExtra("isDark", isDark)
                                 })
                             }.addOnFailureListener { notice = zoraErrorMessage(it, "Gagal menerima panggilan.") }
                             incomingCallId = null
@@ -1034,7 +1036,7 @@ private fun HomeScreen(
                     }
                 }
             }
-            "calls" -> CallHistoryScreen(me = me, isDark = isDark, accent = accent, muted = muted)
+            "calls" -> CallHistoryScreen(me = me, isDark = isDark, accent = accent, muted = muted, modifier = Modifier.weight(1f).fillMaxWidth())
             "status" -> {
                 Column(Modifier.weight(1f).fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(16.dp)) {
                     Row(Modifier.fillMaxWidth().padding(horizontal = 18.dp), verticalAlignment = Alignment.CenterVertically) {
@@ -1400,7 +1402,7 @@ private fun HomeScreen(
 
 
 @Composable
-private fun CallHistoryScreen(me: ZoraUser, isDark: Boolean, accent: Color, muted: Color) {
+private fun CallHistoryScreen(me: ZoraUser, isDark: Boolean, accent: Color, muted: Color, modifier: Modifier = Modifier) {
     var calls by remember { mutableStateOf<List<com.google.firebase.firestore.DocumentSnapshot>>(emptyList()) }
     var loading by remember { mutableStateOf(true) }
     var message by remember { mutableStateOf("") }
@@ -1412,7 +1414,7 @@ private fun CallHistoryScreen(me: ZoraUser, isDark: Boolean, accent: Color, mute
             }
         onDispose { reg.remove() }
     }
-    Column(Modifier.fillMaxSize().padding(horizontal = 18.dp, vertical = 12.dp)) {
+    Column(modifier.padding(horizontal = 18.dp, vertical = 12.dp)) {
         Text("RIWAYAT PANGGILAN", color = accent, fontWeight = FontWeight.Bold, letterSpacing = 1.5.sp)
         Spacer(Modifier.height(12.dp))
         when {
@@ -1545,12 +1547,23 @@ private fun ChatScreen(me: ZoraUser, chat: ChatPreview, isDark: Boolean, onBack:
             }
         }
     }
+    DisposableEffect(other?.uid) {
+        val uid = other?.uid
+        if (uid == null) { onDispose { } } else {
+            val userReg = db.collection("users").document(uid).addSnapshotListener { doc, _ ->
+                if (doc != null && doc.exists()) other = parseZoraUser(doc)
+            }
+            onDispose { userReg.remove() }
+        }
+    }
     DisposableEffect(chat.id) {
         val reg = db.collection("chats").document(chat.id).collection("typing")
             .whereEqualTo("isTyping", true)
             .addSnapshotListener { snap, _ ->
                 typingNames = snap?.documents.orEmpty().mapNotNull { doc ->
-                    if (doc.id != me.uid && currentMemberIds.contains(doc.id)) doc.id else null
+                    val updated = doc.getTimestamp("updatedAt")?.toDate()?.time ?: 0L
+                    val fresh = System.currentTimeMillis() - updated < 8_000L
+                    if (fresh && doc.getBoolean("isTyping") == true && doc.id != me.uid && currentMemberIds.contains(doc.id)) doc.id else null
                 }
             }
         onDispose { reg.remove() }
@@ -1613,7 +1626,7 @@ private fun ChatScreen(me: ZoraUser, chat: ChatPreview, isDark: Boolean, onBack:
                         typingNames.isNotEmpty() -> if (chat.isGroup) "Sedang mengetik..." else "Mengetik..."
                         chat.isGroup -> "${currentMemberIds.size} anggota"
                         other?.online == true -> "online"
-                        else -> "@${other?.username.orEmpty()}"
+                        else -> other?.lastSeen?.toDate()?.let { "Terakhir dilihat ${SimpleDateFormat("dd MMM, HH:mm", Locale("id", "ID")).format(it)}" } ?: "@${other?.username.orEmpty()}"
                     },
                     color = if (typingNames.isNotEmpty()) chatAccent else chatMuted,
                     fontSize = 11.sp,
@@ -1625,7 +1638,7 @@ private fun ChatScreen(me: ZoraUser, chat: ChatPreview, isDark: Boolean, onBack:
                 if (peer != null) db.collection("calls").add(mapOf("chatId" to chat.id, "callerId" to me.uid, "receiverId" to peer.uid, "participants" to listOf(me.uid, peer.uid), "type" to "audio", "status" to "ringing", "createdAt" to FieldValue.serverTimestamp()))
                     .addOnSuccessListener { call ->
                         callContext.startActivity(Intent(callContext, WebRtcCallActivity::class.java).apply {
-                            putExtra("callId", call.id); putExtra("caller", true); putExtra("type", "audio"); putExtra("remoteUid", peer.uid); putExtra("isDark", isDark)
+                            putExtra("callId", call.id); putExtra("caller", true); putExtra("type", "audio"); putExtra("remoteUid", peer.uid); putExtra("remoteName", peer.displayName.ifBlank { peer.username }); putExtra("isDark", isDark)
                         })
                         callNotice = "Memanggil ${peer.displayName.ifBlank { peer.username }}..."
                     }
@@ -1637,7 +1650,7 @@ private fun ChatScreen(me: ZoraUser, chat: ChatPreview, isDark: Boolean, onBack:
                 if (peer != null) db.collection("calls").add(mapOf("chatId" to chat.id, "callerId" to me.uid, "receiverId" to peer.uid, "participants" to listOf(me.uid, peer.uid), "type" to "video", "status" to "ringing", "createdAt" to FieldValue.serverTimestamp()))
                     .addOnSuccessListener { call ->
                         callContext.startActivity(Intent(callContext, WebRtcCallActivity::class.java).apply {
-                            putExtra("callId", call.id); putExtra("caller", true); putExtra("type", "video"); putExtra("remoteUid", peer.uid); putExtra("isDark", isDark)
+                            putExtra("callId", call.id); putExtra("caller", true); putExtra("type", "video"); putExtra("remoteUid", peer.uid); putExtra("remoteName", peer.displayName.ifBlank { peer.username }); putExtra("isDark", isDark)
                         })
                         callNotice = "Memulai video call dengan ${peer.displayName.ifBlank { peer.username }}..."
                     }
