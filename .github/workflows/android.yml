@@ -8,7 +8,7 @@ on:
   workflow_dispatch:
 
 permissions:
-  contents: read
+  contents: write
 
 jobs:
   build:
@@ -86,6 +86,29 @@ jobs:
             cat signing-report.txt
             echo ' ```'
           } >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Prepare release APKs
+        id: release
+        shell: bash
+        run: |
+          VERSION_NAME=$(grep -o 'versionName = "[^"]*"' app/build.gradle.kts | cut -d '"' -f 2)
+          VERSION_CODE=$(grep -o 'versionCode = [0-9]*' app/build.gradle.kts | awk '{print $3}')
+          mkdir -p release
+          cp app/build/outputs/apk/release/app-release.apk release/ZORA-CHAT.apk
+          cp admin/build/outputs/apk/release/admin-release.apk release/ZORA-ADMIN.apk
+          echo "tag=v${VERSION_NAME}-${VERSION_CODE}" >> "$GITHUB_OUTPUT"
+          echo "name=ZORA CHAT ${VERSION_NAME}" >> "$GITHUB_OUTPUT"
+
+      - name: Publish GitHub Release
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: ${{ steps.release.outputs.tag }}
+          name: ${{ steps.release.outputs.name }}
+          make_latest: true
+          generate_release_notes: true
+          files: |
+            release/ZORA-CHAT.apk
+            release/ZORA-ADMIN.apk
 
       - name: Upload ZORA CHAT APK
         uses: actions/upload-artifact@v4

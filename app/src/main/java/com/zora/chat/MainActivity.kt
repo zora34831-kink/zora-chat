@@ -1,6 +1,8 @@
 package com.zora.chat
 
 import android.app.Activity
+import android.media.MediaRecorder
+import java.io.File
 import android.content.Intent
 import android.net.Uri
 import android.os.Build
@@ -58,6 +60,8 @@ import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.StrokeJoin
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.layout.ContentScale
+import coil.compose.AsyncImage
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.font.FontStyle
 import androidx.compose.ui.text.input.KeyboardCapitalization
@@ -148,7 +152,11 @@ data class ChatMessage(
     val readBy: List<String>,
     val deletedFor: List<String> = emptyList(),
     val deliveredTo: List<String> = emptyList(),
-    val deletedForAll: Boolean = false
+    val deletedForAll: Boolean = false,
+    val mediaUrl: String = "",
+    val mediaType: String = "",
+    val viewOnce: Boolean = false,
+    val viewedBy: List<String> = emptyList()
 )
 
 private fun parseZoraUser(doc: DocumentSnapshot): ZoraUser {
@@ -229,6 +237,7 @@ private fun ZoraChatApp(activity: ComponentActivity) {
     var updateConfig by remember { mutableStateOf<AppUpdateConfig?>(null) }
     var updateConfigChecked by remember { mutableStateOf(false) }
     var updatePopupDismissed by remember { mutableStateOf(false) }
+    var updateSuccessShown by remember { mutableStateOf(false) }
     var incomingCallId by remember { mutableStateOf<String?>(null) }
     var incomingCallType by remember { mutableStateOf("audio") }
     var incomingCallerName by remember { mutableStateOf("") }
@@ -240,6 +249,7 @@ private fun ZoraChatApp(activity: ComponentActivity) {
         } catch (_: Exception) { 1L }
     }
     val webClientIdRes = remember { activity.resources.getIdentifier("default_web_client_id", "string", activity.packageName) }
+    val currentVersionName = remember { try { activity.packageManager.getPackageInfo(activity.packageName, 0).versionName ?: "Tidak diketahui" } catch (_: Exception) { "Tidak diketahui" } }
     val notificationPermissionLauncher = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { }
 
     val signInLauncher = rememberLauncherForActivityResult(ActivityResultContracts.StartActivityForResult()) { result ->
@@ -319,6 +329,7 @@ private fun ZoraChatApp(activity: ComponentActivity) {
             updateConfig = null
             updateConfigChecked = true
             updatePopupDismissed = false
+            updateSuccessShown = false
             onDispose { }
         } else {
             updateConfigChecked = false
@@ -339,6 +350,7 @@ private fun ZoraChatApp(activity: ComponentActivity) {
                         )
                     } else null
                     updatePopupDismissed = false
+                    updateSuccessShown = false
                 }
                 updateConfigChecked = true
             }
@@ -524,6 +536,16 @@ private fun ZoraChatApp(activity: ComponentActivity) {
                     }
                 )
             }
+            if (signedUser != null && updateConfigChecked && updateConfig != null && !outdated && !updateSuccessShown) {
+                Dialog(onDismissRequest = { updateSuccessShown = true }, properties = DialogProperties(usePlatformDefaultWidth = false)) {
+                    Column(Modifier.fillMaxWidth().widthIn(max = 340.dp).padding(horizontal = 22.dp).zoraGlassSurface(isDark).padding(20.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                        Text("ZORA CHAT SUDAH VERSI TERBARU !", color = textMain, fontSize = 18.sp, fontWeight = FontWeight.Bold)
+                        Text("VERSI $currentVersionName", color = textMain, fontSize = 14.sp, fontWeight = FontWeight.SemiBold)
+                        Text("Terimakasih telah menggunakan ZORA CHAT.", color = textMuted, fontSize = 13.sp)
+                        Button(onClick = { updateSuccessShown = true }, modifier = Modifier.fillMaxWidth()) { Text("LANJUTKAN") }
+                    }
+                }
+            }
             if (signedUser != null && outdated && updateConfig?.popupEnabled == true && !updatePopupDismissed) {
                 Dialog(
                     onDismissRequest = { updatePopupDismissed = true },
@@ -539,13 +561,14 @@ private fun ZoraChatApp(activity: ComponentActivity) {
                             Text("ⓘ", color = MaterialTheme.colorScheme.primary, fontSize = 18.sp, fontWeight = FontWeight.Bold)
                             Text("INFORMASI ZORA CHAT", color = MaterialTheme.colorScheme.primary, fontSize = 10.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.2.sp)
                         }
-                        Text(updateConfig?.keterangan?.ifBlank { "Update ZORA CHAT" } ?: "Update ZORA CHAT", color = textMain, fontSize = 18.sp, fontWeight = FontWeight.Bold)
-                        Text("Versi terbaru: ${updateConfig?.minimumVersionName.orEmpty()}", color = textMain, fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
+                        Text("ZORA CHAT MASIH VERSI LAMA !", color = textMain, fontSize = 18.sp, fontWeight = FontWeight.Bold)
+                        Text("SEGERA UPDATE VERSI (SEKARANG)", color = textMain, fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
+                        Text("Untuk kembali menggunakan apk dengan normal.", color = textMuted, fontSize = 12.sp)
                         Text(updateConfig?.updateInfo.orEmpty(), color = textMuted, fontSize = 12.sp, lineHeight = 17.sp)
                         if (updateConfig?.chatLockEnabled == true) {
                             Text("Chat terkunci sampai aplikasi diperbarui.", color = MaterialTheme.colorScheme.error, fontSize = 11.sp)
                         }
-                        Button(onClick = { openUpdateLink(activity, updateConfig?.updateLink.orEmpty()) }, modifier = Modifier.fillMaxWidth().height(44.dp), shape = RoundedCornerShape(15.dp)) {
+                        Button(onClick = { openUpdateLink(activity, updateConfig?.updateLink?.takeIf { it.startsWith("http") } ?: "https://github.com/zora34831-kink/zora-chat/releases/latest") }, modifier = Modifier.fillMaxWidth().height(44.dp), shape = RoundedCornerShape(15.dp)) {
                             Text("UPDATE SEKARANG", fontSize = 12.sp)
                         }
                         TextButton(onClick = { updatePopupDismissed = true }, modifier = Modifier.align(Alignment.CenterHorizontally)) {
@@ -992,9 +1015,10 @@ private fun HomeScreen(
                                 }
                             }
                             HorizontalDivider()
-                            listOf("Privasi & keamanan", "Notifikasi", "Penyimpanan", "Info APK ZORA CHAT", "Info Developer", "Bantuan & masukan").forEach { label ->
+                            listOf("Periksa Update", "Privasi & keamanan", "Notifikasi", "Penyimpanan", "Info APK ZORA CHAT", "Info Developer", "Bantuan & masukan").forEach { label ->
                                 Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp)).clickable {
                                     when (label) {
+                                        "Periksa Update" -> { try { context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse("https://github.com/zora34831-kink/zora-chat/releases/latest"))) } catch (_: Exception) { profileMessage = "Tidak bisa membuka halaman update." } }
                                         "Privasi & keamanan" -> showPrivacySettings = true
                                         "Notifikasi" -> showNotificationSettings = true
                                         "Penyimpanan" -> {
@@ -1592,7 +1616,10 @@ private fun ChatScreen(me: ZoraUser, chat: ChatPreview, isDark: Boolean, onBack:
                             d.getTimestamp("createdAt"), (d.get("readBy") as? List<*>)?.filterIsInstance<String>().orEmpty(),
                             (d.get("deletedFor") as? List<*>)?.filterIsInstance<String>().orEmpty(),
                             (d.get("deliveredTo") as? List<*>)?.filterIsInstance<String>().orEmpty(),
-                            d.getBoolean("deletedForAll") == true)
+                            d.getBoolean("deletedForAll") == true,
+                            d.getString("mediaUrl").orEmpty(), d.getString("mediaType").orEmpty(),
+                            d.getBoolean("viewOnce") == true,
+                            (d.get("viewedBy") as? List<*>)?.filterIsInstance<String>().orEmpty())
                     }.filterNot { me.uid in it.deletedFor }
                     if (messages.isNotEmpty()) db.collection("chats").document(chat.id).collection("messages")
                         .whereNotEqualTo("senderId", me.uid).get().addOnSuccessListener { unseen ->
