@@ -454,11 +454,17 @@ private fun ZoraChatApp(activity: ComponentActivity) {
         }
     }
 
-    LaunchedEffect(signedUser?.uid) {
+    DisposableEffect(signedUser?.uid) {
         startupTimedOut = false
-        if (signedUser != null) {
-            kotlinx.coroutines.delay(12000)
-            if (!profileChecked || !updateConfigChecked) startupTimedOut = true
+        val timeoutHandler = Handler(Looper.getMainLooper())
+        val timeoutTask = Runnable {
+            if (signedUser != null && (!profileChecked || !updateConfigChecked)) {
+                startupTimedOut = true
+            }
+        }
+        if (signedUser != null) timeoutHandler.postDelayed(timeoutTask, 12000L)
+        onDispose {
+            timeoutHandler.removeCallbacks(timeoutTask)
         }
     }
 
