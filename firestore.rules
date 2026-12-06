@@ -109,8 +109,19 @@ service cloud.firestore {
             request.resource.data.memberIds == resource.data.memberIds
             && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['unreadCounts'])
             && request.resource.data.unreadCounts is map
-            && request.resource.data.unreadCounts.diff(resource.data.get('unreadCounts', {})).affectedKeys().hasOnly([request.auth.uid])
-            && request.resource.data.unreadCounts.get(request.auth.uid, 0) == 0
+            && (
+              (
+                // A user may clear only their own unread badge.
+                request.resource.data.unreadCounts.diff(resource.data.get('unreadCounts', {})).affectedKeys().hasOnly([request.auth.uid])
+                && request.resource.data.unreadCounts.get(request.auth.uid, 0) == 0
+              )
+              || (
+                // A sender may increment unread counters for other members in this chat.
+                request.resource.data.unreadCounts.diff(resource.data.get('unreadCounts', {})).affectedKeys().hasOnly(resource.data.memberIds)
+                && !request.resource.data.unreadCounts.diff(resource.data.get('unreadCounts', {})).affectedKeys().hasAny([request.auth.uid])
+                && request.resource.data.unreadCounts.keys().hasOnly(resource.data.memberIds)
+              )
+            )
           )
           || (
             resource.data.get('isGroup', false) == true
