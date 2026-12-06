@@ -253,6 +253,24 @@ class MainActivity : ComponentActivity() {
         super.onCreate(savedInstanceState)
         ProcessLifecycleOwner.get().lifecycle.addObserver(presenceObserver)
         setContent { ZoraChatApp(this) }
+        val crashPrefs = getSharedPreferences("zora_crash_report", MODE_PRIVATE)
+        val previousCrash = crashPrefs.getString("last_crash", null)
+        if (!previousCrash.isNullOrBlank()) {
+            window.decorView.post {
+                if (!isFinishing && !isDestroyed) {
+                    android.app.AlertDialog.Builder(this)
+                        .setTitle("Laporan berhenti ZORA CHAT")
+                        .setMessage(previousCrash.take(5000))
+                        .setPositiveButton("SALIN LAPORAN") { _, _ ->
+                            val clipboard = getSystemService(CLIPBOARD_SERVICE) as android.content.ClipboardManager
+                            clipboard.setPrimaryClip(android.content.ClipData.newPlainText("ZORA CHAT crash", previousCrash))
+                        }
+                        .setNegativeButton("TUTUP", null)
+                        .show()
+                    crashPrefs.edit().remove("last_crash").apply()
+                }
+            }
+        }
     }
 
     override fun onDestroy() {
