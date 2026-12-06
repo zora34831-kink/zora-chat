@@ -208,28 +208,30 @@ data class ChatMessage(
 )
 
 private fun parseZoraUser(doc: DocumentSnapshot): ZoraUser {
+    // Read raw Firestore values defensively: typed getters can throw when an
+    // old or malformed document stores a field with a different type.
     val privacy = doc.get("privacySettings") as? Map<*, *>
     val showOnline = privacy?.get("showOnline") as? Boolean ?: true
     val showLastSeen = privacy?.get("showLastSeen") as? Boolean ?: true
+    val accountStatus = doc.get("accountStatus") as? String ?: "active"
+    val suspendedUntil = doc.get("suspendedUntil") as? Timestamp
+    val suspensionExpired = suspendedUntil?.toDate()?.time?.let { it <= System.currentTimeMillis() } == true
     return ZoraUser(
         uid = doc.id,
-        username = doc.getString("username").orEmpty(),
-        displayName = doc.getString("displayName").orEmpty(),
-        bio = doc.getString("bio").orEmpty(),
-        photoUrl = doc.getString("photoUrl").orEmpty(),
-        verified = doc.getBoolean("verified") == true,
-        online = doc.getBoolean("online") == true && showOnline,
-        lastSeen = if (showLastSeen) doc.getTimestamp("lastSeen") else null,
-        accountStatus = if (
-            doc.getString("accountStatus") == "suspended"
-            && doc.getTimestamp("suspendedUntil")?.toDate()?.time?.let { it <= System.currentTimeMillis() } == true
-        ) "active" else (doc.getString("accountStatus") ?: "active"),
-        suspensionReason = doc.getString("suspensionReason").orEmpty(),
-        suspendedUntil = doc.getTimestamp("suspendedUntil"),
-        restoredNotice = doc.getBoolean("restoredNotice") == true,
+        username = doc.get("username") as? String ?: "",
+        displayName = doc.get("displayName") as? String ?: "",
+        bio = doc.get("bio") as? String ?: "",
+        photoUrl = doc.get("photoUrl") as? String ?: "",
+        verified = doc.get("verified") as? Boolean ?: false,
+        online = (doc.get("online") as? Boolean ?: false) && showOnline,
+        lastSeen = if (showLastSeen) doc.get("lastSeen") as? Timestamp else null,
+        accountStatus = if (accountStatus == "suspended" && suspensionExpired) "active" else accountStatus,
+        suspensionReason = doc.get("suspensionReason") as? String ?: "",
+        suspendedUntil = suspendedUntil,
+        restoredNotice = doc.get("restoredNotice") as? Boolean ?: false,
         showOnline = showOnline,
         showLastSeen = showLastSeen,
-        notificationEnabled = doc.getBoolean("notificationEnabled") != false
+        notificationEnabled = doc.get("notificationEnabled") as? Boolean ?: true
     )
 }
 
@@ -252,25 +254,23 @@ class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         ProcessLifecycleOwner.get().lifecycle.addObserver(presenceObserver)
-        setContent { ZoraChatApp(this) }
         val crashPrefs = getSharedPreferences("zora_crash_report", MODE_PRIVATE)
         val previousCrash = crashPrefs.getString("last_crash", null)
         if (!previousCrash.isNullOrBlank()) {
-            window.decorView.post {
-                if (!isFinishing && !isDestroyed) {
-                    android.app.AlertDialog.Builder(this)
-                        .setTitle("Laporan berhenti ZORA CHAT")
-                        .setMessage(previousCrash.take(5000))
-                        .setPositiveButton("SALIN LAPORAN") { _, _ ->
-                            val clipboard = getSystemService(CLIPBOARD_SERVICE) as android.content.ClipboardManager
-                            clipboard.setPrimaryClip(android.content.ClipData.newPlainText("ZORA CHAT crash", previousCrash))
-                        }
-                        .setNegativeButton("TUTUP", null)
-                        .show()
-                    crashPrefs.edit().remove("last_crash").apply()
+            // Show diagnostics before Compose starts, so a startup composition crash
+            // cannot prevent the report dialog from appearing.
+            android.app.AlertDialog.Builder(this)
+                .setTitle("Laporan berhenti ZORA CHAT")
+                .setMessage(previousCrash.take(5000))
+                .setPositiveButton("SALIN LAPORAN") { _, _ ->
+                    val clipboard = getSystemService(CLIPBOARD_SERVICE) as android.content.ClipboardManager
+                    clipboard.setPrimaryClip(android.content.ClipData.newPlainText("ZORA CHAT crash", previousCrash))
                 }
-            }
+                .setNegativeButton("TUTUP", null)
+                .show()
+            crashPrefs.edit().remove("last_crash").apply()
         }
+        setContent { ZoraChatApp(this) }
     }
 
     override fun onDestroy() {
@@ -376,12 +376,15 @@ private fun ZoraChatApp(activity: ComponentActivity) {
                         val privacy = snap.get("privacySettings") as? Map<*, *>
                         val showOnline = privacy?.get("showOnline") as? Boolean ?: true
                         val foreground = ProcessLifecycleOwner.get().lifecycle.currentState.isAtLeast(Lifecycle.State.STARTED)
-                        if (foreground && showOnline && snap.getBoolean("online") != true) {
+                        if (foreground && showOnline && (snap.get("online") as? Boolean) != true) {
                             db.collection("users").document(uid).update("online", true)
                         }
                     }
                     profile = if (snap != null && snap.exists()) {
-                        parseZoraUser(snap)
+                        try { parseZoraUser(snap) } catch (e: Exception) {
+                            notice = "Data profil tidak valid: ${e.message ?: "periksa data akun"}"
+                            null
+                        }
                     } else null
                     profileChecked = true
                 }
@@ -407,13 +410,13 @@ private fun ZoraChatApp(activity: ComponentActivity) {
                 } else {
                     updateConfig = if (snap != null && snap.exists()) {
                         AppUpdateConfig(
-                            keterangan = snap.getString("keterangan").orEmpty(),
-                            updateInfo = snap.getString("updateInfo").orEmpty(),
-                            updateLink = snap.getString("updateLink").orEmpty(),
-                            minimumVersionName = snap.getString("minimumVersionName").orEmpty(),
-                            minimumVersionCode = snap.getLong("minimumVersionCode") ?: 1L,
-                            popupEnabled = snap.getBoolean("popupEnabled") ?: true,
-                            chatLockEnabled = snap.getBoolean("chatLockEnabled") ?: true
+                            keterangan = snap.get("keterangan") as? String ?: "",
+                            updateInfo = snap.get("updateInfo") as? String ?: "",
+                            updateLink = snap.get("updateLink") as? String ?: "",
+                            minimumVersionName = snap.get("minimumVersionName") as? String ?: "",
+                            minimumVersionCode = (snap.get("minimumVersionCode") as? Number)?.toLong() ?: 1L,
+                            popupEnabled = snap.get("popupEnabled") as? Boolean ?: true,
+                            chatLockEnabled = snap.get("chatLockEnabled") as? Boolean ?: true
                         )
                     } else null
                     updatePopupDismissed = false
@@ -434,13 +437,15 @@ private fun ZoraChatApp(activity: ComponentActivity) {
             val reg = db.collection("calls").whereEqualTo("receiverId", uid).limit(10)
                 .addSnapshotListener { snap, error ->
                     if (error == null) {
-                        val invite = snap?.documents?.firstOrNull { it.getString("status") == "ringing" }
+                        val invite = snap?.documents?.firstOrNull { it.get("status") == "ringing" }
                         if (invite != null && incomingCallId != invite.id) {
                             incomingCallId = invite.id
-                            incomingCallType = invite.getString("type") ?: "audio"
-                            incomingCallerUid = invite.getString("callerId").orEmpty()
-                            db.collection("users").document(incomingCallerUid).get().addOnSuccessListener { caller ->
-                                incomingCallerName = caller.getString("displayName").orEmpty().ifBlank { caller.getString("username").orEmpty() }
+                            incomingCallType = invite.get("type") as? String ?: "audio"
+                            incomingCallerUid = invite.get("callerId") as? String ?: ""
+                            if (incomingCallerUid.isNotBlank()) {
+                                db.collection("users").document(incomingCallerUid).get().addOnSuccessListener { caller ->
+                                    incomingCallerName = (caller.get("displayName") as? String).orEmpty().ifBlank { (caller.get("username") as? String).orEmpty() }
+                                }
                             }
                         } else if (invite == null) incomingCallId = null
                     }
