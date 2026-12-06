@@ -253,7 +253,8 @@ class MainActivity : ComponentActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        ProcessLifecycleOwner.get().lifecycle.addObserver(presenceObserver)
+        // Presence writes are deliberately disabled during startup while isolating
+        // the native crash reported on the device. They must not run before UI startup.
         val crashPrefs = getSharedPreferences("zora_crash_report", MODE_PRIVATE)
         val previousCrash = crashPrefs.getString("last_crash", null)
         if (!previousCrash.isNullOrBlank()) {
@@ -274,7 +275,7 @@ class MainActivity : ComponentActivity() {
     }
 
     override fun onDestroy() {
-        ProcessLifecycleOwner.get().lifecycle.removeObserver(presenceObserver)
+        // Startup presence observer is disabled during crash isolation.
         super.onDestroy()
     }    private fun updatePresence(online: Boolean) {
         val uid = FirebaseAuth.getInstance().currentUser?.uid ?: return
