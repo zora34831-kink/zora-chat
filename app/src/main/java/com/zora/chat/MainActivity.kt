@@ -1574,6 +1574,9 @@ private fun ChatScreen(me: ZoraUser, chat: ChatPreview, isDark: Boolean, onBack:
     val stickerPicker = rememberLauncherForActivityResult(ActivityResultContracts.GetContent()) { uri ->
         if (uri != null) sendUploadedMedia(uri, "sticker")
     }
+    val photoPicker = rememberLauncherForActivityResult(ActivityResultContracts.GetContent()) { uri ->
+        if (uri != null) sendUploadedMedia(uri, "image", oneViewNext)
+    }
     fun beginVoiceRecording() {
         try {
             val file = File(callContext.cacheDir, "zora_vn_${System.currentTimeMillis()}.m4a")
@@ -1818,6 +1821,7 @@ private fun ChatScreen(me: ZoraUser, chat: ChatPreview, isDark: Boolean, onBack:
         Column(Modifier.fillMaxWidth()) {
             Row(Modifier.fillMaxWidth().padding(horizontal = 10.dp, vertical = 2.dp), verticalAlignment = Alignment.CenterVertically) {
                 TextButton(onClick = { stickerPicker.launch("image/*") }, enabled = !mediaBusy) { Text("Stiker") }
+                TextButton(onClick = { photoPicker.launch("image/*") }, enabled = !mediaBusy) { Text("Foto") }
                 TextButton(onClick = {
                     if (isRecording) {
                         try {
