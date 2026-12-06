@@ -284,6 +284,7 @@ private fun ZoraChatApp(activity: ComponentActivity) {
     var tab by remember { mutableStateOf("chat") }
     var updateConfig by remember { mutableStateOf<AppUpdateConfig?>(null) }
     var updateConfigChecked by remember { mutableStateOf(false) }
+    var startupTimedOut by remember { mutableStateOf(false) }
     var updatePopupDismissed by remember { mutableStateOf(false) }
     var updateSuccessShown by remember { mutableStateOf(false) }
     var incomingCallId by remember { mutableStateOf<String?>(null) }
@@ -430,6 +431,14 @@ private fun ZoraChatApp(activity: ComponentActivity) {
         }
     }
 
+    LaunchedEffect(signedUser?.uid) {
+        startupTimedOut = false
+        if (signedUser != null) {
+            kotlinx.coroutines.delay(12000)
+            if (!profileChecked || !updateConfigChecked) startupTimedOut = true
+        }
+    }
+
     var themeMode by remember { mutableStateOf(activity.getSharedPreferences("zora_preferences", 0).getString("theme", "system") ?: "system") }
     val systemDark = androidx.compose.foundation.isSystemInDarkTheme()
     val isDark = when (themeMode) { "dark" -> true; "light" -> false; else -> systemDark }
@@ -449,6 +458,17 @@ private fun ZoraChatApp(activity: ComponentActivity) {
             Box(Modifier.fillMaxSize()) {
             val outdated = updateConfig != null && currentVersionCode < updateConfig!!.minimumVersionCode
             when {
+                signedUser != null && startupTimedOut -> Column(
+                    modifier = Modifier.fillMaxSize().padding(28.dp),
+                    verticalArrangement = Arrangement.Center,
+                    horizontalAlignment = Alignment.CenterHorizontally
+                ) {
+                    Text("ZORA CHAT BELUM SIAP", style = MaterialTheme.typography.titleLarge, color = textMain)
+                    Spacer(Modifier.height(10.dp))
+                    Text("Koneksi ke layanan ZORA belum memberikan respons. Periksa koneksi internet, lalu coba lagi.", color = textMuted)
+                    Spacer(Modifier.height(18.dp))
+                    Button(onClick = { activity.recreate() }) { Text("COBA LAGI") }
+                }
                 signedUser == null -> SignInScreen(
                     isDark = isDark,
                     message = notice,
