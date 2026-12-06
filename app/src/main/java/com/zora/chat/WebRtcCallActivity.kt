@@ -255,7 +255,7 @@ class WebRtcCallActivity : Activity() {
         if (videoCall) addControl("Kamera") {
             cameraEnabled = !cameraEnabled
             localVideo?.setEnabled(cameraEnabled)
-            (it as Button).text = if (cameraEnabled) "Kamera" else "Kamera off"
+            (it as TextView).text = if (cameraEnabled) "Kamera" else "Kamera off"
             it.alpha = if (cameraEnabled) 1f else .72f
         }
         if (videoCall) addControl("Balik") {
@@ -271,7 +271,7 @@ class WebRtcCallActivity : Activity() {
         addControl("Speaker") {
             speakerEnabled = !speakerEnabled
             (getSystemService(AUDIO_SERVICE) as AudioManager).isSpeakerphoneOn = speakerEnabled
-            (it as Button).text = if (speakerEnabled) "Speaker" else "Earpiece"
+            (it as TextView).text = if (speakerEnabled) "Speaker" else "Earpiece"
             it.alpha = if (speakerEnabled) 1f else .72f
         }
         addControl("Akhiri", danger = true) { endCall("ended") }
