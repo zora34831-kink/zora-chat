@@ -86,100 +86,181 @@ class WebRtcCallActivity : Activity() {
     }
 
     private fun buildUi() {
+        val bg = if (isDark) android.graphics.Color.rgb(7, 13, 27) else android.graphics.Color.rgb(239, 245, 249)
+        val primary = if (isDark) android.graphics.Color.WHITE else android.graphics.Color.rgb(20, 40, 59)
+        val muted = if (isDark) 0xFFB8C7D9.toInt() else 0xFF617789.toInt()
+        val glass = if (isDark) 0xD91B2940.toInt() else 0xEFFFFFFF.toInt()
+        val edge = if (isDark) 0x557DD3FC.toInt() else 0x779BCBD1.toInt()
+
         val root = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
             gravity = Gravity.CENTER
             setPadding(18, 18, 18, 24)
-            setBackgroundColor(if (isDark) android.graphics.Color.rgb(7, 21, 28) else android.graphics.Color.rgb(243, 247, 250))
-        }
-        status = TextView(this).apply {
-            text = if (videoCall) "Menghubungkan video..." else "Menghubungkan panggilan..."
-            textSize = 18f
-            setTextColor(if (isDark) android.graphics.Color.WHITE else android.graphics.Color.rgb(20, 40, 59))
-            gravity = Gravity.CENTER
             background = GradientDrawable(
-                GradientDrawable.Orientation.LEFT_RIGHT,
-                if (isDark) intArrayOf(0xDD23414B.toInt(), 0xCC142938.toInt())
-                else intArrayOf(0xF7FFFFFF.toInt(), 0xDDEAF5F7.toInt())
-            ).apply {
-                cornerRadius = 42f
-                setStroke(1, if (isDark) 0x6657D7C3.toInt() else 0x889BCBD1.toInt())
+                GradientDrawable.Orientation.TOP_BOTTOM,
+                if (isDark) intArrayOf(0xFF101C32.toInt(), 0xFF070D1B.toInt())
+                else intArrayOf(0xFFEAF3F7.toInt(), 0xFFF7FAFC.toInt())
+            )
+        }
+
+        status = TextView(this).apply {
+            text = if (videoCall) "MENGHUBUNGKAN VIDEO" else "MENGHUBUNGKAN PANGGILAN"
+            textSize = 11f
+            letterSpacing = .08f
+            setTextColor(primary)
+            gravity = Gravity.CENTER
+            background = GradientDrawable().apply {
+                setColor(glass)
+                cornerRadius = 40f
+                setStroke(1, edge)
             }
-            setPadding(18, 8, 18, 8)
+            setPadding(22, 0, 22, 0)
         }
-        root.addView(status, LinearLayout.LayoutParams(-1, 56))
+        root.addView(status, LinearLayout.LayoutParams(-1, 46).apply { bottomMargin = 14 })
+
         if (videoCall) {
-            remoteRenderer = SurfaceViewRenderer(this).apply { setZOrderMediaOverlay(false) }
-            root.addView(remoteRenderer, LinearLayout.LayoutParams(-1, 0, 1f))
-            localRenderer = SurfaceViewRenderer(this).apply { setZOrderMediaOverlay(true) }
-            root.addView(localRenderer, LinearLayout.LayoutParams(150, 210))
+            val videoStage = android.widget.FrameLayout(this).apply {
+                background = GradientDrawable().apply {
+                    setColor(if (isDark) 0xFF050A13.toInt() else 0xFFDCE7ED.toInt())
+                    cornerRadius = 28f
+                    setStroke(1, edge)
+                }
+                clipToOutline = true
+            }
+            remoteRenderer = SurfaceViewRenderer(this).apply {
+                setZOrderMediaOverlay(false)
+                setScalingType(RendererCommon.ScalingType.SCALE_ASPECT_BALANCED)
+            }
+            videoStage.addView(remoteRenderer, android.widget.FrameLayout.LayoutParams(-1, -1))
+            localRenderer = SurfaceViewRenderer(this).apply {
+                setZOrderMediaOverlay(true)
+                setScalingType(RendererCommon.ScalingType.SCALE_ASPECT_FIT)
+            }
+            val pip = android.widget.FrameLayout.LayoutParams(
+                (112 * resources.displayMetrics.density).toInt(),
+                (158 * resources.displayMetrics.density).toInt(),
+                Gravity.TOP or Gravity.END
+            ).apply {
+                topMargin = (14 * resources.displayMetrics.density).toInt()
+                marginEnd = (14 * resources.displayMetrics.density).toInt()
+            }
+            localRenderer?.background = GradientDrawable().apply {
+                setColor(0xFF1A2638.toInt())
+                cornerRadius = 20f
+                setStroke(2, 0xAAFFFFFF.toInt())
+            }
+            videoStage.addView(localRenderer, pip)
+            root.addView(videoStage, LinearLayout.LayoutParams(-1, 0, 1f))
+        } else {
+            val identity = LinearLayout(this).apply {
+                orientation = LinearLayout.VERTICAL
+                gravity = Gravity.CENTER
+            }
+            val avatar = TextView(this).apply {
+                text = "Z"
+                textSize = 46f
+                setTextColor(primary)
+                gravity = Gravity.CENTER
+                background = GradientDrawable(
+                    GradientDrawable.Orientation.TL_BR,
+                    if (isDark) intArrayOf(0xFF344A70.toInt(), 0xFF182840.toInt())
+                    else intArrayOf(0xFFBBD5E4.toInt(), 0xFFE0EDF3.toInt())
+                ).apply {
+                    shape = GradientDrawable.OVAL
+                    setStroke(2, edge)
+                }
+            }
+            val avatarSize = (132 * resources.displayMetrics.density).toInt()
+            identity.addView(avatar, LinearLayout.LayoutParams(avatarSize, avatarSize))
+            identity.addView(TextView(this).apply {
+                text = "Panggilan suara"
+                textSize = 23f
+                setTypeface(typeface, android.graphics.Typeface.BOLD)
+                setTextColor(primary)
+                gravity = Gravity.CENTER
+            }, LinearLayout.LayoutParams(-1, -2).apply { topMargin = 26 })
+            identity.addView(TextView(this).apply {
+                text = "ZORA CHAT"
+                textSize = 12f
+                letterSpacing = .16f
+                setTextColor(muted)
+                gravity = Gravity.CENTER
+            }, LinearLayout.LayoutParams(-1, -2).apply { topMargin = 8 })
+            root.addView(identity, LinearLayout.LayoutParams(-1, 0, 1f))
         }
+
         controls = LinearLayout(this).apply {
             gravity = Gravity.CENTER
             orientation = LinearLayout.HORIZONTAL
-            background = GradientDrawable(
-                GradientDrawable.Orientation.LEFT_RIGHT,
-                if (isDark) intArrayOf(0xDD23414B.toInt(), 0xCC142938.toInt())
-                else intArrayOf(0xF7FFFFFF.toInt(), 0xDDEAF5F7.toInt())
-            ).apply {
-                cornerRadius = 52f
-                setStroke(1, if (isDark) 0x6657D7C3 else 0x889BCBD1.toInt())
+            background = GradientDrawable().apply {
+                setColor(glass)
+                cornerRadius = 34f
+                setStroke(1, edge)
             }
-            setPadding(6, 5, 6, 5)
+            setPadding(7, 7, 7, 7)
         }
-        val controlParams = LinearLayout.LayoutParams(-1, 82).apply {
-            topMargin = 18
-        }
-        root.addView(controls, controlParams)
+        root.addView(controls, LinearLayout.LayoutParams(-1, 78).apply { topMargin = 16 })
         setContentView(root)
+
         addControl("Mute") {
             muted = !muted
             localAudio?.setEnabled(!muted)
             (it as Button).text = if (muted) "Unmute" else "Mute"
+            it.alpha = if (muted) .72f else 1f
         }
         if (videoCall) addControl("Kamera") {
             cameraEnabled = !cameraEnabled
             localVideo?.setEnabled(cameraEnabled)
-            (it as Button).text = if (cameraEnabled) "Kamera" else "Kamera mati"
+            (it as Button).text = if (cameraEnabled) "Kamera" else "Kamera off"
+            it.alpha = if (cameraEnabled) 1f else .72f
         }
-        if (videoCall) addControl("Balik kamera") {
+        if (videoCall) addControl("Balik") {
             cameraCapturer?.switchCamera(object : CameraVideoCapturer.CameraSwitchHandler {
                 override fun onCameraSwitchDone(isFrontCamera: Boolean) {
-                    runOnUiThread { status.text = if (isFrontCamera) "Kamera depan" else "Kamera belakang" }
+                    runOnUiThread { status.text = if (isFrontCamera) "KAMERA DEPAN" else "KAMERA BELAKANG" }
                 }
                 override fun onCameraSwitchError(errorDescription: String) {
-                    runOnUiThread { status.text = "Gagal mengganti kamera: $errorDescription" }
+                    runOnUiThread { status.text = "GAGAL GANTI KAMERA" }
                 }
             })
         }
         addControl("Speaker") {
             speakerEnabled = !speakerEnabled
             (getSystemService(AUDIO_SERVICE) as AudioManager).isSpeakerphoneOn = speakerEnabled
-            (it as Button).text = if (speakerEnabled) "Speaker aktif" else "Speaker mati"
+            (it as Button).text = if (speakerEnabled) "Speaker" else "Earpiece"
+            it.alpha = if (speakerEnabled) 1f else .72f
         }
-        addControl("Akhiri") { endCall("ended") }
+        addControl("Akhiri", danger = true) { endCall("ended") }
     }
 
-    private fun addControl(label: String, action: (View) -> Unit) {
+    private fun addControl(label: String, danger: Boolean = false, action: (View) -> Unit) {
         val button = Button(this).apply {
             text = label
             isAllCaps = false
             textSize = 10f
-            setTextColor(if (isDark) android.graphics.Color.WHITE else android.graphics.Color.rgb(20, 40, 59))
+            minWidth = 0
+            minimumWidth = 0
+            setPadding(2, 0, 2, 0)
+            setTextColor(android.graphics.Color.WHITE)
             backgroundTintList = null
             background = GradientDrawable().apply {
-                setColor(if (isDark) 0xCC315866.toInt() else 0xE4D8EDF1.toInt())
-                cornerRadius = 30f
-                setStroke(1, if (isDark) 0x6657D7C3 else 0x889BCBD1.toInt())
+                setColor(
+                    when {
+                        danger -> 0xFFE05261.toInt()
+                        isDark -> 0xCC344967.toInt()
+                        else -> 0xFFE1EBF1.toInt()
+                    }
+                )
+                cornerRadius = 24f
+                setStroke(1, if (danger) 0x66FFFFFF else if (isDark) 0x557DD3FC else 0x779BCBD1)
             }
-            elevation = 5f
+            elevation = 0f
             setOnClickListener(action)
         }
-        val params = LinearLayout.LayoutParams(0, 58, 1f).apply {
+        controls.addView(button, LinearLayout.LayoutParams(0, 58, 1f).apply {
             marginStart = 3
             marginEnd = 3
-        }
-        controls.addView(button, params)
+        })
     }
 
     override fun onRequestPermissionsResult(requestCode: Int, permissions: Array<out String>, grantResults: IntArray) {
