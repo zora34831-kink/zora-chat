@@ -1539,7 +1539,64 @@ private fun ChatScreen(me: ZoraUser, chat: ChatPreview, isDark: Boolean, onBack:
     var messages by remember { mutableStateOf<List<ChatMessage>>(emptyList()) }
     var draft by remember { mutableStateOf("") }
     var error by remember { mutableStateOf("") }
-    var sending by remember { mutableStateOf(false) }
+    var sending by remember { mutableStateOf(false) } 
+    var oneViewNext by remember { mutableStateOf(false) }
+    var isRecording by remember { mutableStateOf(false) }
+    var recorder by remember { mutableStateOf<MediaRecorder?>(null) }
+    var recordFile by remember { mutableStateOf<File?>(null) }
+    var mediaBusy by remember { mutableStateOf(false) }
+    fun sendUploadedMedia(uri: Uri, type: String, oneView: Boolean = false) {
+        mediaBusy = true
+        val fileName = "${System.currentTimeMillis()}_${java.util.UUID.randomUUID()}"
+        val storageRef = FirebaseStorage.getInstance().reference.child("chats/${chat.id}/$fileName")
+        storageRef.putFile(uri).continueWithTask { task ->
+            if (!task.isSuccessful) throw task.exception ?: IllegalStateException("Upload media gagal.")
+            storageRef.downloadUrl
+        }.addOnSuccessListener { download ->
+            val chatRef = db.collection("chats").document(chat.id)
+            val messageRef = chatRef.collection("messages").document()
+            val label = when (type) { "sticker" -> "Stiker"; "audio" -> "Pesan suara"; else -> "Foto sekali lihat" }
+            db.runBatch { batch ->
+                batch.set(messageRef, mapOf(
+                    "text" to label, "senderId" to me.uid, "createdAt" to FieldValue.serverTimestamp(),
+                    "readBy" to listOf(me.uid), "deliveredTo" to listOf(me.uid),
+                    "mediaUrl" to download.toString(), "mediaType" to type,
+                    "viewOnce" to oneView, "viewedBy" to listOf(me.uid)
+                ))
+                batch.update(chatRef, mapOf("lastMessage" to label, "lastSenderId" to me.uid, "updatedAt" to FieldValue.serverTimestamp()))
+                currentMemberIds.filter { it != me.uid }.forEach { uid ->
+                    batch.update(chatRef, FieldPath.of("unreadCounts", uid), FieldValue.increment(1))
+                }
+            }.addOnSuccessListener { mediaBusy = false; oneViewNext = false }
+                .addOnFailureListener { mediaBusy = false; error = zoraErrorMessage(it, "Media gagal dikirim.") }
+        }.addOnFailureListener { mediaBusy = false; error = zoraErrorMessage(it, "Upload media gagal.") }
+    }
+    val stickerPicker = rememberLauncherForActivityResult(ActivityResultContracts.GetContent()) { uri ->
+        if (uri != null) sendUploadedMedia(uri, "sticker")
+    }
+    fun beginVoiceRecording() {
+        try {
+            val file = File(callContext.cacheDir, "zora_vn_${System.currentTimeMillis()}.m4a")
+            val mediaRecorder = if (Build.VERSION.SDK_INT >= 31) MediaRecorder(callContext) else MediaRecorder()
+            mediaRecorder.setAudioSource(MediaRecorder.AudioSource.MIC)
+            mediaRecorder.setOutputFormat(MediaRecorder.OutputFormat.MPEG_4)
+            mediaRecorder.setAudioEncoder(MediaRecorder.AudioEncoder.AAC)
+            mediaRecorder.setOutputFile(file.absolutePath)
+            mediaRecorder.prepare()
+            mediaRecorder.start()
+            recorder = mediaRecorder
+            recordFile = file
+            isRecording = true
+        } catch (e: Exception) {
+            recorder?.release()
+            recorder = null
+            isRecording = false
+            error = "Tidak bisa mulai merekam suara: ${e.message.orEmpty()}"
+        }
+    }
+    val audioPermissionLauncher = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
+        if (granted) beginVoiceRecording() else error = "Izin mikrofon diperlukan untuk merekam VN."
+    }
     var selectedMessage by remember { mutableStateOf<ChatMessage?>(null) }
     var showDeleteDialog by remember { mutableStateOf(false) }
     var deleteError by remember { mutableStateOf("") }
@@ -1555,7 +1612,16 @@ private fun ChatScreen(me: ZoraUser, chat: ChatPreview, isDark: Boolean, onBack:
     val typingRef = remember(chat.id, me.uid) { db.collection("chats").document(chat.id).collection("typing").document(me.uid) }
     val typingHandler = remember(chat.id) { Handler(Looper.getMainLooper()) }
     val stopTypingRunnable = remember(chat.id, me.uid) { Runnable { typingRef.set(mapOf("isTyping" to false, "updatedAt" to FieldValue.serverTimestamp()), com.google.firebase.firestore.SetOptions.merge()) } }
-    val listState = rememberLazyListState()
+    val listState = rememberLazyListState() 
+    val audioPermissionGranted = ContextCompat.checkSelfPermission(callContext, Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED
+    DisposableEffect(chat.id) {
+        onDispose {
+            try { recorder?.stop() } catch (_: Exception) { }
+            recorder?.release()
+            recorder = null
+            recordFile?.delete()
+        }
+    }
 
     DisposableEffect(chat.id) {
         val reg = db.collection("chats").document(chat.id).addSnapshotListener { doc, _ ->
@@ -1711,9 +1777,21 @@ private fun ChatScreen(me: ZoraUser, chat: ChatPreview, isDark: Boolean, onBack:
                     Column(Modifier.widthIn(max = 300.dp).clip(RoundedCornerShape(18.dp)).background(Brush.linearGradient(if (mine) listOf(Color(0xE64B5F9C), Color(0xD934477D)) else if (isDark) listOf(Color(0xD9232E49), Color(0xB8141D33)) else listOf(Color(0xF7FFFFFF), Color(0xDDEAF5F7)))).border(1.dp, Color.White.copy(alpha = if (isDark) .14f else .65f), RoundedCornerShape(18.dp)).pointerInput(msg.id) { detectTapGestures(onLongPress = { selectedMessage = msg; showDeleteDialog = true }) }.padding(horizontal = 14.dp, vertical = 10.dp)) {
                         if (msg.deletedForAll) {
                             Text("Pesan ini dihapus untuk semua", color = chatMuted, fontSize = 12.sp, fontStyle = FontStyle.Italic)
-                        } else {
-                            Text(msg.text, color = if (mine || isDark) White else chatText, fontSize = 14.sp)
-                        }
+                        } else if (msg.mediaType == "sticker") {
+                            AsyncImage(model = msg.mediaUrl, contentDescription = "Stiker", modifier = Modifier.size(150.dp), contentScale = ContentScale.Fit)
+                        } else if (msg.mediaType == "audio") {
+                            TextButton(onClick = { try { callContext.startActivity(Intent(Intent.ACTION_VIEW).setDataAndType(Uri.parse(msg.mediaUrl), "audio/*")) } catch (_: Exception) { error = "Tidak ada pemutar audio yang tersedia." } }) {
+                                Text("▶  Putar pesan suara", color = if (mine || isDark) White else chatText)
+                            }
+                        } else if (msg.mediaUrl.isNotBlank() && msg.viewOnce) {
+                            if (mine) Text("Foto sekali lihat terkirim", color = White, fontSize = 13.sp)
+                            else if (me.uid in msg.viewedBy) Text("Foto sekali lihat sudah dibuka", color = chatMuted, fontSize = 12.sp, fontStyle = FontStyle.Italic)
+                            else TextButton(onClick = {
+                                db.collection("chats").document(chat.id).collection("messages").document(msg.id).update("viewedBy", FieldValue.arrayUnion(me.uid))
+                            }) { Text("Buka sekali lihat", color = if (isDark) White else chatText) }
+                        } else if (msg.mediaUrl.isNotBlank()) {
+                            AsyncImage(model = msg.mediaUrl, contentDescription = "Foto", modifier = Modifier.widthIn(max = 240.dp).heightIn(max = 260.dp), contentScale = ContentScale.Crop)
+                        } else Text(msg.text, color = if (mine || isDark) White else chatText, fontSize = 14.sp)
                         if (mine) {
                             val peerIds = currentMemberIds.filter { it != me.uid }
                             val isRead = peerIds.isNotEmpty() && peerIds.all { it in msg.readBy }
@@ -1737,7 +1815,25 @@ private fun ChatScreen(me: ZoraUser, chat: ChatPreview, isDark: Boolean, onBack:
         if (callNotice.isNotBlank()) Text(callNotice, color = Mint, fontSize = 11.sp, modifier = Modifier.padding(horizontal = 16.dp).clickable { callNotice = "" })
         if (error.isNotBlank()) Text(error, color = Color(0xFFFFC4A8), fontSize = 11.sp, modifier = Modifier.padding(horizontal = 16.dp))
         if (deleteError.isNotBlank()) Text(deleteError, color = Color(0xFFFFC4A8), fontSize = 11.sp, modifier = Modifier.padding(horizontal = 16.dp))
-        Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(24.dp)).background(Brush.linearGradient(if (isDark) listOf(Color(0xE6233048), Color(0xD9142035)) else listOf(Color(0xF7FFFFFF), Color(0xDDEAF5F7)))).border(1.dp, Color.White.copy(alpha = if (isDark) .20f else .72f), RoundedCornerShape(24.dp)).padding(horizontal = 10.dp, vertical = 7.dp), verticalAlignment = Alignment.Bottom) {
+        Column(Modifier.fillMaxWidth()) {
+            Row(Modifier.fillMaxWidth().padding(horizontal = 10.dp, vertical = 2.dp), verticalAlignment = Alignment.CenterVertically) {
+                TextButton(onClick = { stickerPicker.launch("image/*") }, enabled = !mediaBusy) { Text("Stiker") }
+                TextButton(onClick = {
+                    if (isRecording) {
+                        try {
+                            recorder?.stop()
+                            recorder?.release()
+                            recorder = null
+                            isRecording = false
+                            recordFile?.let { file -> sendUploadedMedia(Uri.fromFile(file), "audio") }
+                        } catch (_: Exception) { recorder?.release(); recorder = null; isRecording = false; error = "Rekaman VN gagal disimpan." }
+                    } else if (audioPermissionGranted) beginVoiceRecording()
+                    else audioPermissionLauncher.launch(Manifest.permission.RECORD_AUDIO)
+                }, enabled = !mediaBusy) { Text(if (isRecording) "Kirim VN" else "VN", color = if (isRecording) Color(0xFFE15B64) else chatAccent) }
+                TextButton(onClick = { oneViewNext = !oneViewNext }, enabled = !mediaBusy) { Text(if (oneViewNext) "1x lihat: aktif" else "1x lihat", color = if (oneViewNext) chatAccent else chatMuted) }
+                if (mediaBusy) CircularProgressIndicator(Modifier.size(15.dp), strokeWidth = 2.dp)
+            }
+            Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(24.dp)).background(Brush.linearGradient(if (isDark) listOf(Color(0xE6233048), Color(0xD9142035)) else listOf(Color(0xF7FFFFFF), Color(0xDDEAF5F7)))).border(1.dp, Color.White.copy(alpha = if (isDark) .20f else .72f), RoundedCornerShape(24.dp)).padding(horizontal = 10.dp, vertical = 7.dp), verticalAlignment = Alignment.Bottom) {
             OutlinedTextField(
                 value = draft, onValueChange = { value ->
                     draft = value.take(4000)
@@ -1782,6 +1878,7 @@ private fun ChatScreen(me: ZoraUser, chat: ChatPreview, isDark: Boolean, onBack:
                 },
                 enabled = draft.isNotBlank() && !sending, modifier = Modifier.height(52.dp), shape = RoundedCornerShape(18.dp)
             ) { Text(if (sending) "…" else "Kirim") }
+            }
         }
 
     }
