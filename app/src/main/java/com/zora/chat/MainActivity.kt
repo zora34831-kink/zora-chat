@@ -413,11 +413,20 @@ private fun ZoraChatApp(activity: ComponentActivity) {
                     isDark = isDark,
                     onAppeal = { appealText ->
                         val uid = profile!!.uid
-                        db.collection("appeals").document(uid).set(mapOf(
-                            "uid" to uid, "username" to profile!!.username, "message" to appealText.trim(),
-                            "status" to "pending", "createdAt" to FieldValue.serverTimestamp()
-                        )).addOnSuccessListener { notice = "Banding berhasil dikirim. Tunggu pemeriksaan admin." }
-                            .addOnFailureListener { notice = zoraErrorMessage(it, "Banding gagal dikirim.") }
+                        val appealRef = db.collection("appeals").document(uid)
+                        db.runTransaction { tx ->
+                            val existing = tx.get(appealRef)
+                            if (existing.exists()) throw IllegalStateException("Banding untuk akun ini sudah pernah dikirim.")
+                            tx.set(appealRef, mapOf(
+                                "uid" to uid, "username" to profile!!.username, "message" to appealText.trim(),
+                                "status" to "pending", "createdAt" to FieldValue.serverTimestamp()
+                            ))
+                        }.addOnSuccessListener { notice = "Banding berhasil dikirim. Pengiriman ulang dikunci." }
+                            .addOnFailureListener {
+                                notice = if (it.message.orEmpty().contains("sudah pernah dikirim", true))
+                                    "Banding akun ini sudah pernah dikirim. Tunggu keputusan administrator."
+                                else zoraErrorMessage(it, "Banding gagal dikirim.")
+                            }
                     },
                     notice = notice
                 )
