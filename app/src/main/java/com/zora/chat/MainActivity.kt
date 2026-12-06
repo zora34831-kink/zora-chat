@@ -1155,7 +1155,7 @@ private fun HomeScreen(
                     ),
                     RoundedCornerShape(28.dp)
                 )
-                .padding(horizontal = 5.dp, vertical = 6.dp)
+                .padding(horizontal = 5.dp, vertical = 8.dp)
         ) {
             val activeIndex = navItems.indexOfFirst { it.first == selectedTab }.coerceAtLeast(0)
             val itemWidth = maxWidth / navItems.size
@@ -1165,7 +1165,7 @@ private fun HomeScreen(
                 label = "zora-navigation-indicator"
             )
             Box(
-                Modifier.offset(x = indicatorOffset).width(itemWidth).height(48.dp)
+                Modifier.offset(x = indicatorOffset).width(itemWidth).height(60.dp)
                     .padding(horizontal = 3.dp)
                     .clip(RoundedCornerShape(22.dp))
                     .background(
@@ -1175,16 +1175,16 @@ private fun HomeScreen(
                         )
                     )
             )
-            Row(Modifier.fillMaxWidth().height(48.dp), verticalAlignment = Alignment.CenterVertically) {
+            Row(Modifier.fillMaxWidth().height(60.dp), verticalAlignment = Alignment.CenterVertically) {
                 val unreadTotal = chats.sumOf { it.unreadCount }.coerceAtLeast(0L)
             navItems.forEach { (key, label, icon) ->
                     val active = selectedTab == key
                     Column(
                         Modifier.weight(1f).clip(RoundedCornerShape(22.dp))
                             .clickable { onTab(key) }
-                            .padding(vertical = 7.dp),
+                            .padding(vertical = 4.dp),
                         horizontalAlignment = Alignment.CenterHorizontally,
-                        verticalArrangement = Arrangement.spacedBy(2.dp)
+                        verticalArrangement = Arrangement.spacedBy(3.dp)
                     ) {
                         Box {
                             ZoraNavigationGlyph(icon, active, if (active) accent else muted)
@@ -1203,10 +1203,11 @@ private fun HomeScreen(
                         }
                         Text(
                             label,
-                            color = if (active) accent else muted,
-                            fontSize = 9.sp,
+                            color = if (active) (if (isDark) Color.White else Color(0xFF244B72)) else (if (isDark) Color(0xFFD2DCEB) else Color(0xFF53677A)),
+                            fontSize = 10.sp,
                             fontWeight = FontWeight.Bold,
-                            letterSpacing = .3.sp
+                            letterSpacing = .15.sp,
+                            maxLines = 1
                         )
                         Box(
                             Modifier.width(if (active) 18.dp else 4.dp).height(2.dp)
@@ -1411,7 +1412,7 @@ private fun CallHistoryScreen(me: ZoraUser, isDark: Boolean, accent: Color, mute
             }
         onDispose { reg.remove() }
     }
-    Column(Modifier.fillMaxSize().padding(horizontal = 18.dp, vertical = 12.dp)) {
+    Column(Modifier.fillMaxWidth().weight(1f).padding(horizontal = 18.dp, vertical = 12.dp)) {
         Text("RIWAYAT PANGGILAN", color = accent, fontWeight = FontWeight.Bold, letterSpacing = 1.5.sp)
         Spacer(Modifier.height(12.dp))
         when {
@@ -1732,6 +1733,9 @@ private fun ChatScreen(me: ZoraUser, chat: ChatPreview, isDark: Boolean, onBack:
                                 "updatedAt" to FieldValue.serverTimestamp()
                             )
                             batch.update(chatRef, chatUpdates)
+                            currentMemberIds.filter { it != me.uid }.forEach { memberId ->
+                                batch.update(chatRef, FieldPath.of("unreadCounts", memberId), FieldValue.increment(1))
+                            }
                         }.addOnSuccessListener { draft = ""; sending = false }
                             .addOnFailureListener { error = zoraErrorMessage(it, "Pesan gagal dikirim."); sending = false }
                     }
@@ -1832,7 +1836,7 @@ private fun ChatScreen(me: ZoraUser, chat: ChatPreview, isDark: Boolean, onBack:
 @Composable
 private fun ZoraNavigationGlyph(name: String, active: Boolean, tint: Color) {
     val stroke = if (active) 2.15.dp else 1.8.dp
-    Canvas(Modifier.size(22.dp)) {
+    Canvas(Modifier.size(20.dp)) {
         val w = size.width
         val h = size.height
         val sw = stroke.toPx()
