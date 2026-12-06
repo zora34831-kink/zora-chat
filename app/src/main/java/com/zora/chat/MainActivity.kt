@@ -152,7 +152,7 @@ private fun ZoraTextButton(
         },
         onDrawSurface = { drawRect(Color.White.copy(alpha = 0.08f)) }
     ).border(1.dp, Color.White.copy(alpha = 0.16f), RoundedCornerShape(15.dp)) else Modifier
-    ZoraTextButton(
+    TextButton(
         onClick = onClick,
         modifier = modifier.then(glassModifier),
         enabled = enabled,
