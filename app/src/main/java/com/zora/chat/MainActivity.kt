@@ -156,7 +156,6 @@ private fun ZoraTextButton(
         onClick = onClick,
         modifier = modifier.then(glassModifier),
         enabled = enabled,
-        colors = TextButtonDefaults.textButtonColors(containerColor = Color.Transparent),
         content = content
     )
 }
