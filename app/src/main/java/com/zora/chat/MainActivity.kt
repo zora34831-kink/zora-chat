@@ -271,7 +271,25 @@ class MainActivity : ComponentActivity() {
                 .show()
             crashPrefs.edit().remove("last_crash").apply()
         }
-        setContent { ZoraChatApp(this) }
+        setContent {
+            MaterialTheme {
+                Surface(
+                    modifier = Modifier.fillMaxSize(),
+                    color = Color(0xFF10182D)
+                ) {
+                    Box(
+                        modifier = Modifier.fillMaxSize(),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                            Text("ZORA CHAT — TES STARTUP", color = Color.White, fontSize = 20.sp, fontWeight = FontWeight.Bold)
+                            Spacer(Modifier.height(10.dp))
+                            Text("Layar diagnostik aktif. Firebase dan UI utama sedang dilewati.", color = Color(0xFFB7C8D8), fontSize = 13.sp)
+                        }
+                    }
+                }
+            }
+        }
     }
 
     override fun onDestroy() {
