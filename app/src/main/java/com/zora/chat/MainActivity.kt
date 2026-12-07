@@ -1013,7 +1013,7 @@ private fun HomeScreen(
     }
 
     val homeBackdrop = rememberLayerBackdrop()
-    CompositionLocalProvider(LocalZoraBackdrop provides homeBackdrop) {
+    CompositionLocalProvider(LocalZoraBackdrop provides null) {
     Column(Modifier.fillMaxSize()
         .background(Brush.verticalGradient(if (isDark) listOf(Color(0xFF111A30), bg) else listOf(Color(0xFFE7F0F5), bg)))
         .animateContentSize()
@@ -1040,7 +1040,7 @@ private fun HomeScreen(
             }
         }
 
-        Column(Modifier.weight(1f).fillMaxWidth().layerBackdrop(homeBackdrop)) {
+        Column(Modifier.weight(1f).fillMaxWidth()) {
         when (selectedTab) {
             "profile" -> {
                 LazyColumn(Modifier.weight(1f), contentPadding = PaddingValues(horizontal = 18.dp, vertical = 8.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
