@@ -659,14 +659,18 @@ private fun ZoraChatApp(activity: ComponentActivity) {
                         }
                         Text("ZORA CHAT MASIH VERSI LAMA !", color = textMain, fontSize = 18.sp, fontWeight = FontWeight.Bold)
                         Text("SEGERA UPDATE VERSI (SEKARANG)", color = textMain, fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
+                        if (updateConfig?.keterangan?.isNotBlank() == true) Text(updateConfig!!.keterangan, color = textMuted, fontSize = 12.sp)
                         Text("Untuk kembali menggunakan apk dengan normal.", color = textMuted, fontSize = 12.sp)
                         Text(updateConfig?.updateInfo.orEmpty(), color = textMuted, fontSize = 12.sp, lineHeight = 17.sp)
                         if (updateConfig?.chatLockEnabled == true) {
                             Text("Chat terkunci sampai aplikasi diperbarui.", color = MaterialTheme.colorScheme.error, fontSize = 11.sp)
                         }
-                        Button(onClick = { openUpdateLink(activity, updateConfig?.updateLink?.takeIf { it.startsWith("http") } ?: "https://github.com/zora34831-kink/zora-chat/releases/latest") }, modifier = Modifier.fillMaxWidth().height(44.dp), shape = RoundedCornerShape(15.dp)) {
-                            Text("UPDATE SEKARANG", fontSize = 12.sp)
-                        }
+                        Button(
+                            onClick = { openUpdateLink(activity, updateConfig?.updateLink.orEmpty()) },
+                            enabled = updateConfig?.updateLink?.let { it.startsWith("https://") || it.startsWith("http://") } == true,
+                            modifier = Modifier.fillMaxWidth().height(44.dp),
+                            shape = RoundedCornerShape(15.dp)
+                        ) { Text("UPDATE SEKARANG", fontSize = 12.sp) }
                         ZoraTextButton(onClick = { updatePopupDismissed = true }, modifier = Modifier.align(Alignment.CenterHorizontally)) {
                             Text("NANTI", color = textMuted, fontSize = 11.sp)
                         }
@@ -869,6 +873,7 @@ private fun HomeScreen(
     var showProfileInfo by remember { mutableStateOf(false) }
     var profileInfoTitle by remember { mutableStateOf("") }
     var profileInfoBody by remember { mutableStateOf("") }
+    var profileUpdateLink by remember { mutableStateOf("") }
     var showCreateGroup by remember { mutableStateOf(false) }
     var groupName by remember { mutableStateOf("") }
     var groupMembers by remember { mutableStateOf("") }
@@ -1116,7 +1121,39 @@ private fun HomeScreen(
                             listOf("Periksa Update", "Privasi & keamanan", "Notifikasi", "Penyimpanan", "Info APK ZORA CHAT", "Info Developer", "Bantuan & masukan").forEach { label ->
                                 Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp)).clickable {
                                     when (label) {
-                                        "Periksa Update" -> { try { context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse("https://github.com/zora34831-kink/zora-chat/releases/latest"))) } catch (_: Exception) { profileMessage = "Tidak bisa membuka halaman update." } }
+                                        "Periksa Update" -> {
+                                            profileMessage = "Memeriksa versi terbaru..."
+                                            profileUpdateLink = ""
+                                            db.collection("app_config").document("update")
+                                                .get(com.google.firebase.firestore.Source.SERVER)
+                                                .addOnSuccessListener { doc ->
+                                                    val minimumCode = (doc.get("minimumVersionCode") as? Number)?.toLong() ?: 1L
+                                                    val minimumName = doc.getString("minimumVersionName").orEmpty()
+                                                    val updateInfo = doc.getString("updateInfo").orEmpty()
+                                                    val description = doc.getString("keterangan").orEmpty()
+                                                    val link = doc.getString("updateLink").orEmpty()
+                                                    val installedInfo = try { context.packageManager.getPackageInfo(context.packageName, 0) } catch (_: Exception) { null }
+                                                    val installedCode = if (installedInfo == null) 1L else if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) installedInfo.longVersionCode else installedInfo.versionCode.toLong()
+                                                    profileMessage = ""
+                                                    if (minimumCode > installedCode) {
+                                                        profileInfoTitle = description.ifBlank { "Update tersedia" }
+                                                        profileInfoBody = "Versi terbaru: ${minimumName.ifBlank { "Belum ditentukan" }}\\nVersi terpasang: ${installedInfo?.versionName ?: "Tidak diketahui"}\\n\\n$updateInfo"
+                                                        profileUpdateLink = link.takeIf { it.startsWith("https://") || it.startsWith("http://") }.orEmpty()
+                                                    } else {
+                                                        profileInfoTitle = "ZORA CHAT SUDAH VERSI TERBARU"
+                                                        profileInfoBody = "Aplikasi kamu sudah menggunakan versi terbaru yang ditetapkan administrator."
+                                                        profileUpdateLink = ""
+                                                    }
+                                                    showProfileInfo = true
+                                                }
+                                                .addOnFailureListener { error ->
+                                                    profileMessage = ""
+                                                    profileInfoTitle = "Pemeriksaan update gagal"
+                                                    profileInfoBody = zoraErrorMessage(error, "Tidak dapat mengambil informasi versi dari server. Periksa koneksi internet.")
+                                                    profileUpdateLink = ""
+                                                    showProfileInfo = true
+                                                }
+                                        }
                                         "Privasi & keamanan" -> showPrivacySettings = true
                                         "Notifikasi" -> showNotificationSettings = true
                                         "Penyimpanan" -> {
@@ -1360,9 +1397,19 @@ private fun HomeScreen(
         ) {
             Text("ZORA CHAT", color = accent, fontSize = 10.sp, fontWeight = FontWeight.Bold, letterSpacing = 2.sp)
             Text(profileInfoTitle, color = main, fontSize = 21.sp, fontWeight = FontWeight.Bold)
-            Text(profileInfoBody, color = muted, fontSize = 14.sp)
-            Button(onClick = { showProfileInfo = false }, modifier = Modifier.fillMaxWidth(), shape = RoundedCornerShape(15.dp)) {
-                Text("MENGERTI")
+            Text(profileInfoBody, color = muted, fontSize = 14.sp, lineHeight = 20.sp)
+            if (profileUpdateLink.isNotBlank()) {
+                Button(
+                    onClick = {
+                        try { context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(profileUpdateLink))) }
+                        catch (_: Exception) { profileInfoBody = profileInfoBody + "\\n\\nLink update tidak dapat dibuka di perangkat ini." }
+                    },
+                    modifier = Modifier.fillMaxWidth(),
+                    shape = RoundedCornerShape(15.dp)
+                ) { Text("UPDATE SEKARANG") }
+            }
+            OutlinedButton(onClick = { showProfileInfo = false }, modifier = Modifier.fillMaxWidth(), shape = RoundedCornerShape(15.dp)) {
+                Text("MENGERTI", color = main)
             }
         }
     }
