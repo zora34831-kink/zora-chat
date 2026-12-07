@@ -1137,7 +1137,7 @@ private fun HomeScreen(
                                                     profileMessage = ""
                                                     if (minimumCode > installedCode) {
                                                         profileInfoTitle = description.ifBlank { "Update tersedia" }
-                                                        profileInfoBody = "Versi terbaru: ${minimumName.ifBlank { "Belum ditentukan" }}\\nVersi terpasang: ${installedInfo?.versionName ?: "Tidak diketahui"}\\n\\n$updateInfo"
+                                                        profileInfoBody = "Versi terbaru: ${minimumName.ifBlank { "Belum ditentukan" }}\nVersi terpasang: ${installedInfo?.versionName ?: "Tidak diketahui"}\n\n$updateInfo"
                                                         profileUpdateLink = link.takeIf { it.startsWith("https://") || it.startsWith("http://") }.orEmpty()
                                                     } else {
                                                         profileInfoTitle = "ZORA CHAT SUDAH VERSI TERBARU"
@@ -1402,7 +1402,7 @@ private fun HomeScreen(
                 Button(
                     onClick = {
                         try { context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(profileUpdateLink))) }
-                        catch (_: Exception) { profileInfoBody = profileInfoBody + "\\n\\nLink update tidak dapat dibuka di perangkat ini." }
+                        catch (_: Exception) { profileInfoBody = profileInfoBody + "\n\nLink update tidak dapat dibuka di perangkat ini." }
                     },
                     modifier = Modifier.fillMaxWidth(),
                     shape = RoundedCornerShape(15.dp)
