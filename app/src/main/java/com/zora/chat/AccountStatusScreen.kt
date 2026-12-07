@@ -30,7 +30,8 @@ internal fun AccountStatusScreen(
     me: ZoraUser,
     isDark: Boolean,
     notice: String,
-    onAppeal: (String) -> Unit
+    onAppeal: (String) -> Unit,
+    onRegisterNewAccount: () -> Unit
 ) {
     val bg = if (isDark) Color(0xFF0A1220) else Color(0xFFF1F6F8)
     val panel = if (isDark) Color(0xE6172B43) else Color(0xF7FFFFFF)
@@ -152,10 +153,18 @@ internal fun AccountStatusScreen(
                 blocked -> {
                     Text("PEMULIHAN AKUN", color = statusColor, fontWeight = FontWeight.Bold, fontSize = 13.sp)
                     Text(
-                        "Tidak tersedia opsi banding atau pendaftaran akun pengganti untuk melewati pemblokiran. Pemulihan hanya dapat dilakukan oleh administrator.",
+                        "Akun ini diblokir permanen. Jika ingin menggunakan ZORA CHAT kembali, daftarkan akun baru menggunakan akun Google yang berbeda. Tombol ini akan mengeluarkan akun yang diblokir dan membuka halaman login Google.",
                         color = muted, fontSize = 12.sp, lineHeight = 19.sp
                     )
-                    Text("Hubungi administrator melalui kanal dukungan resmi jika diperlukan.", color = muted, fontSize = 11.sp)
+                    Button(
+                        onClick = onRegisterNewAccount,
+                        modifier = Modifier.fillMaxWidth().height(52.dp),
+                        shape = RoundedCornerShape(16.dp),
+                        colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF477FB5))
+                    ) {
+                        Text("DAFTARKAN AKUN BARU", fontWeight = FontWeight.Bold)
+                    }
+                    Text("Akun yang diblokir tetap tersimpan dan tidak akan dihapus.", color = muted, fontSize = 11.sp)
                 }
                 pending -> {
                     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(9.dp)) {
