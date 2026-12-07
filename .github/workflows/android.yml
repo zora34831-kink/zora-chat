@@ -28,6 +28,19 @@ jobs:
         with:
           gradle-version: "8.13"
 
+      - name: Inspect resolved Firebase and native runtime dependencies
+        shell: bash
+        run: |
+          gradle :app:dependencies --configuration releaseRuntimeClasspath > app-release-dependencies.txt
+          for dependency in firebase-auth firebase-messaging play-services-auth play-services-base play-services-basement android; do
+            echo "===== $dependency ====="
+            gradle :app:dependencyInsight --configuration releaseRuntimeClasspath --dependency "$dependency" || true
+          done | tee dependency-insight.txt
+          {
+            echo "## Runtime dependency inspection"
+            echo 'See dependency-insight.txt in the build log for resolved Firebase, Google Play Services, and native SDK versions.'
+          } >> "$GITHUB_STEP_SUMMARY"
+
       - name: Restore permanent signing key
         shell: bash
         env:
