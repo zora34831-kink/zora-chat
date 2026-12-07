@@ -743,61 +743,75 @@ private fun UpdateRequiredScreen(
     }}
 
 @Composable
-private fun SignInScreen(isDark: Boolean, message: String, canStart: Boolean, onSignIn: () -> Unit) {    val page = if (isDark) Color(0xFF10182D) else Color(0xFFF3F4F1)
-    val surface = if (isDark) Color(0xFF1A2440) else Color(0xFFFFFFFF)
-    val main = if (isDark) Color(0xFFE9ECF8) else Color(0xFF222D49)
-    val muted = if (isDark) Color(0xFFB9C4DC) else Color(0xFF66718D)
-    val accent = if (isDark) Color(0xFFA5B4FC) else Color(0xFF5369B1)
+private fun SignInScreen(isDark: Boolean, message: String, canStart: Boolean, onSignIn: () -> Unit) {
+    val background = if (isDark) Color(0xFF101317) else Color(0xFFF4F1EA)
+    val ink = if (isDark) Color(0xFFF0EEE8) else Color(0xFF202321)
+    val muted = if (isDark) Color(0xFFA5AAA6) else Color(0xFF747873)
+    val accent = if (isDark) Color(0xFFD5A27E) else Color(0xFF9A573B)
+    val panel = if (isDark) Color(0xFF1A1F20) else Color(0xFFFCFAF5)
+    val line = if (isDark) Color(0xFF343A39) else Color(0xFFE1DDD3)
     Column(
-        Modifier.fillMaxSize().background(page).verticalScroll(rememberScrollState())
-            .padding(horizontal = 25.dp, vertical = 28.dp),
-        verticalArrangement = Arrangement.spacedBy(0.dp)
+        Modifier.fillMaxSize().background(background).verticalScroll(rememberScrollState())
+            .padding(horizontal = 26.dp, vertical = 24.dp),
+        verticalArrangement = Arrangement.SpaceBetween
     ) {
-        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(11.dp)) {
-            Box(Modifier.size(42.dp).clip(RoundedCornerShape(13.dp)).background(if (isDark) Color(0xFF26314D) else Color(0xFFE4E8F5)), contentAlignment = Alignment.Center) {
-                Text("Z", color = accent, fontSize = 25.sp, fontWeight = FontWeight.Bold)
+        Column {
+            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                Text("Z/", color = accent, fontSize = 31.sp, fontWeight = FontWeight.Black, letterSpacing = (-2).sp)
+                Spacer(Modifier.width(10.dp))
+                Column(verticalArrangement = Arrangement.spacedBy(1.dp)) {
+                    Text("ZORA CHAT", color = ink, fontSize = 12.sp, fontWeight = FontWeight.Bold, letterSpacing = 2.1.sp)
+                    Text("PRIVATE CONVERSATIONS", color = muted, fontSize = 8.sp, letterSpacing = 1.5.sp)
+                }
+                Spacer(Modifier.weight(1f))
+                Text("01  /  CONNECT", color = muted, fontSize = 9.sp, letterSpacing = 1.sp)
             }
-            Column(verticalArrangement = Arrangement.spacedBy(1.dp)) {
-                Text("ZORA", color = main, fontSize = 15.sp, fontWeight = FontWeight.Bold, letterSpacing = 2.sp)
-                Text("CHAT", color = muted, fontSize = 9.sp, fontWeight = FontWeight.Medium, letterSpacing = 2.4.sp)
+            Spacer(Modifier.height(52.dp))
+            Box(Modifier.width(34.dp).height(3.dp).background(accent))
+            Spacer(Modifier.height(20.dp))
+            Text("Percakapan\nyang terasa dekat.", color = ink, fontSize = 36.sp, lineHeight = 42.sp, fontWeight = FontWeight.SemiBold, letterSpacing = (-1.2).sp)
+            Spacer(Modifier.height(16.dp))
+            Text("Satu tempat untuk berbagi kabar, bertukar cerita, dan tetap terhubung.", color = muted, fontSize = 14.sp, lineHeight = 22.sp)
+            Spacer(Modifier.height(34.dp))
+            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                Text("01", color = accent, fontSize = 11.sp, fontWeight = FontWeight.Bold)
+                Spacer(Modifier.width(12.dp))
+                HorizontalDivider(Modifier.weight(1f), color = line)
+                Spacer(Modifier.width(12.dp))
+                Text("YOUR SPACE, YOUR PEOPLE", color = muted, fontSize = 8.sp, letterSpacing = 1.2.sp)
             }
         }
-        Spacer(Modifier.height(54.dp))
-        Text("RUANG KOMUNIKASI", color = accent, fontSize = 10.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.8.sp)
-        Spacer(Modifier.height(13.dp))
-        Text("Tetap terhubung.\nDengan cara yang sederhana.", color = main, fontSize = 31.sp, lineHeight = 38.sp, fontWeight = FontWeight.SemiBold)
-        Spacer(Modifier.height(13.dp))
-        Text("Chat, bagikan status, dan lakukan panggilan dalam satu tempat.", color = muted, fontSize = 14.sp, lineHeight = 21.sp)
-        Spacer(Modifier.height(38.dp))
         Column(
-            Modifier.fillMaxWidth().clip(RoundedCornerShape(22.dp))
-                .background(surface)
-                .border(1.dp, if (isDark) Color.White.copy(alpha = .08f) else Color(0xFFE3E8F4), RoundedCornerShape(22.dp))
-                .padding(20.dp),
+            Modifier.fillMaxWidth().clip(RoundedCornerShape(8.dp)).background(panel)
+                .border(1.dp, line, RoundedCornerShape(8.dp)).padding(20.dp),
             verticalArrangement = Arrangement.spacedBy(14.dp)
         ) {
-            Text("Masuk ke akun", color = main, fontSize = 20.sp, fontWeight = FontWeight.SemiBold)
-            Text("Gunakan akun Google untuk melanjutkan ke ZORA CHAT.", color = muted, fontSize = 13.sp, lineHeight = 19.sp)
+            Text("MASUK", color = accent, fontSize = 9.sp, fontWeight = FontWeight.Bold, letterSpacing = 2.sp)
+            Text("Mulai dari akun Google", color = ink, fontSize = 20.sp, fontWeight = FontWeight.SemiBold)
+            Text("Gunakan akun Google untuk masuk atau membuat akun ZORA CHAT.", color = muted, fontSize = 12.sp, lineHeight = 18.sp)
             Button(
                 onClick = onSignIn,
                 enabled = canStart,
-                modifier = Modifier.fillMaxWidth().height(52.dp),
-                shape = RoundedCornerShape(13.dp),
+                modifier = Modifier.fillMaxWidth().height(54.dp),
+                shape = RoundedCornerShape(7.dp),
                 colors = ButtonDefaults.buttonColors(containerColor = accent, contentColor = Color.White)
             ) {
-                Text("Lanjutkan dengan Google", fontWeight = FontWeight.SemiBold, fontSize = 14.sp)
+                Text("Lanjutkan dengan Google", fontWeight = FontWeight.SemiBold, fontSize = 13.sp)
             }
-            if (message.isNotBlank()) {
-                Text(message, color = if (isDark) Color(0xFFE0B7A8) else Color(0xFF9A5141), fontSize = 12.sp, lineHeight = 17.sp)
-            }
-            if (!canStart) Text("Login Google belum dikonfigurasi. Silakan hubungi pengelola aplikasi.", color = muted, fontSize = 11.sp, lineHeight = 16.sp)
+            if (message.isNotBlank()) Text(message, color = if (isDark) Color(0xFFE3B7A6) else Color(0xFF9A4938), fontSize = 12.sp, lineHeight = 17.sp)
+            if (!canStart) Text("Login Google belum dikonfigurasi. Hubungi pengelola aplikasi.", color = muted, fontSize = 11.sp, lineHeight = 16.sp)
         }
-        Spacer(Modifier.height(28.dp))
-        Text("Dengan melanjutkan, kamu menggunakan layanan ZORA CHAT.", color = muted, fontSize = 11.sp, lineHeight = 16.sp)
-        Spacer(Modifier.height(24.dp))
-        Text("ZORA CHAT  /  MESSAGING", color = muted.copy(alpha = .72f), fontSize = 9.sp, letterSpacing = 1.4.sp)
+        Column(verticalArrangement = Arrangement.spacedBy(7.dp)) {
+            HorizontalDivider(color = line)
+            Spacer(Modifier.height(5.dp))
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                Text("ZORA / MESSAGING", color = muted, fontSize = 9.sp, letterSpacing = 1.4.sp)
+                Text("SIMPLE BY DESIGN", color = muted, fontSize = 9.sp, letterSpacing = 1.1.sp)
+            }
+        }
     }
 }
+
 @Composable
 private fun LoadingScreen(isDark: Boolean) {
     val background = if (isDark) Color(0xFF10182D) else Color(0xFFF3F4F1)
