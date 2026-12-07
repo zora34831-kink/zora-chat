@@ -251,24 +251,8 @@ class MainActivity : ComponentActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        // Presence writes are deliberately disabled during startup while isolating
-        // the native crash reported on the device. They must not run before UI startup.
-        val crashPrefs = getSharedPreferences("zora_crash_report", MODE_PRIVATE)
-        val previousCrash = crashPrefs.getString("last_crash", null)
-        if (!previousCrash.isNullOrBlank()) {
-            // Show diagnostics before Compose starts, so a startup composition crash
-            // cannot prevent the report dialog from appearing.
-            android.app.AlertDialog.Builder(this)
-                .setTitle("Laporan berhenti ZORA CHAT")
-                .setMessage(previousCrash.take(5000))
-                .setPositiveButton("SALIN LAPORAN") { _, _ ->
-                    val clipboard = getSystemService(CLIPBOARD_SERVICE) as android.content.ClipboardManager
-                    clipboard.setPrimaryClip(android.content.ClipData.newPlainText("ZORA CHAT crash", previousCrash))
-                }
-                .setNegativeButton("TUTUP", null)
-                .show()
-            crashPrefs.edit().remove("last_crash").apply()
-        }
+        // Jangan tampilkan popup laporan proses berhenti kepada pengguna.
+        // Diagnostik tetap dapat diperiksa melalui laporan sistem Android bila diperlukan.
         setContent { ZoraChatApp(this) }
     }
 
@@ -538,11 +522,35 @@ private fun ZoraChatApp(activity: ComponentActivity) {
                                 else zoraErrorMessage(it, "Banding gagal dikirim.")
                             }
                     },
-                    notice = notice
+                    notice = notice,
+                    onRegisterNewAccount = {
+                        db.collection("users").document(profile!!.uid).update(
+                            mapOf("online" to false, "lastSeen" to FieldValue.serverTimestamp())
+                        )
+                        auth.signOut()
+                        GoogleSignIn.getClient(activity, GoogleSignInOptions.DEFAULT_SIGN_IN).signOut()
+                        signedUser = null
+                        profile = null
+                        selectedChat = null
+                        tab = "chat"
+                        notice = "Pilih akun Google lain untuk mendaftarkan akun ZORA CHAT baru."
+                    }
                 )
                 profile?.restoredNotice == true -> AccountRestoredScreen(
                     isDark = isDark,
-                    onContinue = { db.collection("users").document(profile!!.uid).update("restoredNotice", false) }
+                    onContinue = {
+                        val restoredUid = profile!!.uid
+                        db.collection("users").document(restoredUid).update(
+                            mapOf("restoredNotice" to false, "online" to false, "lastSeen" to FieldValue.serverTimestamp())
+                        ).addOnFailureListener { notice = zoraErrorMessage(it, "Gagal memperbarui status akun.") }
+                        auth.signOut()
+                        GoogleSignIn.getClient(activity, GoogleSignInOptions.DEFAULT_SIGN_IN).signOut()
+                        signedUser = null
+                        profile = null
+                        selectedChat = null
+                        tab = "chat"
+                        notice = ""
+                    }
                 )
                 profile == null || profile?.username.isNullOrBlank() -> UsernameScreen(
                     isDark = isDark,
