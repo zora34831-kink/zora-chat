@@ -1265,22 +1265,12 @@ private fun HomeScreen(
         )
         BoxWithConstraints(
             Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 6.dp)
-                .drawBackdrop(
-                    backdrop = homeBackdrop,
-                    shape = { RoundedCornerShape(28.dp) },
-                    effects = {
-                        vibrancy()
-                        blur(9.dp.toPx())
-                        lens(18.dp.toPx(), 20.dp.toPx())
-                    },
-                    onDrawSurface = {
-                        drawRect(
-                            Brush.linearGradient(
-                                if (isDark) listOf(Color(0xB9233048), Color(0x99141D33), Color(0xB925304A))
-                                else listOf(Color(0xBFFFFFFF), Color(0xBCE7F8), Color(0xBFFFFFFF))
-                            )
-                        )
-                    }
+                .background(
+                    Brush.linearGradient(
+                        if (isDark) listOf(Color(0xB9233048), Color(0x99141D33), Color(0xB925304A))
+                        else listOf(Color(0xBFFFFFFF), Color(0xBCE7F8), Color(0xBFFFFFFF))
+                    ),
+                    RoundedCornerShape(28.dp)
                 )
                 .clip(RoundedCornerShape(28.dp))
                 .border(
