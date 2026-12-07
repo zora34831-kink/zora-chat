@@ -70,7 +70,7 @@ internal fun AccountRestoredScreen(isDark: Boolean, onContinue: () -> Unit) {
             verticalArrangement = Arrangement.spacedBy(11.dp)
         ) {
             Text("AKSES DIPULIHKAN", color = accent, fontSize = 11.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.2.sp)
-            Text("Admin telah memulihkan akun lu. Chat, profil, dan fitur ZORA CHAT dapat diakses kembali seperti biasa.", color = muted, fontSize = 13.sp, lineHeight = 20.sp)
+            Text("Admin telah memulihkan akun lu. Untuk keamanan, sesi lama akan ditutup dan kamu harus masuk ulang menggunakan Google sebelum membuka chat.", color = muted, fontSize = 13.sp, lineHeight = 20.sp)
             Text("STATUS: AKTIF KEMBALI", color = accent, fontSize = 10.sp, fontWeight = FontWeight.Bold)
         }
         Spacer(Modifier.height(22.dp))
@@ -80,7 +80,7 @@ internal fun AccountRestoredScreen(isDark: Boolean, onContinue: () -> Unit) {
             shape = RoundedCornerShape(17.dp),
             colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF477FB5))
         ) {
-            Text("LANJUTKAN KE ZORA CHAT", fontWeight = FontWeight.Bold)
+            Text("MASUK ULANG DENGAN GOOGLE", fontWeight = FontWeight.Bold)
         }
         Spacer(Modifier.height(14.dp))
         Text("ZORA CHAT • ACCOUNT SECURITY", color = muted.copy(alpha = .75f), fontSize = 10.sp, letterSpacing = 1.sp)
