@@ -226,7 +226,8 @@ private fun parseZoraUser(doc: DocumentSnapshot): ZoraUser {
         accountStatus = if (accountStatus == "suspended" && suspensionExpired) "active" else accountStatus,
         suspensionReason = doc.get("suspensionReason") as? String ?: "",
         suspendedUntil = suspendedUntil,
-        restoredNotice = doc.get("restoredNotice") as? Boolean ?: false,
+        restoredNotice = (doc.get("restoredNotice") as? Boolean)
+            ?: (accountStatus == "suspended" && suspensionExpired),
         showOnline = showOnline,
         showLastSeen = showLastSeen,
         notificationEnabled = doc.get("notificationEnabled") as? Boolean ?: true
@@ -541,7 +542,7 @@ private fun ZoraChatApp(activity: ComponentActivity) {
                     onContinue = {
                         val restoredUid = profile!!.uid
                         db.collection("users").document(restoredUid).update(
-                            mapOf("restoredNotice" to false, "online" to false, "lastSeen" to FieldValue.serverTimestamp())
+                            mapOf("accountStatus" to "active", "restoredNotice" to false, "online" to false, "lastSeen" to FieldValue.serverTimestamp())
                         ).addOnFailureListener { notice = zoraErrorMessage(it, "Gagal memperbarui status akun.") }
                         auth.signOut()
                         GoogleSignIn.getClient(activity, GoogleSignInOptions.DEFAULT_SIGN_IN).signOut()
