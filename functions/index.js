@@ -4,7 +4,6 @@ const { Timestamp, FieldValue } = require("firebase-admin/firestore");
 const { initializeApp } = require("firebase-admin/app");
 const { getFirestore } = require("firebase-admin/firestore");
 const { getMessaging } = require("firebase-admin/messaging");
-const crypto = require("node:crypto");
 
 initializeApp();
 const db = getFirestore();
@@ -179,67 +178,63 @@ exports.expireUnansweredCalls = onSchedule("every 1 minutes", async () => {
 // changing or reinstalling the Android app cannot bypass the limits.
 exports.detectAutomaticSpam = onDocumentCreated("chats/{chatId}/messages/{messageId}", async (event) => {
   const message = event.data?.data();
-  const uid = message?.senderId;
-  if (!uid) return;
+  const senderId = message?.senderId;
+  if (!senderId) return;
 
+  const chatId = String(event.params.chatId);
+  const eventTime = message.createdAt && typeof message.createdAt.toMillis === "function"
+    ? message.createdAt.toMillis()
+    : Date.parse(event.time || "") || Date.now();
   const nowMs = Date.now();
-  const windowMs = 60 * 1000;
-  const duplicateWindowMs = 5 * 60 * 1000;
-  const text = String(message.text || "").trim().toLowerCase();
-  const textHash = text
-    ? crypto.createHash("sha256").update(text).digest("hex")
-    : "";
-  const userRef = db.collection("users").doc(uid);
-  const counterRef = userRef.collection("security").doc("antiSpam");
+  const unansweredWindowMs = 5 * 60 * 1000;
+  const suspensionDurationMs = 30 * 60 * 1000;
+
+  const userRef = db.collection("users").doc(senderId);
+  const chatSpamRef = db.collection("chats").doc(chatId)
+    .collection("security").doc("unansweredSpam");
   const logRef = db.collection("moderation_logs").doc();
 
   await db.runTransaction(async (tx) => {
-    const [userSnap, counterSnap] = await Promise.all([
+    const [userSnap, spamSnap] = await Promise.all([
       tx.get(userRef),
-      tx.get(counterRef)
+      tx.get(chatSpamRef)
     ]);
     if (!userSnap.exists) return;
-    const accountStatus = userSnap.get("accountStatus") || "active";
-    if (accountStatus !== "active") return;
+    if ((userSnap.get("accountStatus") || "active") !== "active") return;
 
-    const oldEvents = Array.isArray(counterSnap.get("events"))
-      ? counterSnap.get("events")
-      : [];
-    const recent = oldEvents.filter((item) =>
-      item && typeof item.at === "number" &&
-      nowMs - item.at >= 0 && nowMs - item.at <= duplicateWindowMs
-    );
-    const current = {
-      at: nowMs,
-      chatId: String(event.params.chatId),
-      textHash
-    };
-    const windowEvents = [...recent, current].filter(
-      (item) => nowMs - item.at <= windowMs
-    );
-    const recentDuplicateCount = textHash
-      ? recent.filter((item) => item.textHash === textHash).length + 1
-      : 0;
-    const recentChatIds = new Set(
-      [...recent, current].filter((item) => nowMs - item.at <= 2 * 60 * 1000)
-        .map((item) => item.chatId)
-    );
+    const previousAt = Number(spamSnap.get("lastMessageAt") || 0);
+    // Ignore delayed/retried events older than the last message already processed.
+    if (eventTime < previousAt) return;
 
-    const reasons = [];
-    if (windowEvents.length >= 20) reasons.push("20 pesan dalam 1 menit");
-    if (recentChatIds.size >= 8) reasons.push("pesan massal ke 8 percakapan dalam 2 menit");
-    if (recentDuplicateCount >= 8) reasons.push("8 pesan berulang dalam 5 menit");
+    const previousSender = spamSnap.get("lastSenderId") || "";
+    const previousCount = Number(spamSnap.get("unansweredCount") || 0);
+    const previousWindowStart = Number(spamSnap.get("windowStartedAt") || 0);
+    const withinWindow = previousAt > 0 &&
+      eventTime - previousAt <= unansweredWindowMs &&
+      eventTime >= previousAt;
+    const sameSender = previousSender === senderId;
+    const count = sameSender && withinWindow ? previousCount + 1 : 1;
+    const windowStartedAt = sameSender && withinWindow
+      ? previousWindowStart
+      : eventTime;
 
-    tx.set(counterRef, {
-      events: [...recent, current].slice(-100),
+    tx.set(chatSpamRef, {
+      lastSenderId: senderId,
+      lastMessageAt: eventTime,
+      windowStartedAt,
+      unansweredCount: count,
       updatedAt: FieldValue.serverTimestamp()
     }, { merge: true });
 
-    if (reasons.length) {
-      const suspendedUntil = Timestamp.fromMillis(nowMs + 30 * 60 * 1000);
+    // A different participant sending a message resets the unanswered streak.
+    // Suspension is only possible after repeated consecutive messages without
+    // any reply from another participant in this same conversation.
+    if (count >= 10 && eventTime - windowStartedAt <= unansweredWindowMs) {
+      const suspendedUntil = Timestamp.fromMillis(nowMs + suspensionDurationMs);
+      const reason = "Mengirim 10 pesan berturut-turut dalam 5 menit tanpa balasan dari anggota percakapan.";
       tx.update(userRef, {
         accountStatus: "suspended",
-        suspensionReason: "Sistem mendeteksi aktivitas spam otomatis: " + reasons.join("; "),
+        suspensionReason: reason,
         suspendedUntil,
         restoredNotice: false,
         online: false,
@@ -247,11 +242,12 @@ exports.detectAutomaticSpam = onDocumentCreated("chats/{chatId}/messages/{messag
         autoSuspended: true
       });
       tx.set(logRef, {
-        uid,
-        type: "automatic_spam_suspension",
-        reasons,
+        uid: senderId,
+        type: "automatic_unanswered_spam_suspension",
+        reasons: [reason],
         messageId: event.params.messageId,
-        chatId: event.params.chatId,
+        chatId,
+        unansweredCount: count,
         createdAt: FieldValue.serverTimestamp(),
         suspendedUntil,
         durationMinutes: 30
