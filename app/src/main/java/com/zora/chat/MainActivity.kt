@@ -542,15 +542,18 @@ private fun ZoraChatApp(activity: ComponentActivity) {
                     onContinue = {
                         val restoredUid = profile!!.uid
                         db.collection("users").document(restoredUid).update(
-                            mapOf("accountStatus" to "active", "restoredNotice" to false, "online" to false, "lastSeen" to FieldValue.serverTimestamp())
-                        ).addOnFailureListener { notice = zoraErrorMessage(it, "Gagal memperbarui status akun.") }
-                        auth.signOut()
-                        GoogleSignIn.getClient(activity, GoogleSignInOptions.DEFAULT_SIGN_IN).signOut()
-                        signedUser = null
-                        profile = null
-                        selectedChat = null
-                        tab = "chat"
-                        notice = ""
+                            mapOf("accountStatus" to "active", "restoredNotice" to false)
+                        ).addOnSuccessListener {
+                            auth.signOut()
+                            GoogleSignIn.getClient(activity, GoogleSignInOptions.DEFAULT_SIGN_IN).signOut()
+                            signedUser = null
+                            profile = null
+                            selectedChat = null
+                            tab = "chat"
+                            notice = ""
+                        }.addOnFailureListener {
+                            notice = zoraErrorMessage(it, "Gagal menyelesaikan pemulihan akun. Coba lagi.")
+                        }
                     }
                 )
                 profile == null || profile?.username.isNullOrBlank() -> UsernameScreen(
