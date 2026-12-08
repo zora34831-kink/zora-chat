@@ -51,6 +51,8 @@ async function sendToUsers(uids, payload) {
 exports.notifyNewChatMessage = onDocumentCreated("chats/{chatId}/messages/{messageId}", async (event) => {
   const message = event.data?.data();
   if (!message || !message.senderId) return;
+  const senderSnap = await db.collection("users").doc(message.senderId).get();
+  if (!senderSnap.exists || (senderSnap.get("accountStatus") || "active") !== "active") return;
   const chatSnap = await db.collection("chats").doc(event.params.chatId).get();
   if (!chatSnap.exists) return;
   const chatRef = db.collection("chats").doc(event.params.chatId);
