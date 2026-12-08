@@ -58,7 +58,16 @@ service cloud.firestore {
         && request.auth.uid == uid
         && resource.data.get('restoredNotice', false) == true
         && request.resource.data.restoredNotice == false
-        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['restoredNotice'])
+        && request.resource.data.accountStatus == 'active'
+        && (
+          resource.data.get('accountStatus', 'active') == 'active'
+          || (
+            resource.data.get('accountStatus', 'active') == 'suspended'
+            && resource.data.get('suspendedUntil', request.time) is timestamp
+            && resource.data.suspendedUntil <= request.time
+          )
+        )
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['restoredNotice', 'accountStatus'])
       );
       allow delete: if isAdmin();
 
@@ -106,6 +115,17 @@ service cloud.firestore {
             )
           )
           || (
+            // Message send batch: update last-message metadata and increment recipients' unread counters together.
+            request.resource.data.memberIds == resource.data.memberIds
+            && request.resource.data.diff(resource.data).affectedKeys().hasOnly([
+              'lastMessage', 'lastSenderId', 'updatedAt', 'unreadCounts'
+            ])
+            && request.resource.data.lastSenderId == request.auth.uid
+            && request.resource.data.unreadCounts is map
+            && request.resource.data.unreadCounts.diff(resource.data.get('unreadCounts', {})).affectedKeys().hasOnly(resource.data.memberIds)
+            && !request.resource.data.unreadCounts.diff(resource.data.get('unreadCounts', {})).affectedKeys().hasAny([request.auth.uid])
+            && request.resource.data.unreadCounts.keys().hasOnly(resource.data.memberIds)
+          ) || (
             request.resource.data.memberIds == resource.data.memberIds
             && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['unreadCounts'])
             && request.resource.data.unreadCounts is map
