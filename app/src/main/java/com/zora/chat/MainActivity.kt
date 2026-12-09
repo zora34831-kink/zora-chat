@@ -1663,14 +1663,27 @@ private fun CallHistoryScreen(me: ZoraUser, isDark: Boolean, accent: Color, mute
             else -> LazyColumn(verticalArrangement = Arrangement.spacedBy(9.dp)) {
                 items(calls, key = { it.id }) { item ->
                     val outgoing = item.getString("callerId") == me.uid
-                    val type = if (item.getString("type") == "video") "Video call" else "Panggilan suara"
+                    val type = if (item.getString("type") == "video") "Panggilan video" else "Panggilan suara"
+                    val statusLabel = when (item.getString("status")) {
+                        "ringing" -> "Memanggil"
+                        "accepted" -> "Terhubung"
+                        "ended" -> "Selesai"
+                        "missed" -> "Tidak dijawab"
+                        "rejected" -> "Ditolak"
+                        "failed", "permission_denied" -> "Gagal tersambung"
+                        else -> "—"
+                    }
+                    val duration = item.getLong("durationSeconds") ?: 0L
                     Row(Modifier.fillMaxWidth().animateItem().animateContentSize().zoraGlassSurface(isDark).padding(14.dp), verticalAlignment = Alignment.CenterVertically) {
                         Icon(if (item.getString("type") == "video") Icons.Filled.VideoCall else Icons.Filled.Call, contentDescription = type, tint = accent, modifier = Modifier.size(24.dp))
                         Column(Modifier.weight(1f).padding(start = 12.dp)) {
                             Text(type, color = if (isDark) White else Color(0xFF14283B), fontWeight = FontWeight.SemiBold)
                             Text(if (outgoing) "Keluar" else "Masuk", color = muted, fontSize = 11.sp)
                         }
-                        Text(item.getString("status") ?: "—", color = muted, fontSize = 11.sp)
+                        Column(horizontalAlignment = Alignment.End) {
+                            Text(statusLabel, color = muted, fontSize = 11.sp)
+                            if (duration > 0L) Text(String.format(java.util.Locale.US, "%02d:%02d", duration / 60L, duration % 60L), color = muted, fontSize = 10.sp)
+                        }
                     }
                 }
             }
