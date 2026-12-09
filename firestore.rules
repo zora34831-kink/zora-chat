@@ -126,6 +126,24 @@ service cloud.firestore {
             && !request.resource.data.unreadCounts.diff(resource.data.get('unreadCounts', {})).affectedKeys().hasAny([request.auth.uid])
             && request.resource.data.unreadCounts.keys().hasOnly(resource.data.memberIds)
           ) || (
+            // Anggota hanya dapat membisukan notifikasi untuk akunnya sendiri.
+            request.resource.data.memberIds == resource.data.memberIds
+            && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['mutedBy'])
+            && request.resource.data.mutedBy is list
+            && (
+              (
+                request.resource.data.mutedBy.hasAll(resource.data.get('mutedBy', []))
+                && request.resource.data.mutedBy.size() == resource.data.get('mutedBy', []).size() + 1
+                && request.auth.uid in request.resource.data.mutedBy
+                && !(request.auth.uid in resource.data.get('mutedBy', []))
+              ) || (
+                resource.data.get('mutedBy', []).hasAll(request.resource.data.mutedBy)
+                && resource.data.get('mutedBy', []).size() == request.resource.data.mutedBy.size() + 1
+                && request.auth.uid in resource.data.get('mutedBy', [])
+                && !(request.auth.uid in request.resource.data.mutedBy)
+              )
+            )
+          ) || (
             // Anggota hanya dapat mengarsipkan percakapan untuk akunnya sendiri.
             request.resource.data.memberIds == resource.data.memberIds
             && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['archivedBy'])
