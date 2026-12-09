@@ -211,7 +211,9 @@ data class ChatMessage(
     val replyToSender: String = "",
     val reactionBy: Map<String, String> = emptyMap(),
     val pinnedBy: List<String> = emptyList(),
-    val edited: Boolean = false
+    val edited: Boolean = false,
+    val pollOptions: List<String> = emptyList(),
+    val pollVotes: Map<String, String> = emptyMap()
 )
 
 private fun parseZoraUser(doc: DocumentSnapshot): ZoraUser {
@@ -1852,6 +1854,9 @@ private fun ChatScreen(me: ZoraUser, chat: ChatPreview, isDark: Boolean, onBack:
     var selectedMessage by remember { mutableStateOf<ChatMessage?>(null) }
     var editingMessage by remember { mutableStateOf<ChatMessage?>(null) }
     var editDraft by remember { mutableStateOf("") }
+    var showPollDialog by remember { mutableStateOf(false) }
+    var pollQuestion by remember { mutableStateOf("") }
+    var pollOptionsDraft by remember { mutableStateOf(listOf("", "")) }
     var forwardingMessage by remember { mutableStateOf<ChatMessage?>(null) }
     var showDeleteDialog by remember { mutableStateOf(false) }
     var showMessageSearch by remember { mutableStateOf(false) }
@@ -1953,7 +1958,13 @@ private fun ChatScreen(me: ZoraUser, chat: ChatPreview, isDark: Boolean, onBack:
                                 if (uid != null && reaction != null) uid to reaction else null
                             }?.toMap() ?: emptyMap<String, String>(),
                             (d.get("pinnedBy") as? List<*>)?.filterIsInstance<String>().orEmpty(),
-                            d.getTimestamp("editedAt") != null)
+                            d.getTimestamp("editedAt") != null,
+                            (d.get("pollOptions") as? List<*>)?.filterIsInstance<String>().orEmpty(),
+                            (d.get("pollVotes") as? Map<*, *>)?.mapNotNull { (key, value) ->
+                                val uid = key as? String
+                                val option = value as? String
+                                if (uid != null && option != null) uid to option else null
+                            }?.toMap() ?: emptyMap<String, String>())
                     }.filterNot { me.uid in it.deletedFor }
                     if (messages.isNotEmpty()) db.collection("chats").document(chat.id).collection("messages")
                         .whereNotEqualTo("senderId", me.uid).get().addOnSuccessListener { unseen ->
@@ -2022,6 +2033,7 @@ private fun ChatScreen(me: ZoraUser, chat: ChatPreview, isDark: Boolean, onBack:
                 Icon(Icons.Filled.MoreVert, contentDescription = "Menu chat", tint = chatText, modifier = Modifier.clickable { showChatMenu = true }.padding(horizontal = 7.dp).size(24.dp))
                 DropdownMenu(expanded = showChatMenu, onDismissRequest = { showChatMenu = false }) {
                     DropdownMenuItem(text = { Text("Cari pesan") }, onClick = { showChatMenu = false; showMessageSearch = !showMessageSearch; messageSearch = "" })
+                    DropdownMenuItem(text = { Text("Buat jajak pendapat") }, onClick = { showChatMenu = false; showPollDialog = true; pollQuestion = ""; pollOptionsDraft = listOf("", "") })
                     DropdownMenuItem(text = { Text(if (showFavoritesOnly) "Tampilkan semua pesan" else "Pesan favorit chat ini") }, onClick = { showChatMenu = false; showFavoritesOnly = !showFavoritesOnly })
                     DropdownMenuItem(text = { Text(if (me.uid in chat.archivedBy) "Keluarkan dari arsip" else "Arsipkan percakapan") }, onClick = {
                         val update = if (me.uid in chat.archivedBy) FieldValue.arrayRemove(me.uid) else FieldValue.arrayUnion(me.uid)
@@ -2091,6 +2103,27 @@ private fun ChatScreen(me: ZoraUser, chat: ChatPreview, isDark: Boolean, onBack:
                         }
                         if (msg.deletedForAll) {
                             Text("Pesan ini dihapus untuk semua", color = chatMuted, fontSize = 12.sp, fontStyle = FontStyle.Italic)
+                        } else if (msg.mediaType == "poll") {
+                            Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                                Text("JAJAK PENDAPAT", color = if (mine || isDark) Soft else chatMuted, fontSize = 9.sp, fontWeight = FontWeight.Bold)
+                                Text(msg.text, color = if (mine || isDark) White else chatText, fontSize = 14.sp, fontWeight = FontWeight.SemiBold)
+                                msg.pollOptions.forEach { option ->
+                                    val count = msg.pollVotes.values.count { it == option }
+                                    val selected = msg.pollVotes[me.uid] == option
+                                    Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(10.dp))
+                                        .background(if (selected) Color(0x553E83B8) else if (isDark) Color(0x332D3D58) else Color(0xFFE5EEF4))
+                                        .clickable {
+                                            val ref = db.collection("chats").document(chat.id).collection("messages").document(msg.id)
+                                            if (selected) ref.update("pollVotes.${me.uid}", FieldValue.delete())
+                                            else ref.update("pollVotes.${me.uid}", option)
+                                        }.padding(horizontal = 9.dp, vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
+                                        Text(option, color = if (mine || isDark) White else chatText, fontSize = 12.sp, modifier = Modifier.weight(1f))
+                                        Text(count.toString(), color = if (mine || isDark) Soft else chatMuted, fontSize = 11.sp)
+                                        if (selected) Icon(Icons.Filled.Check, contentDescription = "Pilihan Anda", tint = chatAccent, modifier = Modifier.padding(start = 4.dp).size(14.dp))
+                                    }
+                                }
+                                Text("${msg.pollVotes.size} suara", color = if (mine || isDark) Soft else chatMuted, fontSize = 10.sp)
+                            }
                         } else if (msg.mediaType == "sticker") {
                             AsyncImage(model = msg.mediaUrl, contentDescription = "Stiker", modifier = Modifier.size(150.dp), contentScale = ContentScale.Fit)
                         } else if (msg.mediaType == "audio") {
@@ -2408,6 +2441,65 @@ private fun ChatScreen(me: ZoraUser, chat: ChatPreview, isDark: Boolean, onBack:
                 }) { Text("Simpan") }
             },
             dismissButton = { ZoraTextButton(onClick = { editingMessage = null; editDraft = "" }) { Text("Batal") } },
+            containerColor = MaterialTheme.colorScheme.surface
+        )
+    }
+    if (showPollDialog) {
+        ZoraAlertDialog(
+            onDismissRequest = { showPollDialog = false },
+            title = { Text("Buat jajak pendapat") },
+            text = {
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    OutlinedTextField(value = pollQuestion, onValueChange = { pollQuestion = it.take(180) }, modifier = Modifier.fillMaxWidth(), label = { Text("Pertanyaan") }, maxLines = 2)
+                    pollOptionsDraft.forEachIndexed { index, option ->
+                        OutlinedTextField(
+                            value = option,
+                            onValueChange = { value -> pollOptionsDraft = pollOptionsDraft.toMutableList().also { it[index] = value.take(80) } },
+                            modifier = Modifier.fillMaxWidth(),
+                            label = { Text("Pilihan " + (index + 1)) },
+                            singleLine = true
+                        )
+                    }
+                    if (pollOptionsDraft.size < 5) TextButton(onClick = { pollOptionsDraft = pollOptionsDraft + "" }) { Text("Tambah pilihan") }
+                }
+            },
+            confirmButton = {
+                ZoraTextButton(onClick = {
+                    val question = pollQuestion.trim()
+                    val options = pollOptionsDraft.map { it.trim() }.filter { it.isNotBlank() }.distinct()
+                    if (question.isNotBlank() && options.size >= 2 && !sending) {
+                        sending = true
+                        val chatRef = db.collection("chats").document(chat.id)
+                        val messageRef = chatRef.collection("messages").document()
+                        val payload = mapOf<String, Any>(
+                            "text" to question,
+                            "senderId" to me.uid,
+                            "createdAt" to FieldValue.serverTimestamp(),
+                            "readBy" to listOf(me.uid),
+                            "deliveredTo" to listOf(me.uid),
+                            "mediaType" to "poll",
+                            "pollOptions" to options,
+                            "pollVotes" to emptyMap<String, String>()
+                        )
+                        db.runBatch { batch ->
+                            batch.set(messageRef, payload)
+                            batch.update(chatRef, mapOf("memberIds" to currentMemberIds, "lastMessage" to "Jajak pendapat: $question", "lastSenderId" to me.uid, "updatedAt" to FieldValue.serverTimestamp()))
+                            currentMemberIds.filter { it != me.uid }.forEach { memberId ->
+                                batch.update(chatRef, FieldPath.of("unreadCounts", memberId), FieldValue.increment(1))
+                            }
+                        }.addOnSuccessListener {
+                            showPollDialog = false
+                            pollQuestion = ""
+                            pollOptionsDraft = listOf("", "")
+                            sending = false
+                        }.addOnFailureListener {
+                            error = zoraErrorMessage(it, "Jajak pendapat gagal dikirim.")
+                            sending = false
+                        }
+                    }
+                }) { Text("Kirim jajak pendapat") }
+            },
+            dismissButton = { ZoraTextButton(onClick = { showPollDialog = false }) { Text("Batal") } },
             containerColor = MaterialTheme.colorScheme.surface
         )
     }
