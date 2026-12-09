@@ -27,13 +27,25 @@ class ZoraMessagingService : FirebaseMessagingService() {
     override fun onMessageReceived(message: RemoteMessage) {
         val chatId = message.data["chatId"]
         val messageId = message.data["messageId"]
-        FirebaseAuth.getInstance().currentUser?.uid?.let { uid ->
-            if (!chatId.isNullOrBlank() && !messageId.isNullOrBlank()) {
-                FirebaseFirestore.getInstance().collection("chats").document(chatId)
-                    .collection("messages").document(messageId)
-                    .update("deliveredTo", com.google.firebase.firestore.FieldValue.arrayUnion(uid))
-            }
+        val uid = FirebaseAuth.getInstance().currentUser?.uid
+        if (!chatId.isNullOrBlank() && !messageId.isNullOrBlank() && uid != null) {
+            FirebaseFirestore.getInstance().collection("chats").document(chatId)
+                .collection("messages").document(messageId)
+                .update("deliveredTo", FieldValue.arrayUnion(uid))
         }
+        val isIncomingCall = message.data["type"] == "call" || !message.data["callId"].isNullOrBlank()
+        if (!isIncomingCall && !chatId.isNullOrBlank() && uid != null) {
+            FirebaseFirestore.getInstance().collection("chats").document(chatId).get()
+                .addOnSuccessListener { chat ->
+                    val mutedBy = (chat.get("mutedBy") as? List<*>)?.filterIsInstance<String>().orEmpty()
+                    if (uid !in mutedBy) showNotification(message)
+                }
+                .addOnFailureListener { showNotification(message) }
+        } else showNotification(message)
+    }
+
+    private fun showNotification(message: RemoteMessage) {
+        val chatId = message.data["chatId"]
         val title = message.notification?.title ?: message.data["title"] ?: "ZORA CHAT"
         val body = message.notification?.body ?: message.data["body"] ?: "Ada pembaruan baru."
         val manager = getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
