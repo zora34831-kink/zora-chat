@@ -49,6 +49,7 @@ import androidx.compose.material.icons.filled.Call
 import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.DoneAll
 import androidx.compose.material.icons.filled.MoreVert
+import androidx.compose.material.icons.filled.Star
 import androidx.compose.material.icons.filled.VideoCall
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
@@ -202,7 +203,8 @@ data class ChatMessage(
     val mediaUrl: String = "",
     val mediaType: String = "",
     val viewOnce: Boolean = false,
-    val viewedBy: List<String> = emptyList()
+    val viewedBy: List<String> = emptyList(),
+    val favoriteBy: List<String> = emptyList()
 )
 
 private fun parseZoraUser(doc: DocumentSnapshot): ZoraUser {
@@ -1814,6 +1816,8 @@ private fun ChatScreen(me: ZoraUser, chat: ChatPreview, isDark: Boolean, onBack:
     }
     var selectedMessage by remember { mutableStateOf<ChatMessage?>(null) }
     var showDeleteDialog by remember { mutableStateOf(false) }
+    var showMessageSearch by remember { mutableStateOf(false) }
+    var messageSearch by remember { mutableStateOf("") }
     var deleteError by remember { mutableStateOf("") }
     var showContacts by remember { mutableStateOf(false) }
     var showChatMenu by remember { mutableStateOf(false) }
@@ -1900,7 +1904,8 @@ private fun ChatScreen(me: ZoraUser, chat: ChatPreview, isDark: Boolean, onBack:
                             d.getBoolean("deletedForAll") == true,
                             d.getString("mediaUrl").orEmpty(), d.getString("mediaType").orEmpty(),
                             d.getBoolean("viewOnce") == true,
-                            (d.get("viewedBy") as? List<*>)?.filterIsInstance<String>().orEmpty())
+                            (d.get("viewedBy") as? List<*>)?.filterIsInstance<String>().orEmpty(),
+                            (d.get("favoriteBy") as? List<*>)?.filterIsInstance<String>().orEmpty())
                     }.filterNot { me.uid in it.deletedFor }
                     if (messages.isNotEmpty()) db.collection("chats").document(chat.id).collection("messages")
                         .whereNotEqualTo("senderId", me.uid).get().addOnSuccessListener { unseen ->
@@ -1968,6 +1973,7 @@ private fun ChatScreen(me: ZoraUser, chat: ChatPreview, isDark: Boolean, onBack:
             Box {
                 Icon(Icons.Filled.MoreVert, contentDescription = "Menu chat", tint = chatText, modifier = Modifier.clickable { showChatMenu = true }.padding(horizontal = 7.dp).size(24.dp))
                 DropdownMenu(expanded = showChatMenu, onDismissRequest = { showChatMenu = false }) {
+                    DropdownMenuItem(text = { Text("Cari pesan") }, onClick = { showChatMenu = false; showMessageSearch = !showMessageSearch; messageSearch = "" })
                     if (chat.isGroup) DropdownMenuItem(text = { Text("Anggota grup") }, onClick = {
                         showChatMenu = false
                         showGroupMembers = true
@@ -1984,12 +1990,29 @@ private fun ChatScreen(me: ZoraUser, chat: ChatPreview, isDark: Boolean, onBack:
                 }
             }
         }
+        if (showMessageSearch) {
+            OutlinedTextField(
+                value = messageSearch,
+                onValueChange = { messageSearch = it.take(120) },
+                modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 6.dp),
+                singleLine = true,
+                label = { Text("Cari isi percakapan") },
+                trailingIcon = { TextButton(onClick = { showMessageSearch = false; messageSearch = "" }) { Text("Tutup") } }
+            )
+        }
         HorizontalDivider(color = if (isDark) Panel2 else Color(0xFFDCE6EC))
+        val visibleMessages = messages.filter { messageSearch.isBlank() || it.text.contains(messageSearch, ignoreCase = true) }
         LazyColumn(Modifier.weight(1f).fillMaxWidth(), state = listState, contentPadding = PaddingValues(12.dp), verticalArrangement = Arrangement.spacedBy(7.dp)) {
-            items(messages, key = { it.id }) { msg ->
+            items(visibleMessages, key = { it.id }) { msg ->
                 val mine = msg.senderId == me.uid
                 Row(Modifier.fillMaxWidth(), horizontalArrangement = if (mine) Arrangement.End else Arrangement.Start) {
                     Column(Modifier.widthIn(max = 300.dp).clip(RoundedCornerShape(18.dp)).background(Brush.linearGradient(if (mine) listOf(Color(0xE64B5F9C), Color(0xD934477D)) else if (isDark) listOf(Color(0xD9232E49), Color(0xB8141D33)) else listOf(Color(0xF7FFFFFF), Color(0xDDEAF5F7)))).border(1.dp, Color.White.copy(alpha = if (isDark) .14f else .65f), RoundedCornerShape(18.dp)).pointerInput(msg.id) { detectTapGestures(onLongPress = { selectedMessage = msg; showDeleteDialog = true }) }.padding(horizontal = 14.dp, vertical = 10.dp)) {
+                        if (me.uid in msg.favoriteBy && !msg.deletedForAll) {
+                            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                                Icon(Icons.Filled.Star, contentDescription = "Pesan favorit", tint = Color(0xFFFFD166), modifier = Modifier.size(13.dp))
+                                Text("Pesan favorit", color = if (mine || isDark) Soft else chatMuted, fontSize = 10.sp)
+                            }
+                        }
                         if (msg.deletedForAll) {
                             Text("Pesan ini dihapus untuk semua", color = chatMuted, fontSize = 12.sp, fontStyle = FontStyle.Italic)
                         } else if (msg.mediaType == "sticker") {
@@ -2151,11 +2174,18 @@ private fun ChatScreen(me: ZoraUser, chat: ChatPreview, isDark: Boolean, onBack:
             text = {
                 Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     Text(if (target.deletedForAll) "Pesan ini sudah dihapus untuk semua." else target.text, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 3)
-                    Text("Pilih cara menghapus pesan ini.", color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = 12.sp)
+                    Text("Kelola pesan atau hapus dari percakapan.", color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = 12.sp)
                 }
             },
             confirmButton = {
                 Column(horizontalAlignment = Alignment.End) {
+                    ZoraTextButton(onClick = {
+                        val favoriteRef = db.collection("chats").document(chat.id).collection("messages").document(target.id)
+                        val operation = if (me.uid in target.favoriteBy) FieldValue.arrayRemove(me.uid) else FieldValue.arrayUnion(me.uid)
+                        favoriteRef.update("favoriteBy", operation)
+                            .addOnSuccessListener { showDeleteDialog = false; selectedMessage = null; deleteError = "" }
+                            .addOnFailureListener { deleteError = zoraErrorMessage(it, "Gagal mengubah pesan favorit."); showDeleteDialog = false; selectedMessage = null }
+                    }) { Text(if (me.uid in target.favoriteBy) "Hapus dari favorit" else "Simpan ke favorit") }
                     ZoraTextButton(onClick = {
                         db.collection("chats").document(chat.id).collection("messages").document(target.id)
                             .update("deletedFor", FieldValue.arrayUnion(me.uid))
