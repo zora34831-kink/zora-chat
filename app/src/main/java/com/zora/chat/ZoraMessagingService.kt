@@ -35,10 +35,18 @@ class ZoraMessagingService : FirebaseMessagingService() {
         }
         val isIncomingCall = message.data["type"] == "call" || !message.data["callId"].isNullOrBlank()
         if (!isIncomingCall && !chatId.isNullOrBlank() && uid != null) {
-            FirebaseFirestore.getInstance().collection("chats").document(chatId).get()
-                .addOnSuccessListener { chat ->
-                    val mutedBy = (chat.get("mutedBy") as? List<*>)?.filterIsInstance<String>().orEmpty()
-                    if (uid !in mutedBy) showNotification(message)
+            val firestore = FirebaseFirestore.getInstance()
+            val senderUid = message.data["senderUid"]
+            firestore.collection("users").document(uid).get()
+                .addOnSuccessListener userCheck@ { user ->
+                    val blockedUsers = (user.get("blockedUsers") as? List<*>)?.filterIsInstance<String>().orEmpty()
+                    if (!senderUid.isNullOrBlank() && senderUid in blockedUsers) return@userCheck
+                    firestore.collection("chats").document(chatId).get()
+                        .addOnSuccessListener chatCheck@ { chat ->
+                            val mutedBy = (chat.get("mutedBy") as? List<*>)?.filterIsInstance<String>().orEmpty()
+                            if (uid !in mutedBy) showNotification(message)
+                        }
+                        .addOnFailureListener { showNotification(message) }
                 }
                 .addOnFailureListener { showNotification(message) }
         } else showNotification(message)
