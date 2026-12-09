@@ -165,7 +165,7 @@ class WebRtcCallActivity : Activity() {
             maxLines = 1
         })
         identityTitle.addView(TextView(this).apply {
-            text = if (videoCall) "Video call ZORA" else "Panggilan suara ZORA"
+            text = if (videoCall) "Panggilan video ZORA" else "Panggilan suara ZORA"
             textSize = 11f
             setTextColor(mutedTextColor)
         })
@@ -290,16 +290,16 @@ class WebRtcCallActivity : Activity() {
         root.addView(controls, LinearLayout.LayoutParams(-1, 78).apply { topMargin = 16 })
         setContentView(root)
 
-        addControl("Mute") {
+        addControl("Bisukan") {
             muted = !muted
             localAudio?.setEnabled(!muted)
-            (it as TextView).text = if (muted) "Unmute" else "Mute"
+            (it as TextView).text = if (muted) "Nyalakan suara" else "Bisukan"
             it.alpha = if (muted) .72f else 1f
         }
         if (videoCall) addControl("Kamera") {
             cameraEnabled = !cameraEnabled
             localVideo?.setEnabled(cameraEnabled)
-            (it as TextView).text = if (cameraEnabled) "Kamera" else "Kamera off"
+            (it as TextView).text = if (cameraEnabled) "Kamera" else "Kamera mati"
             it.alpha = if (cameraEnabled) 1f else .72f
         }
         if (videoCall) addControl("Balik") {
@@ -312,10 +312,10 @@ class WebRtcCallActivity : Activity() {
                 }
             })
         }
-        addControl("Speaker") {
+        addControl("Suara luar") {
             speakerEnabled = !speakerEnabled
             (getSystemService(AUDIO_SERVICE) as AudioManager).isSpeakerphoneOn = speakerEnabled
-            (it as TextView).text = if (speakerEnabled) "Speaker" else "Earpiece"
+            (it as TextView).text = if (speakerEnabled) "Suara luar" else "Suara ponsel"
             it.alpha = if (speakerEnabled) 1f else .72f
         }
         addControl("Akhiri", danger = true) { endCall("ended") }
