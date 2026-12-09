@@ -206,7 +206,10 @@ data class ChatMessage(
     val viewedBy: List<String> = emptyList(),
     val favoriteBy: List<String> = emptyList(),
     val replyToText: String = "",
-    val replyToSender: String = ""
+    val replyToSender: String = "",
+    val reactionBy: Map<String, String> = emptyMap(),
+    val pinnedBy: List<String> = emptyList(),
+    val edited: Boolean = false
 )
 
 private fun parseZoraUser(doc: DocumentSnapshot): ZoraUser {
@@ -1833,6 +1836,8 @@ private fun ChatScreen(me: ZoraUser, chat: ChatPreview, isDark: Boolean, onBack:
         if (granted) beginVoiceRecording() else error = "Izin mikrofon diperlukan untuk merekam VN."
     }
     var selectedMessage by remember { mutableStateOf<ChatMessage?>(null) }
+    var editingMessage by remember { mutableStateOf<ChatMessage?>(null) }
+    var editDraft by remember { mutableStateOf("") }
     var forwardingMessage by remember { mutableStateOf<ChatMessage?>(null) }
     var showDeleteDialog by remember { mutableStateOf(false) }
     var showMessageSearch by remember { mutableStateOf(false) }
@@ -1925,7 +1930,12 @@ private fun ChatScreen(me: ZoraUser, chat: ChatPreview, isDark: Boolean, onBack:
                             d.getBoolean("viewOnce") == true,
                             (d.get("viewedBy") as? List<*>)?.filterIsInstance<String>().orEmpty(),
                             (d.get("favoriteBy") as? List<*>)?.filterIsInstance<String>().orEmpty(),
-                            d.getString("replyToText").orEmpty(), d.getString("replyToSender").orEmpty())
+                            d.getString("replyToText").orEmpty(), d.getString("replyToSender").orEmpty(),
+                            ((d.get("reactionBy") as? Map<*, *>)?.mapNotNull { (key, value) ->
+                                (key as? String)?.let { uid -> (value as? String)?.let { uid to it } }
+                            } ?: emptyMap()),
+                            (d.get("pinnedBy") as? List<*>)?.filterIsInstance<String>().orEmpty(),
+                            d.getTimestamp("editedAt") != null)
                     }.filterNot { me.uid in it.deletedFor }
                     if (messages.isNotEmpty()) db.collection("chats").document(chat.id).collection("messages")
                         .whereNotEqualTo("senderId", me.uid).get().addOnSuccessListener { unseen ->
@@ -2027,6 +2037,9 @@ private fun ChatScreen(me: ZoraUser, chat: ChatPreview, isDark: Boolean, onBack:
                 val mine = msg.senderId == me.uid
                 Row(Modifier.fillMaxWidth(), horizontalArrangement = if (mine) Arrangement.End else Arrangement.Start) {
                     Column(Modifier.widthIn(max = 300.dp).clip(RoundedCornerShape(18.dp)).background(Brush.linearGradient(if (mine) listOf(Color(0xE64B5F9C), Color(0xD934477D)) else if (isDark) listOf(Color(0xD9232E49), Color(0xB8141D33)) else listOf(Color(0xF7FFFFFF), Color(0xDDEAF5F7)))).border(1.dp, Color.White.copy(alpha = if (isDark) .14f else .65f), RoundedCornerShape(18.dp)).pointerInput(msg.id) { detectTapGestures(onLongPress = { selectedMessage = msg; showDeleteDialog = true }) }.padding(horizontal = 14.dp, vertical = 10.dp)) {
+                        if (me.uid in msg.pinnedBy && !msg.deletedForAll) {
+                            Text("Disematkan untuk Anda", color = if (mine || isDark) Soft else chatMuted, fontSize = 10.sp, fontWeight = FontWeight.SemiBold)
+                        }
                         if (me.uid in msg.favoriteBy && !msg.deletedForAll) {
                             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
                                 Icon(Icons.Filled.Star, contentDescription = "Pesan favorit", tint = Color(0xFFFFD166), modifier = Modifier.size(13.dp))
@@ -2056,6 +2069,22 @@ private fun ChatScreen(me: ZoraUser, chat: ChatPreview, isDark: Boolean, onBack:
                         } else if (msg.mediaUrl.isNotBlank()) {
                             AsyncImage(model = msg.mediaUrl, contentDescription = "Foto", modifier = Modifier.widthIn(max = 240.dp).heightIn(max = 260.dp), contentScale = ContentScale.Crop)
                         } else Text(msg.text, color = if (mine || isDark) White else chatText, fontSize = 14.sp)
+                        if (msg.edited && !msg.deletedForAll) {
+                            Text("Diedit", color = if (mine || isDark) Soft else chatMuted, fontSize = 9.sp, modifier = Modifier.align(Alignment.End))
+                        }
+                        if (msg.reactionBy.isNotEmpty() && !msg.deletedForAll) {
+                            Row(horizontalArrangement = Arrangement.spacedBy(4.dp), modifier = Modifier.padding(top = 4.dp)) {
+                                msg.reactionBy.values.groupingBy { it }.eachCount().forEach { (emoji, count) ->
+                                    Text("$emoji $count", color = if (isDark || mine) White else chatText, fontSize = 10.sp,
+                                        modifier = Modifier.clip(RoundedCornerShape(12.dp)).background(if (isDark) Color(0x553C5274) else Color(0xFFE3EDF5))
+                                            .clickable {
+                                                val ref = db.collection("chats").document(chat.id).collection("messages").document(msg.id)
+                                                if (msg.reactionBy[me.uid] == emoji) ref.update("reactionBy.${me.uid}", FieldValue.delete())
+                                                else ref.update("reactionBy.${me.uid}", emoji)
+                                            }.padding(horizontal = 7.dp, vertical = 3.dp))
+                                }
+                            }
+                        }
                         if (mine) {
                             val peerIds = currentMemberIds.filter { it != me.uid }
                             val isRead = peerIds.isNotEmpty() && peerIds.all { it in msg.readBy }
@@ -2230,6 +2259,19 @@ private fun ChatScreen(me: ZoraUser, chat: ChatPreview, isDark: Boolean, onBack:
                 Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     Text(if (target.deletedForAll) "Pesan ini sudah dihapus untuk semua." else target.text, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 3)
                     Text("Kelola pesan atau hapus dari percakapan.", color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = 12.sp)
+                    if (!target.deletedForAll) {
+                        Row(horizontalArrangement = Arrangement.spacedBy(2.dp)) {
+                            listOf("👍", "❤️", "😂", "😮", "😢", "🙏").forEach { emoji ->
+                                Text(emoji, modifier = Modifier.clip(RoundedCornerShape(10.dp)).clickable {
+                                    val ref = db.collection("chats").document(chat.id).collection("messages").document(target.id)
+                                    if (target.reactionBy[me.uid] == emoji) ref.update("reactionBy.${me.uid}", FieldValue.delete())
+                                    else ref.update("reactionBy.${me.uid}", emoji)
+                                    showDeleteDialog = false
+                                    selectedMessage = null
+                                }.padding(5.dp))
+                            }
+                        }
+                    }
                 }
             },
             confirmButton = {
@@ -2247,6 +2289,19 @@ private fun ChatScreen(me: ZoraUser, chat: ChatPreview, isDark: Boolean, onBack:
                             contactsLoading = false
                         }.addOnFailureListener { contactError = zoraErrorMessage(it, "Kontak gagal dimuat."); contactsLoading = false }
                     }) { Text("Teruskan pesan") }
+                    if (!target.deletedForAll) ZoraTextButton(onClick = {
+                        val pinRef = db.collection("chats").document(chat.id).collection("messages").document(target.id)
+                        val change = if (me.uid in target.pinnedBy) FieldValue.arrayRemove(me.uid) else FieldValue.arrayUnion(me.uid)
+                        pinRef.update("pinnedBy", change)
+                            .addOnSuccessListener { showDeleteDialog = false; selectedMessage = null; deleteError = "" }
+                            .addOnFailureListener { deleteError = zoraErrorMessage(it, "Gagal mengubah sematan."); showDeleteDialog = false; selectedMessage = null }
+                    }) { Text(if (me.uid in target.pinnedBy) "Lepas sematan saya" else "Sematkan untuk saya") }
+                    if (isMine && !target.deletedForAll && target.mediaUrl.isBlank()) ZoraTextButton(onClick = {
+                        editingMessage = target
+                        editDraft = target.text
+                        showDeleteDialog = false
+                        selectedMessage = null
+                    }) { Text("Edit pesan") }
                     ZoraTextButton(onClick = {
                         val favoriteRef = db.collection("chats").document(chat.id).collection("messages").document(target.id)
                         val operation = if (me.uid in target.favoriteBy) FieldValue.arrayRemove(me.uid) else FieldValue.arrayUnion(me.uid)
@@ -2280,6 +2335,40 @@ private fun ChatScreen(me: ZoraUser, chat: ChatPreview, isDark: Boolean, onBack:
                     ZoraTextButton(onClick = { showDeleteDialog = false; selectedMessage = null }) { Text("Batal") }
                 }
             },
+            containerColor = MaterialTheme.colorScheme.surface
+        )
+    }
+    if (editingMessage != null) {
+        val target = editingMessage!!
+        ZoraAlertDialog(
+            onDismissRequest = { editingMessage = null; editDraft = "" },
+            title = { Text("Edit pesan") },
+            text = {
+                OutlinedTextField(
+                    value = editDraft,
+                    onValueChange = { editDraft = it.take(4000) },
+                    modifier = Modifier.fillMaxWidth(),
+                    label = { Text("Isi pesan") },
+                    maxLines = 5
+                )
+            },
+            confirmButton = {
+                ZoraTextButton(onClick = {
+                    val value = editDraft.trim()
+                    if (value.isNotBlank()) {
+                        val messageRef = db.collection("chats").document(chat.id).collection("messages").document(target.id)
+                        val chatRef = db.collection("chats").document(chat.id)
+                        val batch = db.batch()
+                        batch.update(messageRef, mapOf("text" to value, "editedAt" to FieldValue.serverTimestamp()))
+                        if (chat.lastSenderId == me.uid && chat.lastMessage == target.text) {
+                            batch.update(chatRef, mapOf("lastMessage" to value, "updatedAt" to FieldValue.serverTimestamp()))
+                        }
+                        batch.commit().addOnSuccessListener { editingMessage = null; editDraft = ""; deleteError = "" }
+                            .addOnFailureListener { deleteError = zoraErrorMessage(it, "Pesan gagal diedit."); editingMessage = null; editDraft = "" }
+                    }
+                }) { Text("Simpan") }
+            },
+            dismissButton = { ZoraTextButton(onClick = { editingMessage = null; editDraft = "" }) { Text("Batal") } },
             containerColor = MaterialTheme.colorScheme.surface
         )
     }
