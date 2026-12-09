@@ -632,9 +632,11 @@ class WebRtcCallActivity : Activity() {
         status.text = if (state == "missed") "Tidak dijawab" else "Mengakhiri panggilan..."
         mainHandler.removeCallbacks(durationTicker)
         if (connected) durationSeconds = ((SystemClock.elapsedRealtime() - connectedAtElapsed) / 1000L).coerceAtLeast(0L)
-        val update = mutableMapOf<String, Any>("status" to state, "endedAt" to FieldValue.serverTimestamp())
-        if (connected) update["durationSeconds"] = durationSeconds
-        callRef.update(update).addOnCompleteListener { finish() }
+        callRef.update(mapOf("status" to state, "endedAt" to FieldValue.serverTimestamp()))
+            .addOnCompleteListener {
+                if (connected) callRef.update("durationSeconds", durationSeconds)
+                finish()
+            }
     }
 
     @Deprecated("Deprecated in Android API")
