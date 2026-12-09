@@ -512,6 +512,7 @@ class WebRtcCallActivity : Activity() {
                     override fun onCameraFreezed(errorDescription: String) { runOnUiThread { localVideoHint?.text = "Kamera terhenti"; localVideoHint?.visibility = View.VISIBLE } }
                     override fun onCameraOpening(cameraName: String) { runOnUiThread { localVideoHint?.text = "Menyiapkan kamera..."; localVideoHint?.visibility = View.VISIBLE } }
                     override fun onFirstFrameAvailable() { runOnUiThread { localVideoHint?.visibility = View.GONE } }
+                    override fun onCameraClosed() {}
                 }) as? CameraVideoCapturer
                 videoSource = f.createVideoSource(false)
                 val textureHelper = SurfaceTextureHelper.create("ZoraCamera", egl!!.eglBaseContext)
