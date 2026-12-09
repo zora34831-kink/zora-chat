@@ -304,7 +304,7 @@ service cloud.firestore {
         && request.auth.uid in resource.data.participants
         && request.resource.data.participants == resource.data.participants
         && request.resource.data.diff(resource.data).affectedKeys().hasOnly([
-          'status', 'acceptedBy', 'acceptedAt', 'offerSdp', 'answerSdp', 'mediaStartedAt', 'endedAt'
+          'status', 'acceptedBy', 'acceptedAt', 'offerSdp', 'answerSdp', 'mediaStartedAt', 'connectedAt', 'durationSeconds', 'endedAt'
         ])
         && (
           !request.resource.data.diff(resource.data).affectedKeys().hasAny(['status'])
@@ -348,6 +348,22 @@ service cloud.firestore {
         && (
           !request.resource.data.diff(resource.data).affectedKeys().hasAny(['answerSdp'])
           || request.auth.uid == resource.data.receiverId
+        )
+        && (
+          !request.resource.data.diff(resource.data).affectedKeys().hasAny(['connectedAt'])
+          || (
+            resource.data.status == 'accepted'
+            && request.resource.data.connectedAt is timestamp
+          )
+        )
+        && (
+          !request.resource.data.diff(resource.data).affectedKeys().hasAny(['durationSeconds'])
+          || (
+            request.resource.data.get('status', resource.data.status) in ['ended', 'failed']
+            && request.resource.data.durationSeconds is int
+            && request.resource.data.durationSeconds >= 0
+            && request.resource.data.durationSeconds <= 86400
+          )
         )
         && (
           !request.resource.data.diff(resource.data).affectedKeys().hasAny(['endedAt'])
