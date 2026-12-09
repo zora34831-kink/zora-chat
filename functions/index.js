@@ -78,11 +78,17 @@ exports.notifyNewChatMessage = onDocumentCreated("chats/{chatId}/messages/{messa
     return unread;
   });
   const body = String(message.text || "Pesan baru").slice(0, 180);
-  await sendToUsers(unreadRecipients, {
+  const mutedBy = new Set((chatSnap.get("mutedBy") || []).filter((uid) => typeof uid === "string"));
+  const recipientDocs = await Promise.all(unreadRecipients.map((uid) => db.collection("users").doc(uid).get()));
+  const notificationRecipients = recipientDocs
+    .filter((doc) => doc.exists && !mutedBy.has(doc.id))
+    .filter((doc) => !(doc.get("blockedUsers") || []).includes(message.senderId))
+    .map((doc) => doc.id);
+  await sendToUsers(notificationRecipients, {
     // High-priority data delivery lets Android wake the messaging service promptly.
     // The app records deliveredTo only after the recipient device receives this message.
     android: { priority: "high", ttl: 60 * 60 * 1000 },
-    data: { type: "chat", chatId: event.params.chatId, messageId: event.params.messageId, title: "Pesan baru", body }
+    data: { type: "chat", chatId: event.params.chatId, messageId: event.params.messageId, senderUid: String(message.senderId), title: "Pesan baru", body }
   });
 });
 
