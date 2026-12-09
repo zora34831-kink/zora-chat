@@ -1855,6 +1855,7 @@ private fun ChatScreen(me: ZoraUser, chat: ChatPreview, isDark: Boolean, onBack:
     var forwardingMessage by remember { mutableStateOf<ChatMessage?>(null) }
     var showDeleteDialog by remember { mutableStateOf(false) }
     var showMessageSearch by remember { mutableStateOf(false) }
+    var showFavoritesOnly by remember(chat.id) { mutableStateOf(false) }
     var messageSearch by remember { mutableStateOf("") }
     var deleteError by remember { mutableStateOf("") }
     var showContacts by remember { mutableStateOf(false) }
@@ -2020,6 +2021,7 @@ private fun ChatScreen(me: ZoraUser, chat: ChatPreview, isDark: Boolean, onBack:
                 Icon(Icons.Filled.MoreVert, contentDescription = "Menu chat", tint = chatText, modifier = Modifier.clickable { showChatMenu = true }.padding(horizontal = 7.dp).size(24.dp))
                 DropdownMenu(expanded = showChatMenu, onDismissRequest = { showChatMenu = false }) {
                     DropdownMenuItem(text = { Text("Cari pesan") }, onClick = { showChatMenu = false; showMessageSearch = !showMessageSearch; messageSearch = "" })
+                    DropdownMenuItem(text = { Text(if (showFavoritesOnly) "Tampilkan semua pesan" else "Pesan favorit chat ini") }, onClick = { showChatMenu = false; showFavoritesOnly = !showFavoritesOnly })
                     DropdownMenuItem(text = { Text(if (me.uid in chat.archivedBy) "Keluarkan dari arsip" else "Arsipkan percakapan") }, onClick = {
                         val update = if (me.uid in chat.archivedBy) FieldValue.arrayRemove(me.uid) else FieldValue.arrayUnion(me.uid)
                         db.collection("chats").document(chat.id).update("archivedBy", update)
@@ -2058,8 +2060,12 @@ private fun ChatScreen(me: ZoraUser, chat: ChatPreview, isDark: Boolean, onBack:
                 trailingIcon = { TextButton(onClick = { showMessageSearch = false; messageSearch = "" }) { Text("Tutup") } }
             )
         }
+        if (showFavoritesOnly) Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 4.dp), verticalAlignment = Alignment.CenterVertically) {
+            Text("PESAN FAVORIT CHAT INI", color = chatAccent, fontSize = 10.sp, fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f))
+            TextButton(onClick = { showFavoritesOnly = false }) { Text("Tampilkan semua") }
+        }
         HorizontalDivider(color = if (isDark) Panel2 else Color(0xFFDCE6EC))
-        val visibleMessages = messages.filter { messageSearch.isBlank() || it.text.contains(messageSearch, ignoreCase = true) }
+        val visibleMessages = messages.filter { (!showFavoritesOnly || me.uid in it.favoriteBy) && (messageSearch.isBlank() || it.text.contains(messageSearch, ignoreCase = true)) }
         LazyColumn(Modifier.weight(1f).fillMaxWidth(), state = listState, contentPadding = PaddingValues(12.dp), verticalArrangement = Arrangement.spacedBy(7.dp)) {
             items(visibleMessages, key = { it.id }) { msg ->
                 val mine = msg.senderId == me.uid
