@@ -1820,6 +1820,7 @@ private fun ChatScreen(me: ZoraUser, chat: ChatPreview, isDark: Boolean, onBack:
         if (granted) beginVoiceRecording() else error = "Izin mikrofon diperlukan untuk merekam VN."
     }
     var selectedMessage by remember { mutableStateOf<ChatMessage?>(null) }
+    var forwardingMessage by remember { mutableStateOf<ChatMessage?>(null) }
     var showDeleteDialog by remember { mutableStateOf(false) }
     var showMessageSearch by remember { mutableStateOf(false) }
     var messageSearch by remember { mutableStateOf("") }
@@ -2173,7 +2174,23 @@ private fun ChatScreen(me: ZoraUser, chat: ChatPreview, isDark: Boolean, onBack:
                                 val id = members.joinToString("_")
                                 val target = ChatPreview(id, members, "", "", null, user)
                                 db.collection("chats").document(id).set(mapOf("memberIds" to members, "updatedAt" to FieldValue.serverTimestamp()), com.google.firebase.firestore.SetOptions.merge())
-                                    .addOnSuccessListener { showContacts = false; onOpenChat(target) }
+                                    .addOnSuccessListener {
+                                        val forward = forwardingMessage
+                                        if (forward == null) {
+                                            showContacts = false
+                                            onOpenChat(target)
+                                        } else {
+                                            val forwardedText = if (forward.text.isNotBlank()) "Diteruskan:\n${forward.text}" else "Diteruskan: ${if (forward.mediaType.isNotBlank()) "Media" else "Pesan"}"
+                                            val targetRef = db.collection("chats").document(id)
+                                            val newMessage = targetRef.collection("messages").document()
+                                            db.runBatch { batch ->
+                                                batch.set(newMessage, mapOf("text" to forwardedText, "senderId" to me.uid, "createdAt" to FieldValue.serverTimestamp(), "readBy" to listOf(me.uid), "deliveredTo" to listOf(me.uid), "forwarded" to true, "forwardedFromChat" to chat.id))
+                                                batch.set(targetRef, mapOf("memberIds" to members, "lastMessage" to forwardedText, "lastSenderId" to me.uid, "updatedAt" to FieldValue.serverTimestamp()), com.google.firebase.firestore.SetOptions.merge())
+                                                batch.update(targetRef, FieldPath.of("unreadCounts", user.uid), FieldValue.increment(1))
+                                            }.addOnSuccessListener { forwardingMessage = null; showContacts = false; contactError = "" }
+                                                .addOnFailureListener { contactError = zoraErrorMessage(it, "Pesan gagal diteruskan.") }
+                                        }
+                                    }
                                     .addOnFailureListener { contactError = zoraErrorMessage(it, "Tidak bisa membuka chat.") }
                             }.padding(11.dp), verticalAlignment = Alignment.CenterVertically) {
                                 Avatar(user.displayName, user.online)
@@ -2206,6 +2223,18 @@ private fun ChatScreen(me: ZoraUser, chat: ChatPreview, isDark: Boolean, onBack:
             confirmButton = {
                 Column(horizontalAlignment = Alignment.End) {
                     ZoraTextButton(onClick = { replyingTo = target; showDeleteDialog = false; selectedMessage = null }) { Text("Balas pesan") }
+                    ZoraTextButton(onClick = {
+                        forwardingMessage = target
+                        showDeleteDialog = false
+                        selectedMessage = null
+                        showContacts = true
+                        contactsLoading = true
+                        contactError = ""
+                        db.collection("users").limit(100).get().addOnSuccessListener { snap ->
+                            contacts = snap.documents.filter { it.id != me.uid }.map { parseZoraUser(it) }.sortedBy { it.username.lowercase() }
+                            contactsLoading = false
+                        }.addOnFailureListener { contactError = zoraErrorMessage(it, "Kontak gagal dimuat."); contactsLoading = false }
+                    }) { Text("Teruskan pesan") }
                     ZoraTextButton(onClick = {
                         val favoriteRef = db.collection("chats").document(chat.id).collection("messages").document(target.id)
                         val operation = if (me.uid in target.favoriteBy) FieldValue.arrayRemove(me.uid) else FieldValue.arrayUnion(me.uid)
