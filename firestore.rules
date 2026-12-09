@@ -51,7 +51,7 @@ service cloud.firestore {
         && request.resource.data.verified == resource.data.verified
         && request.resource.data.diff(resource.data).affectedKeys().hasOnly([
           'username', 'displayName', 'photoUrl', 'photoMediaPath', 'bio', 'online', 'lastSeen',
-          'notificationEnabled', 'privacySettings', 'fcmToken'
+          'notificationEnabled', 'privacySettings', 'fcmToken', 'blockedUsers'
         ])
       ) || (
         signedIn()
@@ -560,6 +560,20 @@ service cloud.firestore {
         ])
       );
       allow delete: if isAdmin();
+    }
+
+    match /reports/{reportId} {
+      allow create: if accountCanChat()
+        && request.resource.data.reporterUid == request.auth.uid
+        && request.resource.data.targetUid is string
+        && request.resource.data.targetUid != request.auth.uid
+        && request.resource.data.chatId is string
+        && request.resource.data.reason is string
+        && request.resource.data.reason.size() >= 10
+        && request.resource.data.reason.size() <= 1200
+        && request.resource.data.status == 'open';
+      allow read: if isAdmin() || (signedIn() && resource.data.reporterUid == request.auth.uid);
+      allow update, delete: if isAdmin();
     }
 
     match /violations/{violationId} {
