@@ -161,7 +161,7 @@ private fun AdminApp(activity: ComponentActivity) {
                     Column(verticalArrangement = Arrangement.spacedBy(7.dp)) {
                         Text("ZORA", color = Mint, fontWeight = FontWeight.Bold, letterSpacing = 5.sp)
                         Text("ADMIN", color = Color.White, fontSize = 38.sp, fontWeight = FontWeight.ExtraBold)
-                        Text("Moderation console", color = Soft)
+                        Text("Pusat pengelolaan", color = Soft)
                     }
                     Column(
                         Modifier.fillMaxWidth().zoraAdminGlass().padding(20.dp),
@@ -197,7 +197,7 @@ private fun AdminApp(activity: ComponentActivity) {
                     Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.fillMaxWidth()) {
                         Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
                             Text("ZORA ADMIN", color = Mint, fontSize = 12.sp, fontWeight = FontWeight.Bold, letterSpacing = 2.sp)
-                            Text(when(page) { "users" -> "Kelola akun"; "moderation" -> "Moderasi & banding"; "channels" -> "Kelola saluran"; else -> "Informasi & update" }, color = Color.White, fontSize = 25.sp, fontWeight = FontWeight.Bold)
+                            Text(when(page) { "users" -> "Kelola akun"; "moderation" -> "Moderasi & banding"; "channels" -> "Kelola saluran"; "reports" -> "Pusat laporan"; else -> "Informasi & update" }, color = Color.White, fontSize = 25.sp, fontWeight = FontWeight.Bold)
                         }
                         TextButton(onClick = {
                             FirebaseAuth.getInstance().signOut()
@@ -211,6 +211,7 @@ private fun AdminApp(activity: ComponentActivity) {
                     val adminTabs = listOf(
                         "users" to "PENGGUNA",
                         "moderation" to "MODERASI",
+                        "reports" to "LAPORAN",
                         "channels" to "SALURAN",
                         "info" to "INFORMASI"
                     )
@@ -404,6 +405,7 @@ private fun AdminApp(activity: ComponentActivity) {
                         }
                     }
                     if (page == "moderation") ModerationScreen(adminUid = adminUid, onMessage = { message = it })
+                    if (page == "reports") AdminReportsPanel(adminUid = adminUid, onMessage = { message = it })
                     if (page == "channels") AdminChannelsPanel(adminUid = adminUid, onMessage = { message = it })
                     Text(message, color = Soft, fontSize = 12.sp)
                     Text("ZORA CHAT • ADMIN TOOLS", color = Color(0xFF7E8BA8), fontSize = 10.sp, letterSpacing = 1.2.sp)
@@ -443,6 +445,59 @@ private fun SettingToggle(title: String, description: String, checked: Boolean, 
     }
 }
 
+
+@Composable
+private fun AdminReportsPanel(adminUid: String, onMessage: (String) -> Unit) {
+    var reports by remember { mutableStateOf<List<com.google.firebase.firestore.DocumentSnapshot>>(emptyList()) }
+    var loading by remember { mutableStateOf(true) }
+    DisposableEffect(Unit) {
+        val reg = db.collection("reports")
+            .orderBy("createdAt", com.google.firebase.firestore.Query.Direction.DESCENDING)
+            .limit(100)
+            .addSnapshotListener { snap, error ->
+                loading = false
+                if (error != null) onMessage("Laporan: " + zoraErrorMessage(error, "Gagal memuat laporan."))
+                else reports = snap?.documents.orEmpty()
+            }
+        onDispose { reg.remove() }
+    }
+    Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+        Column(Modifier.fillMaxWidth().zoraAdminGlass().padding(15.dp), verticalArrangement = Arrangement.spacedBy(5.dp)) {
+            Text("PUSAT LAPORAN PENGGUNA", color = Mint, fontWeight = FontWeight.Bold, fontSize = 11.sp, letterSpacing = 1.2.sp)
+            Text("Periksa laporan, tindak lanjuti, lalu tandai statusnya.", color = Soft, fontSize = 12.sp)
+            Text("Jumlah laporan: ${reports.size}", color = Mint, fontWeight = FontWeight.SemiBold, fontSize = 12.sp)
+        }
+        if (loading) LinearProgressIndicator(Modifier.fillMaxWidth(), color = Mint)
+        else if (reports.isEmpty()) Text("Belum ada laporan masuk.", color = Soft, fontSize = 13.sp)
+        reports.forEach { report ->
+            val status = report.getString("status").orEmpty()
+            Column(Modifier.fillMaxWidth().zoraAdminGlass().padding(14.dp), verticalArrangement = Arrangement.spacedBy(7.dp)) {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Text("LAPORAN #${report.id.take(8)}", color = Mint, fontWeight = FontWeight.Bold, fontSize = 10.sp, modifier = Modifier.weight(1f))
+                    Text(when (status) { "open" -> "Baru"; "reviewed" -> "Ditinjau"; "closed" -> "Selesai"; else -> status }, color = Soft, fontSize = 10.sp)
+                }
+                Text("Akun dilaporkan: @${report.getString("targetUsername").orEmpty()}", color = Color.White, fontWeight = FontWeight.SemiBold, fontSize = 14.sp)
+                Text("ID akun: ${report.getString("targetUid").orEmpty()}", color = Soft, fontSize = 10.sp)
+                Text("Pelapor: ${report.getString("reporterUid").orEmpty()}", color = Soft, fontSize = 10.sp)
+                Text(report.getString("reason").orEmpty(), color = Color.White, fontSize = 12.sp)
+                if (status != "closed") Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    OutlinedButton(enabled = status != "reviewed", onClick = {
+                        db.collection("reports").document(report.id).update(mapOf(
+                            "status" to "reviewed", "reviewedBy" to adminUid, "reviewedAt" to FieldValue.serverTimestamp()
+                        )).addOnSuccessListener { onMessage("Laporan ditandai sudah ditinjau.") }
+                            .addOnFailureListener { onMessage(zoraErrorMessage(it, "Gagal memperbarui laporan.")) }
+                    }, modifier = Modifier.weight(1f), shape = RoundedCornerShape(12.dp)) { Text("TANDAI DITINJAU") }
+                    Button(onClick = {
+                        db.collection("reports").document(report.id).update(mapOf(
+                            "status" to "closed", "reviewedBy" to adminUid, "reviewedAt" to FieldValue.serverTimestamp()
+                        )).addOnSuccessListener { onMessage("Laporan ditutup.") }
+                            .addOnFailureListener { onMessage(zoraErrorMessage(it, "Gagal menutup laporan.")) }
+                    }, modifier = Modifier.weight(1f), shape = RoundedCornerShape(12.dp)) { Text("TUTUP LAPORAN") }
+                }
+            }
+        }
+    }
+}
 
 @Composable
 private fun AdminChannelsPanel(adminUid: String, onMessage: (String) -> Unit) {
