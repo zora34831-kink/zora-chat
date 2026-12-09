@@ -1931,9 +1931,11 @@ private fun ChatScreen(me: ZoraUser, chat: ChatPreview, isDark: Boolean, onBack:
                             (d.get("viewedBy") as? List<*>)?.filterIsInstance<String>().orEmpty(),
                             (d.get("favoriteBy") as? List<*>)?.filterIsInstance<String>().orEmpty(),
                             d.getString("replyToText").orEmpty(), d.getString("replyToSender").orEmpty(),
-                            ((d.get("reactionBy") as? Map<*, *>)?.mapNotNull { (key, value) ->
-                                (key as? String)?.let { uid -> (value as? String)?.let { uid to it } }
-                            } ?: emptyMap()),
+                            (d.get("reactionBy") as? Map<*, *>)?.mapNotNull { (key, value) ->
+                                val uid = key as? String
+                                val reaction = value as? String
+                                if (uid != null && reaction != null) uid to reaction else null
+                            }?.toMap() ?: emptyMap<String, String>(),
                             (d.get("pinnedBy") as? List<*>)?.filterIsInstance<String>().orEmpty(),
                             d.getTimestamp("editedAt") != null)
                     }.filterNot { me.uid in it.deletedFor }
