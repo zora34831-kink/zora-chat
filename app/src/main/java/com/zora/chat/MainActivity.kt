@@ -188,7 +188,8 @@ data class ChatPreview(
     val title: String = "",
     val isGroup: Boolean = false,
     val admins: List<String> = emptyList(),
-    val unreadCount: Long = 0L
+    val unreadCount: Long = 0L,
+    val archivedBy: List<String> = emptyList()
 )
 
 data class ChatMessage(
@@ -929,6 +930,7 @@ private fun HomeScreen(
     onSignOut: () -> Unit
 ) {
     var chats by remember { mutableStateOf<List<ChatPreview>>(emptyList()) }
+    var showArchivedChats by remember { mutableStateOf(false) }
     var loading by remember { mutableStateOf(true) }
     var search by remember { mutableStateOf("") }
     var results by remember { mutableStateOf<List<ZoraUser>>(emptyList()) }
@@ -1075,7 +1077,8 @@ private fun HomeScreen(
                                     ChatPreview(d.id, members, d.getString("lastMessage").orEmpty(), d.getString("lastSenderId").orEmpty(),
                                         d.getTimestamp("updatedAt"), if (u != null && u.exists()) parseZoraUser(u) else null,
                                         d.getString("title").orEmpty(), d.getBoolean("isGroup") == true, (d.get("admins") as? List<*>)?.filterIsInstance<String>().orEmpty(),
-                                        (d.get("unreadCounts") as? Map<*, *>)?.get(me.uid)?.let { (it as? Number)?.toLong() } ?: 0L)
+                                        (d.get("unreadCounts") as? Map<*, *>)?.get(me.uid)?.let { (it as? Number)?.toLong() } ?: 0L,
+                                        (d.get("archivedBy") as? List<*>)?.filterIsInstance<String>().orEmpty())
                                 }
                                 loading = false
                             }.addOnFailureListener { loading = false }
@@ -1349,15 +1352,22 @@ private fun HomeScreen(
                     }
                 } else {
                     if (loading) Box(Modifier.weight(1f).fillMaxWidth(), contentAlignment = Alignment.Center) { CircularProgressIndicator(color = accent) }
-                    else if (chats.isEmpty()) Box(Modifier.weight(1f).fillMaxWidth().padding(28.dp), contentAlignment = Alignment.Center) {
+                    else if (chats.none { (me.uid in it.archivedBy) == showArchivedChats }) Box(Modifier.weight(1f).fillMaxWidth().padding(28.dp), contentAlignment = Alignment.Center) {
                         Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(10.dp)) {
                             Icon(Icons.Filled.AutoAwesome, contentDescription = null, tint = accent, modifier = Modifier.size(34.dp))
-                            Text("Belum ada percakapan", color = main, fontSize = 19.sp, fontWeight = FontWeight.Bold)
-                            Text("Cari username teman untuk memulai obrolan pertama.", color = muted, fontSize = 13.sp)
+                            Text(if (showArchivedChats) "Arsip masih kosong" else "Belum ada percakapan", color = main, fontSize = 19.sp, fontWeight = FontWeight.Bold)
+                            Text(if (showArchivedChats) "Percakapan yang diarsipkan akan muncul di sini." else "Cari username teman untuk memulai obrolan pertama.", color = muted, fontSize = 13.sp)
                             Text("TEMUKAN TEMAN", color = accent, fontSize = 11.sp, fontWeight = FontWeight.Bold, modifier = Modifier.clickable { onTab("search") }.padding(10.dp))
                         }
-                    } else LazyColumn(Modifier.weight(1f), contentPadding = PaddingValues(horizontal = 18.dp, vertical = 14.dp), verticalArrangement = Arrangement.spacedBy(9.dp)) {
-                        items(chats, key = { it.id }) { chat -> if (chat.other != null || chat.isGroup) ChatRow(chat, me.uid, isDark, Modifier.animateItem()) { onOpenChat(chat) } }
+                    } else {
+                        TextButton(onClick = { showArchivedChats = !showArchivedChats }, modifier = Modifier.fillMaxWidth().padding(horizontal = 18.dp)) {
+                            Text(if (showArchivedChats) "← Kembali ke percakapan" else "Arsip percakapan (${chats.count { me.uid in it.archivedBy }})", color = accent)
+                        }
+                        LazyColumn(Modifier.weight(1f), contentPadding = PaddingValues(horizontal = 18.dp, vertical = 8.dp), verticalArrangement = Arrangement.spacedBy(9.dp)) {
+                            items(chats.filter { (me.uid in it.archivedBy) == showArchivedChats }, key = { it.id }) { chat ->
+                                if (chat.other != null || chat.isGroup) ChatRow(chat, me.uid, isDark, Modifier.animateItem()) { onOpenChat(chat) }
+                            }
+                        }
                     }
                 }
             }
@@ -2006,6 +2016,12 @@ private fun ChatScreen(me: ZoraUser, chat: ChatPreview, isDark: Boolean, onBack:
                 Icon(Icons.Filled.MoreVert, contentDescription = "Menu chat", tint = chatText, modifier = Modifier.clickable { showChatMenu = true }.padding(horizontal = 7.dp).size(24.dp))
                 DropdownMenu(expanded = showChatMenu, onDismissRequest = { showChatMenu = false }) {
                     DropdownMenuItem(text = { Text("Cari pesan") }, onClick = { showChatMenu = false; showMessageSearch = !showMessageSearch; messageSearch = "" })
+                    DropdownMenuItem(text = { Text(if (me.uid in chat.archivedBy) "Keluarkan dari arsip" else "Arsipkan percakapan") }, onClick = {
+                        val update = if (me.uid in chat.archivedBy) FieldValue.arrayRemove(me.uid) else FieldValue.arrayUnion(me.uid)
+                        db.collection("chats").document(chat.id).update("archivedBy", update)
+                            .addOnSuccessListener { showChatMenu = false; onBack() }
+                            .addOnFailureListener { callNotice = zoraErrorMessage(it, "Gagal mengubah arsip."); showChatMenu = false }
+                    })
                     if (chat.isGroup) DropdownMenuItem(text = { Text("Anggota grup") }, onClick = {
                         showChatMenu = false
                         showGroupMembers = true
