@@ -7,6 +7,7 @@ import android.media.AudioManager
 import android.os.Bundle
 import android.os.Handler
 import android.os.Looper
+import android.os.SystemClock
 import android.view.Gravity
 import android.view.View
 import android.graphics.drawable.GradientDrawable
@@ -36,6 +37,7 @@ class WebRtcCallActivity : Activity() {
     private var remoteUid = ""
     private var remoteName = "Pengguna ZORA"
     private var remoteVideoHint: TextView? = null
+    private var localVideoHint: TextView? = null
     private var factory: PeerConnectionFactory? = null
     private var peer: PeerConnection? = null
     private var egl: EglBase? = null
@@ -58,13 +60,33 @@ class WebRtcCallActivity : Activity() {
     private var speakerEnabled = true
     private var started = false
     private var connected = false
+    private var connectedAtSaved = false
+    private var connectedAtElapsed = 0L
+    private var durationSeconds = 0L
     private var ending = false
     private val mainHandler = Handler(Looper.getMainLooper())
-    private val connectionTimeout = Runnable { if (!connected && !isFinishing) endCall("failed") }
+    private val connectionTimeout = Runnable {
+        if (!connected && !isFinishing) {
+            callRef.get().addOnSuccessListener { snapshot ->
+                if (connected || isFinishing) return@addOnSuccessListener
+                val state = snapshot.getString("status").orEmpty()
+                endCall(if (state == "ringing") "missed" else "failed")
+            }.addOnFailureListener { if (!connected && !isFinishing) endCall("failed") }
+        }
+    }
     private var previousAudioMode = AudioManager.MODE_NORMAL
     private var previousSpeakerphone = false
     private lateinit var status: TextView
+    private lateinit var durationLabel: TextView
     private lateinit var controls: LinearLayout
+    private val durationTicker = object : Runnable {
+        override fun run() {
+            if (!connected || ending || isFinishing) return
+            durationSeconds = ((SystemClock.elapsedRealtime() - connectedAtElapsed) / 1000L).coerceAtLeast(0L)
+            durationLabel.text = String.format(java.util.Locale.US, "%02d:%02d", durationSeconds / 60L, durationSeconds % 60L)
+            mainHandler.postDelayed(this, 1000L)
+        }
+    }
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -149,7 +171,16 @@ class WebRtcCallActivity : Activity() {
         })
         topBar.addView(identityTitle, LinearLayout.LayoutParams(0, -2, 1f))
         root.addView(topBar, LinearLayout.LayoutParams(-1, -2).apply { bottomMargin = 12 })
-        root.addView(status, LinearLayout.LayoutParams(-1, 42).apply { bottomMargin = 12 })
+        root.addView(status, LinearLayout.LayoutParams(-1, 42).apply { bottomMargin = 5 })
+        durationLabel = TextView(this).apply {
+            text = "00:00"
+            textSize = 18f
+            letterSpacing = .08f
+            gravity = Gravity.CENTER
+            setTextColor(primary)
+            visibility = View.GONE
+        }
+        root.addView(durationLabel, LinearLayout.LayoutParams(-1, 34).apply { bottomMargin = 8 })
 
         if (videoCall) {
             val videoStage = android.widget.FrameLayout(this).apply {
@@ -193,7 +224,20 @@ class WebRtcCallActivity : Activity() {
                 cornerRadius = 20f
                 setStroke(2, 0xAAFFFFFF.toInt())
             }
-            videoStage.addView(localRenderer, pip)
+            val localPreview = android.widget.FrameLayout(this).apply {
+                background = GradientDrawable().apply { setColor(0xFF1A2638.toInt()); cornerRadius = 20f; setStroke(2, 0xAAFFFFFF.toInt()) }
+                clipToOutline = true
+            }
+            localPreview.addView(localRenderer, android.widget.FrameLayout.LayoutParams(-1, -1))
+            localVideoHint = TextView(this).apply {
+                text = "Menyiapkan kamera..."
+                textSize = 10f
+                gravity = Gravity.CENTER
+                setTextColor(android.graphics.Color.WHITE)
+                setBackgroundColor(0x88050A13.toInt())
+            }
+            localPreview.addView(localVideoHint, android.widget.FrameLayout.LayoutParams(-1, -1))
+            videoStage.addView(localPreview, pip)
             root.addView(videoStage, LinearLayout.LayoutParams(-1, 0, 1f))
         } else {
             val identity = LinearLayout(this).apply {
@@ -380,7 +424,18 @@ class WebRtcCallActivity : Activity() {
                 runOnUiThread {
                     status.text = when (state) {
                         PeerConnection.IceConnectionState.CONNECTED, PeerConnection.IceConnectionState.COMPLETED -> {
-                            connected = true
+                            if (!connected) {
+                                connected = true
+                                connectedAtElapsed = SystemClock.elapsedRealtime()
+                                durationLabel.visibility = View.VISIBLE
+                                durationSeconds = 0L
+                                durationLabel.text = "00:00"
+                                mainHandler.post(durationTicker)
+                                if (!connectedAtSaved) {
+                                    connectedAtSaved = true
+                                    callRef.update("connectedAt", FieldValue.serverTimestamp())
+                                }
+                            }
                             mainHandler.removeCallbacks(connectionTimeout)
                             "Terhubung"
                         }
@@ -451,19 +506,30 @@ class WebRtcCallActivity : Activity() {
             val camera = enumerator.deviceNames.firstOrNull { enumerator.isFrontFacing(it) }
                 ?: enumerator.deviceNames.firstOrNull()
             if (camera != null) {
-                cameraCapturer = enumerator.createCapturer(camera, null) as? CameraVideoCapturer
+                cameraCapturer = enumerator.createCapturer(camera, object : CameraVideoCapturer.CameraEventsHandler {
+                    override fun onCameraError(errorDescription: String) { runOnUiThread { localVideoHint?.text = "Kamera tidak dapat digunakan"; localVideoHint?.visibility = View.VISIBLE } }
+                    override fun onCameraDisconnected() { runOnUiThread { localVideoHint?.text = "Kamera terputus"; localVideoHint?.visibility = View.VISIBLE } }
+                    override fun onCameraFreezed(errorDescription: String) { runOnUiThread { localVideoHint?.text = "Kamera terhenti"; localVideoHint?.visibility = View.VISIBLE } }
+                    override fun onCameraOpening(cameraName: String) { runOnUiThread { localVideoHint?.text = "Menyiapkan kamera..."; localVideoHint?.visibility = View.VISIBLE } }
+                    override fun onFirstFrameAvailable() { runOnUiThread { localVideoHint?.visibility = View.GONE } }
+                }) as? CameraVideoCapturer
                 videoSource = f.createVideoSource(false)
                 val textureHelper = SurfaceTextureHelper.create("ZoraCamera", egl!!.eglBaseContext)
                 surfaceTextureHelper = textureHelper
-                cameraCapturer?.initialize(
-                    textureHelper,
-                    this, videoSource!!.capturerObserver
-                )
-                cameraCapturer?.startCapture(640, 480, 24)
+                cameraCapturer?.initialize(textureHelper, this, videoSource!!.capturerObserver)
+                try {
+                    cameraCapturer?.startCapture(640, 480, 24)
+                } catch (error: Exception) {
+                    localVideoHint?.text = "Kamera gagal dimulai"
+                    localVideoHint?.visibility = View.VISIBLE
+                }
                 val videoTrack = f.createVideoTrack("zora_video_$callId", videoSource)
                 localVideo = videoTrack
                 localRenderer?.let { videoTrack.addSink(it) }
                 connection.addTrack(videoTrack, listOf("zora_stream"))
+            } else {
+                localVideoHint?.text = "Kamera tidak ditemukan"
+                localVideoHint?.visibility = View.VISIBLE
             }
         }
     }
@@ -555,6 +621,7 @@ class WebRtcCallActivity : Activity() {
 
     private fun finishAfterDelay() {
         mainHandler.removeCallbacks(connectionTimeout)
+        mainHandler.removeCallbacks(durationTicker)
         status.postDelayed({ finish() }, 1400)
     }
 
@@ -562,9 +629,12 @@ class WebRtcCallActivity : Activity() {
         if (isFinishing || ending) return
         ending = true
         mainHandler.removeCallbacks(connectionTimeout)
-        status.text = "Mengakhiri panggilan..."
-        callRef.update(mapOf("status" to state, "endedAt" to FieldValue.serverTimestamp()))
-            .addOnCompleteListener { finish() }
+        status.text = if (state == "missed") "Tidak dijawab" else "Mengakhiri panggilan..."
+        mainHandler.removeCallbacks(durationTicker)
+        if (connected) durationSeconds = ((SystemClock.elapsedRealtime() - connectedAtElapsed) / 1000L).coerceAtLeast(0L)
+        val update = mutableMapOf<String, Any>("status" to state, "endedAt" to FieldValue.serverTimestamp())
+        if (connected) update["durationSeconds"] = durationSeconds
+        callRef.update(update).addOnCompleteListener { finish() }
     }
 
     @Deprecated("Deprecated in Android API")
@@ -574,6 +644,7 @@ class WebRtcCallActivity : Activity() {
 
     override fun onDestroy() {
         mainHandler.removeCallbacks(connectionTimeout)
+        mainHandler.removeCallbacks(durationTicker)
         callListener?.remove()
         descriptionListener?.remove()
         answerListener?.remove()
