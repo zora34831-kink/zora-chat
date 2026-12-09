@@ -2185,8 +2185,7 @@ private fun ChatScreen(me: ZoraUser, chat: ChatPreview, isDark: Boolean, onBack:
                                             val newMessage = targetRef.collection("messages").document()
                                             db.runBatch { batch ->
                                                 batch.set(newMessage, mapOf("text" to forwardedText, "senderId" to me.uid, "createdAt" to FieldValue.serverTimestamp(), "readBy" to listOf(me.uid), "deliveredTo" to listOf(me.uid), "forwarded" to true, "forwardedFromChat" to chat.id))
-                                                batch.set(targetRef, mapOf("memberIds" to members, "lastMessage" to forwardedText, "lastSenderId" to me.uid, "updatedAt" to FieldValue.serverTimestamp()), com.google.firebase.firestore.SetOptions.merge())
-                                                batch.update(targetRef, FieldPath.of("unreadCounts", user.uid), FieldValue.increment(1))
+                                                batch.set(targetRef, mapOf("memberIds" to members, "lastMessage" to forwardedText, "lastSenderId" to me.uid, "updatedAt" to FieldValue.serverTimestamp(), "unreadCounts" to mapOf(user.uid to 1L)), com.google.firebase.firestore.SetOptions.merge())
                                             }.addOnSuccessListener { forwardingMessage = null; showContacts = false; contactError = "" }
                                                 .addOnFailureListener { contactError = zoraErrorMessage(it, "Pesan gagal diteruskan.") }
                                         }
