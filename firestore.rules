@@ -256,6 +256,41 @@ service cloud.firestore {
               'text', 'deletedForAll', 'deletedBy', 'deletedAt'
             ])
           ) || (
+            // Pengirim hanya dapat mengubah isi pesannya sendiri.
+            resource.data.senderId == request.auth.uid
+            && resource.data.get('deletedForAll', false) == false
+            && request.resource.data.text is string
+            && request.resource.data.text.size() > 0
+            && request.resource.data.text.size() <= 4000
+            && request.resource.data.editedAt is timestamp
+            && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['text', 'editedAt'])
+          ) || (
+            // Setiap anggota hanya dapat mengubah reaksinya sendiri.
+            request.resource.data.diff(resource.data).affectedKeys().hasOnly(['reactionBy'])
+            && request.resource.data.reactionBy is map
+            && request.resource.data.get('reactionBy', {}).diff(resource.data.get('reactionBy', {})).affectedKeys().hasOnly([request.auth.uid])
+            && (
+              !(request.auth.uid in request.resource.data.reactionBy.keys())
+              || request.resource.data.reactionBy[request.auth.uid] in ['👍', '❤️', '😂', '😮', '😢', '🙏']
+            )
+          ) || (
+            // Anggota hanya dapat menambah atau menghapus UID sendiri dari daftar sematan.
+            request.resource.data.diff(resource.data).affectedKeys().hasOnly(['pinnedBy'])
+            && request.resource.data.pinnedBy is list
+            && (
+              (
+                request.resource.data.pinnedBy.hasAll(resource.data.get('pinnedBy', []))
+                && request.resource.data.pinnedBy.size() == resource.data.get('pinnedBy', []).size() + 1
+                && request.auth.uid in request.resource.data.pinnedBy
+                && !(request.auth.uid in resource.data.get('pinnedBy', []))
+              ) || (
+                resource.data.get('pinnedBy', []).hasAll(request.resource.data.pinnedBy)
+                && resource.data.get('pinnedBy', []).size() == request.resource.data.pinnedBy.size() + 1
+                && request.auth.uid in resource.data.get('pinnedBy', [])
+                && !(request.auth.uid in request.resource.data.pinnedBy)
+              )
+            )
+          ) || (
             // Anggota hanya boleh menambah atau menghapus UID sendiri dari daftar favorit.
             request.resource.data.diff(resource.data).affectedKeys().hasOnly(['favoriteBy'])
             && request.resource.data.favoriteBy is list
