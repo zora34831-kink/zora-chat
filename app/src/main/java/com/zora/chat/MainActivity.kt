@@ -1750,7 +1750,9 @@ private fun ChatScreen(me: ZoraUser, chat: ChatPreview, isDark: Boolean, onBack:
     var other by remember { mutableStateOf(chat.other) }
     var currentMemberIds by remember(chat.id) { mutableStateOf(chat.memberIds) }
     var messages by remember { mutableStateOf<List<ChatMessage>>(emptyList()) }
-    var draft by remember { mutableStateOf("") }
+    // Simpan draf secara lokal untuk setiap percakapan.
+    val draftPreferences = remember { callContext.getSharedPreferences("zora_chat_drafts", android.content.Context.MODE_PRIVATE) }
+    var draft by remember(chat.id) { mutableStateOf(draftPreferences.getString(chat.id, "").orEmpty()) }
     var error by remember { mutableStateOf("") }
     var sending by remember { mutableStateOf(false) } 
     var oneViewNext by remember { mutableStateOf(false) }
@@ -2074,10 +2076,13 @@ private fun ChatScreen(me: ZoraUser, chat: ChatPreview, isDark: Boolean, onBack:
                 ZoraTextButton(onClick = { oneViewNext = !oneViewNext }, enabled = !mediaBusy) { Text(if (oneViewNext) "1x lihat: aktif" else "1x lihat", color = if (oneViewNext) chatAccent else chatMuted) }
                 if (mediaBusy) CircularProgressIndicator(Modifier.size(15.dp), strokeWidth = 2.dp)
             }
+            if (draft.isNotBlank()) Text("Draf tersimpan di perangkat ini", color = chatMuted, fontSize = 10.sp, modifier = Modifier.padding(start = 18.dp, bottom = 3.dp))
             Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(24.dp)).background(Brush.linearGradient(if (isDark) listOf(Color(0xE6233048), Color(0xD9142035)) else listOf(Color(0xF7FFFFFF), Color(0xDDEAF5F7)))).border(1.dp, Color.White.copy(alpha = if (isDark) .20f else .72f), RoundedCornerShape(24.dp)).padding(horizontal = 10.dp, vertical = 7.dp), verticalAlignment = Alignment.Bottom) {
             OutlinedTextField(
                 value = draft, onValueChange = { value ->
                     draft = value.take(4000)
+                    if (draft.isBlank()) draftPreferences.edit().remove(chat.id).apply()
+                    else draftPreferences.edit().putString(chat.id, draft).apply()
                     typingHandler.removeCallbacks(stopTypingRunnable)
                     if (value.isNotBlank()) {
                         typingRef.set(mapOf("isTyping" to true, "updatedAt" to FieldValue.serverTimestamp()), com.google.firebase.firestore.SetOptions.merge())
@@ -2113,7 +2118,7 @@ private fun ChatScreen(me: ZoraUser, chat: ChatPreview, isDark: Boolean, onBack:
                             currentMemberIds.filter { it != me.uid }.forEach { memberId ->
                                 batch.update(chatRef, FieldPath.of("unreadCounts", memberId), FieldValue.increment(1))
                             }
-                        }.addOnSuccessListener { draft = ""; sending = false }
+                        }.addOnSuccessListener { draft = ""; draftPreferences.edit().remove(chat.id).apply(); sending = false }
                             .addOnFailureListener { error = zoraErrorMessage(it, "Pesan gagal dikirim."); sending = false }
                     }
                 },
