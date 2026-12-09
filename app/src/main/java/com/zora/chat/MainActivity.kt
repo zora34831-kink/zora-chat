@@ -2024,7 +2024,7 @@ private fun ChatScreen(me: ZoraUser, chat: ChatPreview, isDark: Boolean, onBack:
                         callContext.startActivity(Intent(callContext, WebRtcCallActivity::class.java).apply {
                             putExtra("callId", call.id); putExtra("caller", true); putExtra("type", "video"); putExtra("remoteUid", peer.uid); putExtra("remoteName", peer.displayName.ifBlank { peer.username }); putExtra("isDark", isDark)
                         })
-                        callNotice = "Memulai video call dengan ${peer.displayName.ifBlank { peer.username }}..."
+                        callNotice = "Memulai panggilan video dengan ${peer.displayName.ifBlank { peer.username }}..."
                     }
                     .addOnFailureListener { callNotice = zoraErrorMessage(it, "Video call gagal dibuat.") }
                 else callNotice = "Data kontak belum tersedia."
