@@ -1357,6 +1357,8 @@ private fun HomeScreen(
                             Icon(Icons.Filled.AutoAwesome, contentDescription = null, tint = accent, modifier = Modifier.size(34.dp))
                             Text(if (showArchivedChats) "Arsip masih kosong" else "Belum ada percakapan", color = main, fontSize = 19.sp, fontWeight = FontWeight.Bold)
                             Text(if (showArchivedChats) "Percakapan yang diarsipkan akan muncul di sini." else "Cari username teman untuk memulai obrolan pertama.", color = muted, fontSize = 13.sp)
+                            if (showArchivedChats) TextButton(onClick = { showArchivedChats = false }) { Text("Kembali ke percakapan") }
+                            else if (chats.any { me.uid in it.archivedBy }) TextButton(onClick = { showArchivedChats = true }) { Text("Lihat arsip (${chats.count { me.uid in it.archivedBy }})") }
                             Text("TEMUKAN TEMAN", color = accent, fontSize = 11.sp, fontWeight = FontWeight.Bold, modifier = Modifier.clickable { onTab("search") }.padding(10.dp))
                         }
                     } else {
