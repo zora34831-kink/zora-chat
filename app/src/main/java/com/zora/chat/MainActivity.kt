@@ -175,7 +175,8 @@ data class ZoraUser(
     val restoredNotice: Boolean = false,
     val showOnline: Boolean = true,
     val showLastSeen: Boolean = true,
-    val notificationEnabled: Boolean = true
+    val notificationEnabled: Boolean = true,
+    val blockedUsers: List<String> = emptyList()
 )
 
 data class ChatPreview(
@@ -241,7 +242,8 @@ private fun parseZoraUser(doc: DocumentSnapshot): ZoraUser {
             ?: (accountStatus == "suspended" && suspensionExpired),
         showOnline = showOnline,
         showLastSeen = showLastSeen,
-        notificationEnabled = doc.get("notificationEnabled") as? Boolean ?: true
+        notificationEnabled = doc.get("notificationEnabled") as? Boolean ?: true,
+        blockedUsers = (doc.get("blockedUsers") as? List<*>)?.filterIsInstance<String>().orEmpty()
     )
 }
 
@@ -1782,6 +1784,7 @@ private fun ChatScreen(me: ZoraUser, chat: ChatPreview, isDark: Boolean, onBack:
     val chatPanel = if (isDark) Panel else Color(0xFFFFFFFF)
     val chatBg = if (isDark) Ink else Color(0xFFF3F7FA)
     var other by remember { mutableStateOf(chat.other) }
+    val isPeerBlocked = other?.uid?.let { it in me.blockedUsers } == true
     var currentMemberIds by remember(chat.id) { mutableStateOf(chat.memberIds) }
     var messages by remember { mutableStateOf<List<ChatMessage>>(emptyList()) }
     // Simpan draf secara lokal untuk setiap percakapan.
@@ -1872,6 +1875,8 @@ private fun ChatScreen(me: ZoraUser, chat: ChatPreview, isDark: Boolean, onBack:
     var contactError by remember { mutableStateOf("") }
     var callNotice by remember { mutableStateOf("") }
     var notificationsMuted by remember(chat.id, me.uid) { mutableStateOf(me.uid in chat.mutedBy) }
+    var showReportDialog by remember { mutableStateOf(false) }
+    var reportDetails by remember { mutableStateOf("") }
     var typingNames by remember(chat.id) { mutableStateOf<List<String>>(emptyList()) }
     val typingRef = remember(chat.id, me.uid) { db.collection("chats").document(chat.id).collection("typing").document(me.uid) }
     val typingHandler = remember(chat.id) { Handler(Looper.getMainLooper()) }
@@ -1965,7 +1970,7 @@ private fun ChatScreen(me: ZoraUser, chat: ChatPreview, isDark: Boolean, onBack:
                                 val option = value as? String
                                 if (uid != null && option != null) uid to option else null
                             }?.toMap() ?: emptyMap<String, String>())
-                    }.filterNot { me.uid in it.deletedFor }
+                    }.filterNot { me.uid in it.deletedFor || it.senderId in me.blockedUsers }
                     if (messages.isNotEmpty()) db.collection("chats").document(chat.id).collection("messages")
                         .whereNotEqualTo("senderId", me.uid).get().addOnSuccessListener { unseen ->
                             db.runBatch { batch ->
@@ -2055,6 +2060,22 @@ private fun ChatScreen(me: ZoraUser, chat: ChatPreview, isDark: Boolean, onBack:
                         showChatMenu = false
                         showGroupMembers = true
                     })
+                    if (!chat.isGroup && other != null) DropdownMenuItem(
+                        text = { Text(if (isPeerBlocked) "Buka blokir pengguna" else "Blokir pengguna") },
+                        onClick = {
+                            val targetUid = other?.uid.orEmpty()
+                            if (targetUid.isNotBlank()) {
+                                val update = if (isPeerBlocked) FieldValue.arrayRemove(targetUid) else FieldValue.arrayUnion(targetUid)
+                                db.collection("users").document(me.uid).update("blockedUsers", update)
+                                    .addOnSuccessListener { showChatMenu = false; onBack() }
+                                    .addOnFailureListener { callNotice = zoraErrorMessage(it, "Gagal mengubah blokir."); showChatMenu = false }
+                            }
+                        }
+                    )
+                    if (!chat.isGroup && other != null) DropdownMenuItem(
+                        text = { Text("Laporkan pengguna") },
+                        onClick = { showChatMenu = false; showReportDialog = true; reportDetails = "" }
+                    )
                     DropdownMenuItem(text = { Text("Kontak") }, onClick = {
                         showChatMenu = false; showContacts = true; contactsLoading = true; contactError = ""
                         db.collection("users").limit(100).get().addOnSuccessListener { snap ->
@@ -2180,10 +2201,11 @@ private fun ChatScreen(me: ZoraUser, chat: ChatPreview, isDark: Boolean, onBack:
         if (callNotice.isNotBlank()) Text(callNotice, color = Mint, fontSize = 11.sp, modifier = Modifier.padding(horizontal = 16.dp).clickable { callNotice = "" })
         if (error.isNotBlank()) Text(error, color = Color(0xFFFFC4A8), fontSize = 11.sp, modifier = Modifier.padding(horizontal = 16.dp))
         if (deleteError.isNotBlank()) Text(deleteError, color = Color(0xFFFFC4A8), fontSize = 11.sp, modifier = Modifier.padding(horizontal = 16.dp))
+        if (isPeerBlocked) Text("Pengguna ini diblokir. Buka blokir untuk melanjutkan percakapan.", color = chatMuted, fontSize = 11.sp, modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 5.dp))
         Column(Modifier.fillMaxWidth()) {
             Row(Modifier.fillMaxWidth().padding(horizontal = 10.dp, vertical = 2.dp), verticalAlignment = Alignment.CenterVertically) {
-                ZoraTextButton(onClick = { stickerPicker.launch("image/*") }, enabled = !mediaBusy) { Text("Stiker") }
-                ZoraTextButton(onClick = { photoPicker.launch("image/*") }, enabled = !mediaBusy) { Text("Foto") }
+                ZoraTextButton(onClick = { stickerPicker.launch("image/*") }, enabled = !mediaBusy && !isPeerBlocked) { Text("Stiker") }
+                ZoraTextButton(onClick = { photoPicker.launch("image/*") }, enabled = !mediaBusy && !isPeerBlocked) { Text("Foto") }
                 ZoraTextButton(onClick = {
                     if (isRecording) {
                         try {
@@ -2195,8 +2217,8 @@ private fun ChatScreen(me: ZoraUser, chat: ChatPreview, isDark: Boolean, onBack:
                         } catch (_: Exception) { recorder?.release(); recorder = null; isRecording = false; error = "Rekaman VN gagal disimpan." }
                     } else if (audioPermissionGranted) beginVoiceRecording()
                     else audioPermissionLauncher.launch(Manifest.permission.RECORD_AUDIO)
-                }, enabled = !mediaBusy) { Text(if (isRecording) "Kirim VN" else "VN", color = if (isRecording) Color(0xFFE15B64) else chatAccent) }
-                ZoraTextButton(onClick = { oneViewNext = !oneViewNext }, enabled = !mediaBusy) { Text(if (oneViewNext) "1x lihat: aktif" else "1x lihat", color = if (oneViewNext) chatAccent else chatMuted) }
+                }, enabled = !mediaBusy && !isPeerBlocked) { Text(if (isRecording) "Kirim VN" else "VN", color = if (isRecording) Color(0xFFE15B64) else chatAccent) }
+                ZoraTextButton(onClick = { oneViewNext = !oneViewNext }, enabled = !mediaBusy && !isPeerBlocked) { Text(if (oneViewNext) "1x lihat: aktif" else "1x lihat", color = if (oneViewNext) chatAccent else chatMuted) }
                 if (mediaBusy) CircularProgressIndicator(Modifier.size(15.dp), strokeWidth = 2.dp)
             }
             if (replyingTo != null) Row(Modifier.fillMaxWidth().padding(horizontal = 14.dp, vertical = 4.dp), verticalAlignment = Alignment.CenterVertically) {
@@ -2221,7 +2243,8 @@ private fun ChatScreen(me: ZoraUser, chat: ChatPreview, isDark: Boolean, onBack:
                         typingRef.set(mapOf("isTyping" to false, "updatedAt" to FieldValue.serverTimestamp()), com.google.firebase.firestore.SetOptions.merge())
                     }
                 }, modifier = Modifier.weight(1f),
-                placeholder = { Text("Tulis pesan...") }, shape = RoundedCornerShape(22.dp),
+                readOnly = isPeerBlocked,
+                placeholder = { Text(if (isPeerBlocked) "Buka blokir untuk mengirim pesan" else "Tulis pesan...") }, shape = RoundedCornerShape(22.dp),
                 keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Sentences),
                 maxLines = 5
             )
@@ -2258,7 +2281,7 @@ private fun ChatScreen(me: ZoraUser, chat: ChatPreview, isDark: Boolean, onBack:
                             .addOnFailureListener { error = zoraErrorMessage(it, "Pesan gagal dikirim."); sending = false }
                     }
                 },
-                enabled = draft.isNotBlank() && !sending, modifier = Modifier.height(52.dp), shape = RoundedCornerShape(18.dp)
+                enabled = draft.isNotBlank() && !sending && !isPeerBlocked, modifier = Modifier.height(52.dp), shape = RoundedCornerShape(18.dp)
             ) { Text(if (sending) "…" else "Kirim") }
             }
         }
@@ -2441,6 +2464,48 @@ private fun ChatScreen(me: ZoraUser, chat: ChatPreview, isDark: Boolean, onBack:
                 }) { Text("Simpan") }
             },
             dismissButton = { ZoraTextButton(onClick = { editingMessage = null; editDraft = "" }) { Text("Batal") } },
+            containerColor = MaterialTheme.colorScheme.surface
+        )
+    }
+    if (showReportDialog && other != null) {
+        ZoraAlertDialog(
+            onDismissRequest = { showReportDialog = false },
+            title = { Text("Laporkan pengguna") },
+            text = {
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Text("Jelaskan alasan laporan. Laporan akan ditinjau oleh pengelola ZORA.", color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = 12.sp)
+                    OutlinedTextField(
+                        value = reportDetails,
+                        onValueChange = { reportDetails = it.take(1200) },
+                        modifier = Modifier.fillMaxWidth(),
+                        label = { Text("Alasan laporan") },
+                        minLines = 3,
+                        maxLines = 5
+                    )
+                }
+            },
+            confirmButton = {
+                ZoraTextButton(onClick = {
+                    val details = reportDetails.trim()
+                    val target = other
+                    if (target != null && details.length >= 10) {
+                        db.collection("reports").add(mapOf(
+                            "reporterUid" to me.uid,
+                            "targetUid" to target.uid,
+                            "targetUsername" to target.username,
+                            "chatId" to chat.id,
+                            "reason" to details,
+                            "status" to "open",
+                            "createdAt" to FieldValue.serverTimestamp()
+                        )).addOnSuccessListener {
+                            showReportDialog = false
+                            callNotice = "Laporan berhasil dikirim."
+                            reportDetails = ""
+                        }.addOnFailureListener { callNotice = zoraErrorMessage(it, "Laporan gagal dikirim.") }
+                    } else callNotice = "Alasan laporan minimal 10 karakter."
+                }) { Text("Kirim laporan") }
+            },
+            dismissButton = { ZoraTextButton(onClick = { showReportDialog = false }) { Text("Batal") } },
             containerColor = MaterialTheme.colorScheme.surface
         )
     }
