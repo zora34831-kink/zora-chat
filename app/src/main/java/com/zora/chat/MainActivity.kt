@@ -189,7 +189,8 @@ data class ChatPreview(
     val isGroup: Boolean = false,
     val admins: List<String> = emptyList(),
     val unreadCount: Long = 0L,
-    val archivedBy: List<String> = emptyList()
+    val archivedBy: List<String> = emptyList(),
+    val mutedBy: List<String> = emptyList()
 )
 
 data class ChatMessage(
@@ -1078,7 +1079,8 @@ private fun HomeScreen(
                                         d.getTimestamp("updatedAt"), if (u != null && u.exists()) parseZoraUser(u) else null,
                                         d.getString("title").orEmpty(), d.getBoolean("isGroup") == true, (d.get("admins") as? List<*>)?.filterIsInstance<String>().orEmpty(),
                                         (d.get("unreadCounts") as? Map<*, *>)?.get(me.uid)?.let { (it as? Number)?.toLong() } ?: 0L,
-                                        (d.get("archivedBy") as? List<*>)?.filterIsInstance<String>().orEmpty())
+                                        (d.get("archivedBy") as? List<*>)?.filterIsInstance<String>().orEmpty(),
+                                        (d.get("mutedBy") as? List<*>)?.filterIsInstance<String>().orEmpty())
                                 }
                                 loading = false
                             }.addOnFailureListener { loading = false }
@@ -2023,6 +2025,12 @@ private fun ChatScreen(me: ZoraUser, chat: ChatPreview, isDark: Boolean, onBack:
                         db.collection("chats").document(chat.id).update("archivedBy", update)
                             .addOnSuccessListener { showChatMenu = false; onBack() }
                             .addOnFailureListener { callNotice = zoraErrorMessage(it, "Gagal mengubah arsip."); showChatMenu = false }
+                    })
+                    DropdownMenuItem(text = { Text(if (me.uid in chat.mutedBy) "Aktifkan notifikasi chat" else "Bisukan notifikasi chat") }, onClick = {
+                        val update = if (me.uid in chat.mutedBy) FieldValue.arrayRemove(me.uid) else FieldValue.arrayUnion(me.uid)
+                        db.collection("chats").document(chat.id).update("mutedBy", update)
+                            .addOnSuccessListener { showChatMenu = false; callNotice = if (me.uid in chat.mutedBy) "Notifikasi chat diaktifkan." else "Notifikasi chat dibisukan." }
+                            .addOnFailureListener { callNotice = zoraErrorMessage(it, "Gagal mengubah notifikasi."); showChatMenu = false }
                     })
                     if (chat.isGroup) DropdownMenuItem(text = { Text("Anggota grup") }, onClick = {
                         showChatMenu = false
